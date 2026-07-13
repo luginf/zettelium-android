@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Icône thématisée (Android 13+, "Material You") : le système utilise le canal
+         alpha de ce drawable comme pochoir puis applique sa propre teinte — la couleur
+         exacte ici n'a pas d'importance, seule la silhouette compte. Volontairement
+         simplifiée (silhouette de la fiche seule, sans les lignes/le glyph liens) :
+         "découper" ces détails demanderait un fillType evenOdd multi-sous-chemins pour
+         obtenir de vrais trous alpha (peindre par-dessus en couleur transparente ne
+         suffit pas, ce serait un no-op), complexité non justifiée pour un silhouette
+         d'icône annexe qu'on ne peut pas visualiser sans device (voir SKILLS.md). -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,24 H74 A6,6 0 0 1 80,30 V78 A6,6 0 0 1 74,84 H34 A6,6 0 0 1 28,78 V30 A6,6 0 0 1 34,24 Z" />
+</vector>

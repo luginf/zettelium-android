@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Zettelium</string>
+
+    <!-- Commun -->
+    <string name="action_back">"Retour"</string>
+    <string name="action_cancel">"Annuler"</string>
+    <string name="action_close">"Fermer"</string>
+    <string name="action_decrease">"Diminuer"</string>
+    <string name="action_increase">"Augmenter"</string>
+    <string name="colorpicker_ok">"OK"</string>
+    <string name="common_system">"Système"</string>
+
+    <!-- Gestion des dépôts -->
+    <string name="repo_picker_settings_desc">"Réglages"</string>
+    <string name="repo_picker_add_desc">"Ajouter un dépôt"</string>
+    <string name="repo_picker_empty">"Aucun dépôt. Touchez + pour en ajouter un."</string>
+    <string name="repo_picker_color_desc">"Couleur du dépôt"</string>
+    <string name="repo_picker_remove_desc">"Retirer le dépôt"</string>
+    <string name="repo_picker_color_dialog_title">"Couleur du dépôt"</string>
+    <string name="repo_picker_color_none">"Aucune couleur"</string>
+    <string name="repo_picker_restore_title">"Configuration retrouvée"</string>
+    <string name="repo_picker_restore_text">"Ce dossier contenait une configuration Zettelium sauvegardée. Réglages et %1$d position(s) de curseur restaurés."</string>
+    <string name="repo_picker_restore_known_repos_header">"Dépôts précédemment connus (à re-ajouter via \"+\") :"</string>
+
+    <!-- Navigateur de dépôt -->
+    <string name="browser_default_title">"Dépôt"</string>
+    <string name="browser_sort_desc">"Trier"</string>
+    <string name="browser_sort_name">"Nom"</string>
+    <string name="browser_sort_last_modified">"Dernière modification"</string>
+    <string name="browser_search_desc">"Rechercher"</string>
+    <string name="browser_options_desc">"Options du dépôt"</string>
+    <string name="browser_unavailable">"Ce dépôt n\'est plus accessible."</string>
+    <string name="browser_empty">"Aucune note dans ce dépôt."</string>
+    <string name="browser_links_repaired">"Liens réparés dans %1$d note(s)."</string>
+    <string name="browser_links_up_to_date">"Tous les liens sont à jour."</string>
+    <string name="browser_options_title">"Options du dépôt"</string>
+    <string name="browser_options_repo_name">"Nom du dépôt"</string>
+    <string name="browser_options_rename_desc">"Renommer"</string>
+    <string name="browser_options_repairing">"Réparation en cours…"</string>
+    <string name="browser_options_repair_links">"Réparer les liens"</string>
+    <string name="browser_options_include_extension">"Inclure l\'extension dans les liens"</string>
+    <string name="browser_options_include_extension_desc">"Certains outils Zettelkasten (QOwnNotes, Zettelnotes) attendent des liens sans extension de fichier."</string>
+    <string name="browser_new_note_desc">"Nouvelle note"</string>
+    <string name="browser_new_note_title">"Nouvelle note"</string>
+    <string name="browser_new_note_label">"Nom du fichier"</string>
+    <string name="browser_new_note_create">"Créer"</string>
+    <string name="browser_delete_note_title">"Supprimer la note ?"</string>
+    <string name="browser_delete_note_text">"\"%1$s\" sera définitivement supprimé du dépôt."</string>
+    <string name="browser_delete_note_confirm">"Supprimer"</string>
+    <string name="browser_rename_note">"Renommer"</string>
+    <string name="browser_rename_note_title">"Renommer la note"</string>
+    <string name="browser_rename_note_confirm">"Renommer"</string>
+    <string name="browser_move_note">"Déplacer"</string>
+    <string name="browser_move_note_title">"Déplacer la note"</string>
+    <string name="browser_move_note_file">"Fichier : %1$s"</string>
+    <string name="browser_move_note_repo">"Dépôt : %1$s"</string>
+    <string name="browser_move_note_parent">".. (dossier parent)"</string>
+    <string name="browser_move_note_no_subfolder">"Aucun sous-dossier ici."</string>
+    <string name="browser_move_note_here">"Déplacer ici"</string>
+    <string name="browser_move_note_done">"Note déplacée."</string>
+    <string name="browser_move_note_failed">"Échec du déplacement."</string>
+    <string name="browser_move_note_partial">"Copiée à destination, mais l\'original n\'a pas pu être supprimé — vérifiez et supprimez-le manuellement."</string>
+
+    <!-- Éditeur -->
+    <string name="editor_insert_id_desc">"Insérer un ID Zettelkasten"</string>
+    <string name="editor_insert_link_desc">"Insérer un lien Zettelkasten"</string>
+    <string name="editor_backlinks_desc">"Backlinks"</string>
+    <string name="editor_preview_desc">"Aperçu"</string>
+    <string name="editor_edit_desc">"Revenir à l\'édition"</string>
+    <string name="editor_save_desc">"Enregistrer"</string>
+    <string name="editor_more_actions_desc">"Plus d\'actions"</string>
+    <string name="editor_toc_desc">"Table des matières"</string>
+    <string name="editor_toc_empty">"Ce document n\'a pas de titres."</string>
+    <string name="editor_create_backup">"Créer une sauvegarde"</string>
+    <string name="editor_backup_created">"Sauvegarde créée : %1$s"</string>
+    <string name="editor_backup_failed">"Échec de la sauvegarde."</string>
+    <string name="editor_save_failed">"Échec de l\'enregistrement — vérifiez que le dépôt est toujours accessible."</string>
+    <string name="editor_restore_backup">"Restaurer une sauvegarde"</string>
+    <string name="editor_restore_backup_title">"Sauvegardes disponibles"</string>
+    <string name="editor_restore_backup_empty">"Aucune sauvegarde pour cette note."</string>
+    <string name="editor_restore_backup_loaded">"Sauvegarde chargée — enregistrez pour confirmer."</string>
+    <string name="editor_ctx_h1">"Titre 1"</string>
+    <string name="editor_ctx_h2">"Titre 2"</string>
+    <string name="editor_ctx_h3">"Titre 3"</string>
+    <string name="editor_ctx_bold">"Gras"</string>
+    <string name="editor_ctx_italic">"Italique"</string>
+    <string name="editor_ctx_underline">"Souligné"</string>
+    <string name="editor_ctx_strike">"Barré"</string>
+    <string name="editor_ctx_comment">"Commentaire"</string>
+    <string name="editor_ctx_date">"Date"</string>
+    <string name="editor_ctx_follow_link">"Suivre le lien"</string>
+    <string name="editor_ctx_spellcheck_enable">"Activer le correcteur orthographique"</string>
+    <string name="editor_ctx_spellcheck_disable">"Désactiver le correcteur orthographique"</string>
+    <string name="editor_unavailable">"Cette note n\'est plus accessible."</string>
+    <string name="editor_no_note_for_id">"Aucune note avec l\'ID %1$s."</string>
+    <string name="editor_insert_link_title">"Insérer un lien"</string>
+    <string name="editor_filter_by_name">"Filtrer par nom ou ID"</string>
+    <string name="editor_no_zk_notes">"Aucune note avec un ID Zettelkasten."</string>
+    <string name="editor_exit_confirm_title">"Enregistrer les modifications ?"</string>
+    <string name="editor_exit_confirm_text">"Cette note contient des modifications non enregistrées."</string>
+    <string name="editor_save_action">"Enregistrer"</string>
+    <string name="editor_discard_action">"Ne pas enregistrer"</string>
+    <string name="editor_conflict_title">"Fichier modifié en dehors de Zettelium"</string>
+    <string name="editor_conflict_text">"Cette note a été modifiée par une autre application depuis son ouverture ici. Écraser avec vos modifications effacerait ces changements externes."</string>
+    <string name="editor_conflict_overwrite">"Écraser avec mes modifications"</string>
+    <string name="editor_conflict_reload">"Recharger"</string>
+
+    <!-- Recherche -->
+    <string name="search_title">"Rechercher"</string>
+    <string name="search_mode_name">"Nom"</string>
+    <string name="search_mode_content">"Contenu"</string>
+    <string name="search_mode_tag">"#Tag"</string>
+    <string name="search_label_filename">"Nom de fichier"</string>
+    <string name="search_label_content">"Contenu"</string>
+    <string name="search_label_tag">"Tag"</string>
+    <string name="search_no_results">"Aucun résultat."</string>
+    <string name="search_scope_this_repository">"Ce dépôt"</string>
+    <string name="search_scope_all_repositories">"Tous les dépôts"</string>
+    <string name="search_browse_tags_desc">"Parcourir les tags"</string>
+    <string name="search_tags_title">"Tags"</string>
+    <string name="search_tags_empty">"Aucun tag dans ce dépôt."</string>
+
+    <!-- Réglages -->
+    <string name="settings_title">"Réglages"</string>
+    <string name="settings_theme_header">"Thème"</string>
+    <string name="theme_light">"Clair"</string>
+    <string name="theme_dark">"Sombre"</string>
+    <string name="settings_dynamic_color">"Couleurs dynamiques"</string>
+    <string name="settings_dynamic_color_desc">"Utilise le fond d\'écran (Material You) plutôt que la palette Zettelium."</string>
+    <string name="settings_autosave">"Sauvegarde automatique"</string>
+    <string name="settings_autosave_desc">"Enregistre la note en cours d\'édition après quelques secondes d\'inactivité."</string>
+    <string name="settings_editor_header">"Éditeur"</string>
+    <string name="settings_font">"Police"</string>
+    <string name="settings_font_size">"Taille de police"</string>
+    <string name="settings_font_size_decrease_desc">"Diminuer"</string>
+    <string name="settings_font_size_increase_desc">"Augmenter"</string>
+    <string name="settings_margin_horizontal">"Marge horizontale"</string>
+    <string name="settings_margin_vertical">"Marge verticale"</string>
+    <string name="settings_line_spacing">"Interligne"</string>
+    <string name="settings_editor_theme">"Thème de l\'éditeur"</string>
+    <string name="settings_editor_theme_material">"Thème de l\'application"</string>
+    <string name="settings_editor_theme_edit_colors">"Modifier les couleurs du thème"</string>
+    <string name="settings_files_header">"Fichiers"</string>
+    <string name="settings_note_extensions_label">"Extensions de fichier reconnues comme notes"</string>
+    <string name="settings_note_extensions_help">"Séparées par des virgules ou des espaces (ex. \"txt, t2t, md\"). Détermine quels fichiers apparaissent dans le navigateur et l\'index (recherche, tags, liens), et l\'extension utilisée pour une nouvelle note."</string>
+    <string name="settings_note_extensions_filter_disabled">"Désactiver tous les filtres"</string>
+    <string name="settings_note_extensions_filter_disabled_desc">"Affiche tous les fichiers des dépôts, quelle que soit leur extension, et ignore la liste ci-dessus."</string>
+    <string name="settings_zettelkasten_header">"Zettelkasten"</string>
+
+    <!-- Thèmes de l'éditeur (EditorThemesScreen, ColorPickerDialog) -->
+    <string name="scheme_color_label_background">"Fond"</string>
+    <string name="scheme_color_label_text">"Texte"</string>
+    <string name="scheme_color_label_selection">"Sélection"</string>
+    <string name="scheme_color_label_heading">"Titres"</string>
+    <string name="scheme_color_label_comment">"Commentaires"</string>
+    <string name="scheme_color_label_markup">"Balisage"</string>
+    <string name="scheme_list_title">"Thèmes de l\'éditeur"</string>
+    <string name="scheme_new_desc">"Nouveau thème"</string>
+    <string name="scheme_active_desc">"Thème actif"</string>
+    <string name="scheme_duplicate_desc">"Dupliquer"</string>
+    <string name="scheme_edit_desc">"Modifier"</string>
+    <string name="scheme_delete_desc">"Supprimer"</string>
+    <string name="scheme_duplicate_title">"Dupliquer le thème"</string>
+    <string name="scheme_duplicate_prompt">"Nouveau nom pour une copie de \"%1$s\""</string>
+    <string name="scheme_duplicate_error_empty">"Le nom ne peut pas être vide."</string>
+    <string name="scheme_duplicate_error_exists">"Un thème \"%1$s\" existe déjà."</string>
+    <string name="scheme_duplicate_create">"Créer"</string>
+    <string name="scheme_editor_title_new">"Nouveau thème"</string>
+    <string name="scheme_editor_title_edit">"Modifier %1$s"</string>
+    <string name="scheme_name_label">"Nom du thème"</string>
+    <string name="scheme_tab_dark">"Sombre"</string>
+    <string name="scheme_tab_light">"Clair"</string>
+    <string name="scheme_save">"Enregistrer"</string>
+    <string name="settings_id_pattern_label">"Motif de détection d\'ID (regex)"</string>
+    <string name="settings_id_pattern_help">"Cherché d\'abord dans le nom de fichier, puis dans le contenu. Par défaut, un horodatage à 14 chiffres (ex. 20260702143012). Si vos notes utilisent un autre format d\'ID (ex. id20260702x143012 généré par id%Y%M%Dx%h%m%s), adaptez le motif ici — sinon les backlinks et la réparation de liens ne trouveront pas vos ID existants."</string>
+    <string name="settings_id_pattern_invalid">"Motif regex invalide — le motif par défaut (%1$s) est utilisé en attendant."</string>
+    <string name="settings_id_generation_format_label">"Format de génération d\'un nouvel ID"</string>
+    <string name="settings_id_generation_format_help">"Utilisé par \"Insérer un ID\" dans l\'éditeur. Tokens : %1$s = année, %2$s = mois, %3$s = jour, %4$s = heure, %5$s = minute, %6$s = seconde ; tout autre caractère est recopié tel quel."</string>
+    <string name="settings_id_generation_preview">"Aperçu : %1$s"</string>
+    <string name="settings_id_generation_preview_match">"correspond au motif de détection ci-dessus."</string>
+    <string name="settings_id_generation_preview_mismatch">"⚠ ne correspond PAS au motif de détection ci-dessus — les liens vers cette note risquent de ne pas être reconnus."</string>
+    <string name="settings_language_header">"Langue"</string>
+
+    <!-- Backlinks -->
+    <string name="backlinks_title">"Backlinks (%1$d)"</string>
+    <string name="backlinks_empty">"Aucune note ne référence celle-ci pour l\'instant."</string>
+
+    <!-- Preview -->
+    <string name="preview_image_placeholder">"[image : %1$s]"</string>
+
+    <!-- Polices de l\'éditeur (ui/EditorFonts.kt) -->
+    <string name="font_monospace">"Monospace"</string>
+    <string name="font_monospace_serif">"Monospace (serif)"</string>
+    <string name="font_sans_serif">"Sans serif"</string>
+    <string name="font_sans_serif_condensed">"Sans serif condensé"</string>
+    <string name="font_sans_serif_light">"Sans serif léger"</string>
+    <string name="font_sans_serif_medium">"Sans serif medium"</string>
+    <string name="font_serif">"Serif"</string>
+    <string name="font_casual">"Casual"</string>
+</resources>

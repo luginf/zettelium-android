@@ -1,0 +1,110 @@
+package com.zettelium.app.parser
+
+/**
+ * Parseur inline txt2tags : transforme le texte d'une ligne logique
+ * (paragraphe, item de liste, cellule de tableau, titre...) en liste
+ * d'[Inline]. Fonctionne par recherche du construit reconnu le plus à
+ * gauche parmi tous les types (lien-marque, image, autolien, mono/raw/tagged,
+ * gras/italique/souligné/barré), pour permettre l'imbrication (gras
+ * contenant de l'italique, etc.) — contrairement au moteur txt2tags
+ * d'origine qui masque/démasque passe par passe, mais avec le même résultat
+ * pour la syntaxe usuelle.
+ *
+ * Cas "répétition gourmande" (`****bold****` -> gras contenant le texte
+ * littéral `**bold**`, pas un gras imbriqué dans un gras) : quand on reparse
+ * le contenu capturé d'une marque, cette même marque est exclue de la
+ * recherche à ce niveau de récursion — sinon `**bold**` capturé par le
+ * `**` externe serait aussitôt réinterprété comme un gras imbriqué. Les
+ * autres types de marque restent pleinement actifs (imbrication
+ * gras/italique normale).
+ */
+object Txt2TagsInline {
+    fun parse(text: String, exclude: Regex? = null): List<Inline> {
+        if (text.isEmpty()) return emptyList()
+        val result = mutableListOf<Inline>()
+        var pos = 0
+        while (pos < text.length) {
+            val remaining = text.substring(pos)
+            val candidate = findEarliest(remaining, exclude)
+            if (candidate == null) {
+                result.add(Text(remaining))
+                break
+            }
+            if (candidate.range.first > 0) {
+                result.add(Text(remaining.substring(0, candidate.range.first)))
+            }
+            result.add(candidate.inline)
+            pos += candidate.range.last + 1
+        }
+        return coalesceText(result)
+    }
+
+    private data class Candidate(val range: IntRange, val inline: Inline)
+
+    private fun findEarliest(text: String, exclude: Regex?): Candidate? {
+        var best: Candidate? = null
+        fun consider(regex: Regex, range: IntRange?, build: () -> Inline) {
+            if (range == null || regex === exclude) return
+            if (best == null || range.first < best!!.range.first) {
+                best = Candidate(range, build())
+            }
+        }
+
+        Txt2TagsRegexes.zkLink.find(text)?.let { m ->
+            consider(Txt2TagsRegexes.zkLink, m.range) {
+                ZkLink(target = m.namedGroup("target") ?: "", zkId = m.namedGroup("zkId") ?: "")
+            }
+        }
+        Txt2TagsRegexes.linkmark.find(text)?.let { m ->
+            consider(Txt2TagsRegexes.linkmark, m.range) {
+                val label = m.namedGroup("label") ?: ""
+                val target = m.namedGroup("link") ?: ""
+                Link(parse(label), target)
+            }
+        }
+        Txt2TagsRegexes.img.find(text)?.let { m ->
+            consider(Txt2TagsRegexes.img, m.range) { Image(m.namedGroup("path") ?: "") }
+        }
+        Txt2TagsRegexes.link.find(text)?.let { m ->
+            consider(Txt2TagsRegexes.link, m.range) { Link(listOf(Text(m.value)), m.value) }
+        }
+        Txt2TagsRegexes.fontMono.find(text)?.let { m ->
+            consider(Txt2TagsRegexes.fontMono, m.range) { Mono(m.groupValues[1]) }
+        }
+        Txt2TagsRegexes.raw.find(text)?.let { m ->
+            consider(Txt2TagsRegexes.raw, m.range) { RawInline(m.groupValues[1]) }
+        }
+        Txt2TagsRegexes.tagged.find(text)?.let { m ->
+            consider(Txt2TagsRegexes.tagged, m.range) { TaggedInline(m.groupValues[1]) }
+        }
+        Txt2TagsRegexes.fontBold.find(text)?.let { m ->
+            consider(Txt2TagsRegexes.fontBold, m.range) { Bold(parse(m.groupValues[1], Txt2TagsRegexes.fontBold)) }
+        }
+        Txt2TagsRegexes.fontItalic.find(text)?.let { m ->
+            consider(Txt2TagsRegexes.fontItalic, m.range) { Italic(parse(m.groupValues[1], Txt2TagsRegexes.fontItalic)) }
+        }
+        Txt2TagsRegexes.fontUnderline.find(text)?.let { m ->
+            consider(Txt2TagsRegexes.fontUnderline, m.range) { Underline(parse(m.groupValues[1], Txt2TagsRegexes.fontUnderline)) }
+        }
+        Txt2TagsRegexes.fontStrike.find(text)?.let { m ->
+            consider(Txt2TagsRegexes.fontStrike, m.range) { Strike(parse(m.groupValues[1], Txt2TagsRegexes.fontStrike)) }
+        }
+        return best
+    }
+
+    private fun coalesceText(inlines: List<Inline>): List<Inline> {
+        val out = mutableListOf<Inline>()
+        for (inline in inlines) {
+            val last = out.lastOrNull()
+            if (inline is Text && last is Text) {
+                out[out.size - 1] = Text(last.text + inline.text)
+            } else {
+                out.add(inline)
+            }
+        }
+        return out
+    }
+
+    private fun MatchResult.namedGroup(name: String): String? =
+        (groups as? MatchNamedGroupCollection)?.get(name)?.value
+}

@@ -1,0 +1,197 @@
+package com.zettelium.app.data.storage
+
+import android.content.Context
+import android.net.Uri
+import android.util.Log
+import androidx.documentfile.provider.DocumentFile
+import com.zettelium.app.data.AppDatabase
+import com.zettelium.app.data.Repository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
+import org.json.JSONObject
+
+private const val TAG = "DurableConfigSync"
+private const val INI_FILE_NAME = "zettelium.ini"
+private const val STATE_FILE_NAME = "zettelium_state.json"
+
+/**
+ * Miroir durable des réglages (`AppSettings`, format `.ini` — voir [IniConfigStore]) et
+ * de l'état (positions de curseur, liste des dépôts connus, format JSON) dans le dépôt
+ * "primaire" (le premier dépôt ajouté, [com.zettelium.app.data.RepositoryDao.getFirst])
+ * — survit à une désinstallation puisque c'est un fichier dans un dossier SAF choisi
+ * par l'utilisateur, contrairement à `SharedPreferences`/Room qui sont effacés avec
+ * l'appli (vécu directement round 10, test du build release). Retour utilisateur
+ * explicite, round 11 : "il faudrait que cela soit dans un .ini comme writhdeck, cela
+ * éviterait de tout perdre en cas de désinstallation".
+ *
+ * **Limite non contournable** : les permissions SAF elles-mêmes sont TOUJOURS révoquées
+ * à la désinstallation (contrainte de la plateforme Android, aucune appli ne peut y
+ * échapper) — restaurer depuis ce fichier redonne les réglages et la liste des dépôts à
+ * re-proposer, mais chaque dossier doit être ré-autorisé une fois via le sélecteur
+ * système (voir `RepositoryPickerScreen`, dialogue "Dépôts précédemment connus").
+ */
+object DurableConfigSync {
+    // Scope dédié, vit aussi longtemps que le process (comme les singletons AppSettings/
+    // AppDatabase) — écriture best-effort en arrière-plan, jamais bloquante pour l'UI qui
+    // déclenche l'export (changement de réglage, sauvegarde de curseur, ajout de dépôt).
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    // Débounce (500 ms) + un seul job en vol par fichier : `scheduleSettingsExport` est
+    // appelé à chaque frappe dans un champ de Réglages texte (motif d'ID, format de
+    // génération...), pas seulement au changement d'un interrupteur — sans ce debounce,
+    // plusieurs coroutines d'écriture pouvaient être lancées en même temps pour le MÊME
+    // fichier. `writeRootFile` faisait alors un `findFile` (fichier pas encore créé par
+    // l'écriture précédente, encore en vol) suivi d'un `createFile` dans CHAQUE coroutine
+    // concurrente : la plupart des `DocumentsProvider` refusent d'écraser un fichier
+    // existant du même nom lors d'un `createFile` et suffixent silencieusement
+    // `" (1)"`, `" (2)"`, ... — bug réel constaté (une dizaine de `zettelium (N).ini` créés
+    // dans la même minute). Le [writeMutex] ci-dessous protège en plus le chemin
+    // find-or-create lui-même : la fenêtre de course existerait encore entre deux exports
+    // de fichiers DIFFÉRENTS (settings + state) déclenchés au même instant, sans lien avec
+    // le debounce (qui n'agit que par fichier).
+    private var settingsExportJob: Job? = null
+    private var stateExportJob: Job? = null
+    private val writeMutex = Mutex()
+
+    fun scheduleSettingsExport(context: Context) {
+        settingsExportJob?.cancel()
+        settingsExportJob = scope.launch {
+            delay(500)
+            runCatching { exportSettings(context) }
+        }
+    }
+
+    fun scheduleStateExport(context: Context) {
+        stateExportJob?.cancel()
+        stateExportJob = scope.launch {
+            delay(500)
+            runCatching { exportState(context) }
+        }
+    }
+
+    private suspend fun primaryRepository(context: Context): Repository? =
+        AppDatabase.getInstance(context).repositoryDao().getFirst()
+
+    private suspend fun exportSettings(context: Context) {
+        val repository = primaryRepository(context) ?: return
+        val settings = AppSettings.getInstance(context)
+        val values = linkedMapOf(
+            "theme_mode" to settings.themeMode.value.name,
+            "dynamic_color" to settings.dynamicColorEnabled.value.toString(),
+            "autosave_enabled" to settings.autosaveEnabled.value.toString(),
+            "note_sort_order" to settings.noteSortOrder.value.name,
+            "id_pattern" to settings.idPattern.value,
+            "id_generation_format" to settings.idGenerationFormat.value,
+            "editor_font_family" to settings.editorFontFamily.value,
+            "editor_font_size_sp" to settings.editorFontSizeSp.value.toString(),
+            "editor_spellcheck_enabled" to settings.spellCheckEnabled.value.toString(),
+            "editor_margin_horizontal_dp" to settings.editorMarginHorizontalDp.value.toString(),
+            "editor_margin_vertical_dp" to settings.editorMarginVerticalDp.value.toString(),
+            "editor_line_spacing" to settings.editorLineSpacing.value.toString(),
+            "editor_color_scheme" to settings.editorColorScheme.value,
+            "note_extensions" to settings.noteExtensions.value,
+            "note_extensions_filter_disabled" to settings.noteExtensionsFilterDisabled.value.toString(),
+        )
+        writeRootFile(context, Uri.parse(repository.treeUri), INI_FILE_NAME, IniConfigStore.write(values))
+    }
+
+    private suspend fun exportState(context: Context) {
+        val repository = primaryRepository(context) ?: return
+        val cursors = NoteCursorStore.getInstance(context).snapshot()
+        val repositories = AppDatabase.getInstance(context).repositoryDao().getAllOnce()
+
+        val cursorsJson = JSONObject()
+        cursors.forEach { (uri, offset) -> cursorsJson.put(uri, offset) }
+
+        val reposJson = JSONArray()
+        repositories.forEach { repo -> reposJson.put(JSONObject().put("name", repo.displayName)) }
+
+        val json = JSONObject()
+        json.put("cursors", cursorsJson)
+        json.put("repositories", reposJson)
+        writeRootFile(context, Uri.parse(repository.treeUri), STATE_FILE_NAME, json.toString(2))
+    }
+
+    /**
+     * Cherche `zettelium.ini`/`zettelium_state.json` à la racine de [treeUri] (dossier
+     * qu'on vient d'accorder via le sélecteur SAF) — appelé depuis
+     * `RepositoryPickerViewModel.addRepository` juste après l'octroi de la permission.
+     * `null` si aucun des deux fichiers n'est présent (dossier neuf, pas un ancien
+     * dépôt primaire). Ne recrée jamais de `Repository` pour les noms retrouvés — un
+     * `treeUri` restauré sans permission SAF valide serait inutilisable ; l'utilisateur
+     * les re-ajoute normalement via "+", nom en main.
+     */
+    suspend fun importIfAvailable(context: Context, treeUri: Uri): RestoreResult? {
+        val iniText = readRootFile(context, treeUri, INI_FILE_NAME)
+        val stateText = readRootFile(context, treeUri, STATE_FILE_NAME)
+        if (iniText == null && stateText == null) return null
+
+        if (iniText != null) applySettings(context, IniConfigStore.parse(iniText))
+
+        var restoredCursors = 0
+        var repositoryNames: List<String> = emptyList()
+        if (stateText != null) {
+            runCatching {
+                val json = JSONObject(stateText)
+                val cursorsJson = json.optJSONObject("cursors")
+                if (cursorsJson != null) {
+                    val cursors = cursorsJson.keys().asSequence().associateWith { cursorsJson.getInt(it) }
+                    NoteCursorStore.getInstance(context).mergeRestored(cursors)
+                    restoredCursors = cursors.size
+                }
+                val reposJson = json.optJSONArray("repositories")
+                if (reposJson != null) {
+                    repositoryNames = (0 until reposJson.length()).map { reposJson.getJSONObject(it).getString("name") }
+                }
+            }
+        }
+        return RestoreResult(restoredCursors, repositoryNames)
+    }
+
+    data class RestoreResult(val restoredCursorCount: Int, val knownRepositoryNames: List<String>)
+
+    private fun applySettings(context: Context, values: Map<String, String>) {
+        val settings = AppSettings.getInstance(context)
+        values["theme_mode"]?.let { name -> ThemeMode.entries.find { it.name == name }?.let(settings::setThemeMode) }
+        values["dynamic_color"]?.toBooleanStrictOrNull()?.let(settings::setDynamicColorEnabled)
+        values["autosave_enabled"]?.toBooleanStrictOrNull()?.let(settings::setAutosaveEnabled)
+        values["note_sort_order"]?.let { name -> NoteSortOrder.entries.find { it.name == name }?.let(settings::setNoteSortOrder) }
+        values["id_pattern"]?.let(settings::setIdPattern)
+        values["id_generation_format"]?.let(settings::setIdGenerationFormat)
+        values["editor_font_family"]?.let(settings::setEditorFontFamily)
+        values["editor_font_size_sp"]?.toIntOrNull()?.let(settings::setEditorFontSizeSp)
+        values["editor_spellcheck_enabled"]?.toBooleanStrictOrNull()?.let(settings::setSpellCheckEnabled)
+        values["editor_margin_horizontal_dp"]?.toIntOrNull()?.let(settings::setEditorMarginHorizontalDp)
+        values["editor_margin_vertical_dp"]?.toIntOrNull()?.let(settings::setEditorMarginVerticalDp)
+        values["editor_line_spacing"]?.toFloatOrNull()?.let(settings::setEditorLineSpacing)
+        values["editor_color_scheme"]?.let(settings::setEditorColorScheme)
+        values["note_extensions"]?.let(settings::setNoteExtensions)
+        values["note_extensions_filter_disabled"]?.toBooleanStrictOrNull()?.let(settings::setNoteExtensionsFilterDisabled)
+    }
+
+    // `suspend` + [writeMutex] : sérialise le "trouve-ou-crée" avec toute autre écriture
+    // durable en vol (settings ET state), pas seulement les appels au même fichier — voir
+    // le commentaire sur [writeMutex] plus haut pour l'historique du bug que ça corrige.
+    private suspend fun writeRootFile(context: Context, treeUri: Uri, fileName: String, content: String) = writeMutex.withLock {
+        val root = DocumentFile.fromTreeUri(context, treeUri) ?: return@withLock
+        runCatching {
+            val target = root.findFile(fileName) ?: root.createFile("application/octet-stream", fileName) ?: return@withLock
+            context.contentResolver.openOutputStream(target.uri, "wt")?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+        }.onFailure { Log.w(TAG, "Échec de l'export durable ($fileName)", it) }
+    }
+
+    private fun readRootFile(context: Context, treeUri: Uri, fileName: String): String? {
+        val root = DocumentFile.fromTreeUri(context, treeUri) ?: return null
+        val file = root.findFile(fileName) ?: return null
+        return runCatching {
+            context.contentResolver.openInputStream(file.uri)?.use { it.bufferedReader(Charsets.UTF_8).readText() }
+        }.getOrNull()
+    }
+}

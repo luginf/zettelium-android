@@ -1,0 +1,452 @@
+package com.zettelium.app.data.storage
+
+import android.content.Context
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.mutableStateOf
+import androidx.core.os.LocaleListCompat
+import com.zettelium.app.data.AppDatabase
+import com.zettelium.app.parser.ZettelkastenLinks
+import com.zettelium.app.ui.EditorColorScheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/** Ordre d'affichage des notes dans `BrowserScreen`. */
+enum class NoteSortOrder { NAME, LAST_MODIFIED }
+
+/**
+ * Langue de l'interface (PLAN.md phase 6ter) — [tag] est le code de langue
+ * BCP 47 passé à [AppCompatDelegate.setApplicationLocales], `null` pour
+ * "Système" (suit la langue de l'appareil). D'autres langues s'ajouteront
+ * ici plus tard (liste volontairement ouverte, pas figée par design).
+ */
+enum class AppLanguage(val tag: String?) { SYSTEM(null), FRENCH("fr"), ENGLISH("en") }
+
+/**
+ * Réglages applicatifs globaux, sans portée par dépôt (thème, couleur
+ * dynamique, sauvegarde automatique) — voir PLAN.md phase 6. Stockage
+ * `SharedPreferences` : ce sont des préférences UI, pas des données métier,
+ * donc hors du principe "Room = projection reconstructible" (CLAUDE.md),
+ * cohérent avec l'exception déjà documentée pour les favoris.
+ *
+ * Les propriétés sont des `mutableStateOf` pour que les composables
+ * observent les changements (singleton partagé via [getInstance], comme
+ * `AppDatabase`) — pas de `Flow`/`DataStore`, inutile pour trois réglages
+ * scalaires lus/écrits depuis le thread principal.
+ */
+class AppSettings private constructor(context: Context) {
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    // Miroir durable dans le dépôt primaire (round 11, "un .ini comme writhdeck, pour ne
+    // pas tout perdre à la désinstallation" — voir DurableConfigSync) : déclenché après
+    // chaque écriture de réglage scalaire (pas après `customEditorSchemes`/`appLanguage`,
+    // hors du sous-ensemble exporté — voir DurableConfigSync.exportSettings).
+    private fun scheduleDurableExport() = DurableConfigSync.scheduleSettingsExport(appContext)
+
+    // Scope dédié (même principe que DurableConfigSync) — utilisé uniquement pour
+    // déclencher une réindexation complète de tous les dépôts quand `idPattern` change
+    // (voir setIdPattern) : contourne le cache incrémental par mtime de l'indexeur,
+    // sinon les notes déjà indexées gardent un `zkId` figé, calculé avec l'ancien motif,
+    // tant que leur fichier n'est pas modifié — bug réel rapporté (round 12, motif custom
+    // "ignoré" pour des notes déjà indexées).
+    private val reindexScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var reindexJob: Job? = null
+
+    // Débounce (500 ms) : `setIdPattern` est appelé à chaque frappe dans le champ de
+    // Réglages (pas de bouton "valider" séparé, comme le reste des réglages texte) —
+    // sans ça, taper un motif de 20 caractères déclencherait 20 réindexations complètes
+    // de tous les dépôts, exactement le coût que le cache incrémental par mtime existe
+    // pour éviter.
+    private fun scheduleFullReindexAllRepositories() {
+        reindexJob?.cancel()
+        reindexJob = reindexScope.launch {
+            delay(500)
+            val database = AppDatabase.getInstance(appContext)
+            val indexer = Indexer(appContext)
+            database.repositoryDao().getAllOnce().forEach { repository ->
+                runCatching { indexer.indexRepository(repository, forceFull = true) }
+            }
+        }
+    }
+
+    /**
+     * Auto-guérison (round 12bis) : le déclenchement ci-dessus ne couvre que le cas où
+     * l'utilisateur retape le motif *après* avoir mis à jour l'appli — si le motif était
+     * déjà configuré avant ce correctif, `setIdPattern` n'est jamais rappelé, donc jamais
+     * réindexé (bug réel constaté : 6 notes sur 362 avaient un `zkId`, les liens vers les
+     * 356 autres ne se résolvaient jamais). `Indexer.indexRepository` compare le motif
+     * actuel au motif utilisé lors de la dernière réindexation *complète* de CE dépôt
+     * (par repositoryId, pas global — plusieurs dépôts ne doivent pas se marquer "à jour"
+     * l'un pour l'autre) et force une passe complète si ça diverge, à la prochaine
+     * ouverture, sans action de l'utilisateur.
+     */
+    fun needsIdPatternReindex(repositoryId: Long): Boolean = lastIndexedIdPattern(repositoryId) != idPattern.value
+
+    fun markIdPatternIndexed(repositoryId: Long, pattern: String) {
+        val raw = prefs.getString(KEY_LAST_INDEXED_ID_PATTERN, null)
+        val json = runCatching { if (raw != null) JSONObject(raw) else JSONObject() }.getOrElse { JSONObject() }
+        json.put(repositoryId.toString(), pattern)
+        prefs.edit().putString(KEY_LAST_INDEXED_ID_PATTERN, json.toString()).apply()
+    }
+
+    private fun lastIndexedIdPattern(repositoryId: Long): String? {
+        val raw = prefs.getString(KEY_LAST_INDEXED_ID_PATTERN, null) ?: return null
+        return runCatching {
+            val json = JSONObject(raw)
+            val key = repositoryId.toString()
+            if (json.has(key)) json.getString(key) else null
+        }.getOrNull()
+    }
+
+    var themeMode = mutableStateOf(
+        ThemeMode.entries.find { it.name == prefs.getString(KEY_THEME_MODE, null) } ?: ThemeMode.SYSTEM,
+    )
+        private set
+
+    var dynamicColorEnabled = mutableStateOf(prefs.getBoolean(KEY_DYNAMIC_COLOR, true))
+        private set
+
+    // Défaut à `false` (pas `true`) : un retour d'usage réel a montré que la sauvegarde
+    // automatique périodique surprend plus qu'elle n'aide une fois qu'on a déjà le bouton
+    // "Enregistrer" manuel ET la confirmation de sortie sur modifications non
+    // enregistrées (voir CLAUDE.md) — l'utilisateur veut garder le contrôle explicite de
+    // quand le fichier est écrit. Le réglage reste disponible pour qui la préfère activée.
+    var autosaveEnabled = mutableStateOf(prefs.getBoolean(KEY_AUTOSAVE, false))
+        private set
+
+    var noteSortOrder = mutableStateOf(
+        NoteSortOrder.entries.find { it.name == prefs.getString(KEY_SORT_ORDER, null) } ?: NoteSortOrder.NAME,
+    )
+        private set
+
+    fun setNoteSortOrder(order: NoteSortOrder) {
+        noteSortOrder.value = order
+        prefs.edit().putString(KEY_SORT_ORDER, order.name).apply()
+        scheduleDurableExport()
+    }
+
+    /**
+     * Motif (regex) de détection des ID Zettelkasten dans le nom de fichier/le
+     * contenu — configurable, comme dans `zettelkasten.qml` de QOwnNotes, car
+     * le format d'ID n'est pas universel (ex. un ID généré par
+     * `id%Y%M%Dx%h%m%s` contient des lettres, pas seulement des chiffres, et
+     * ne matcherait pas le motif par défaut `\d{14}`).
+     */
+    // `.trim()` au chargement (round 12ter, retour utilisateur "il ne veut plus suivre les
+    // liens") : un espace en début/fin de motif est quasi invisible dans le champ de
+    // Réglages mais rend le motif inopérant (`" id\d{8}x\d{6}"` exige un espace littéral
+    // juste avant "id" dans le texte scanné, qui n'existe jamais en pratique — un ID est
+    // en début de ligne, précédé d'un saut de ligne, pas d'une espace). Trim ici *et* dans
+    // `setIdPattern` ci-dessous, pour que le motif déjà enregistré avec l'espace parasite
+    // se corrige tout seul au prochain lancement, sans que l'utilisateur ait besoin de
+    // retaper quoi que ce soit dans Réglages.
+    var idPattern = mutableStateOf((prefs.getString(KEY_ID_PATTERN, null) ?: ZettelkastenLinks.DEFAULT_ID_REGEX.pattern).trim())
+        private set
+
+    fun setIdPattern(pattern: String) {
+        val trimmed = pattern.trim()
+        idPattern.value = trimmed
+        prefs.edit().putString(KEY_ID_PATTERN, trimmed).apply()
+        scheduleDurableExport()
+        scheduleFullReindexAllRepositories()
+    }
+
+    /** Compile [idPattern], ou retombe silencieusement sur le motif par défaut si ce n'est pas une regex valide. */
+    fun compiledIdRegex(): Regex = runCatching { Regex(idPattern.value) }.getOrElse { ZettelkastenLinks.DEFAULT_ID_REGEX }
+
+    /**
+     * Format de génération d'un nouvel ID (`ZettelkastenLinks.generateId`, tokens
+     * `%Y%M%D%h%m%s`) — distinct d'[idPattern] (une regex de DÉTECTION) : avant ce réglage,
+     * "insérer un ID" produisait toujours un horodatage nu à 14 chiffres, sans lien avec le
+     * motif de détection configuré, cassant potentiellement la résolution des backlinks de
+     * la note qui vient de recevoir son propre ID (retour utilisateur explicite).
+     */
+    var idGenerationFormat = mutableStateOf((prefs.getString(KEY_ID_GENERATION_FORMAT, null) ?: ZettelkastenLinks.DEFAULT_ID_FORMAT).trim())
+        private set
+
+    fun setIdGenerationFormat(format: String) {
+        val trimmed = format.trim()
+        idGenerationFormat.value = trimmed
+        prefs.edit().putString(KEY_ID_GENERATION_FORMAT, trimmed).apply()
+        scheduleDurableExport()
+    }
+
+    /**
+     * Extensions de fichier reconnues comme notes (navigateur, indexation, création) —
+     * liste libre séparée par des virgules et/ou espaces (ex. "txt, t2t, md"). Porté du
+     * principe de `AppConfig.browserFilter` de writhdeck-android (là-bas un glob complet ;
+     * ici de simples suffixes, cohérent avec le mécanisme `endsWith` déjà en place dans
+     * `SafRepositoryAccess`) — retour utilisateur explicite : la liste était codée en dur
+     * (`.txt`/`.t2t`/`.md`), sans aucun champ pour l'étendre (ex. `.text`, `.zettel`).
+     */
+    var noteExtensions = mutableStateOf(prefs.getString(KEY_NOTE_EXTENSIONS, null) ?: DEFAULT_NOTE_EXTENSIONS)
+        private set
+
+    fun setNoteExtensions(value: String) {
+        noteExtensions.value = value
+        prefs.edit().putString(KEY_NOTE_EXTENSIONS, value).apply()
+        scheduleDurableExport()
+        // Même raisonnement que `setIdPattern` : un fichier auparavant filtré (extension pas
+        // encore reconnue) doit apparaître dès la prochaine ouverture, pas seulement à sa
+        // prochaine modification — contourne le cache incrémental par mtime de l'indexeur.
+        scheduleFullReindexAllRepositories()
+    }
+
+    /**
+     * [noteExtensions] normalisé : suffixes en minuscules avec point de tête (ex. ".txt"),
+     * entrées vides ignorées, jamais une liste vide (retombe sur le défaut historique plutôt
+     * que de filtrer TOUS les fichiers si l'utilisateur vide le champ par erreur).
+     */
+    fun noteExtensionsList(): List<String> {
+        val parsed = noteExtensions.value.split(',', ' ', '\n', '\t')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .map { if (it.startsWith(".")) it.lowercase() else ".${it.lowercase()}" }
+            .distinct()
+        return parsed.ifEmpty { DEFAULT_NOTE_EXTENSIONS_LIST }
+    }
+
+    /**
+     * Désactive complètement le filtre d'extensions (`noteExtensions` ci-dessus) : tous les
+     * fichiers d'un dépôt (hors `backups/`) sont alors considérés comme des notes, quelle que
+     * soit leur extension — demande explicite utilisateur, en plus du champ existant plutôt
+     * qu'à sa place (un dépôt partagé avec des fichiers non-note qu'on veut filtrer reste un
+     * cas d'usage valide). Consulté par [SafRepositoryAccess.isNoteFileName].
+     */
+    var noteExtensionsFilterDisabled = mutableStateOf(prefs.getBoolean(KEY_NOTE_EXTENSIONS_FILTER_DISABLED, false))
+        private set
+
+    fun setNoteExtensionsFilterDisabled(enabled: Boolean) {
+        noteExtensionsFilterDisabled.value = enabled
+        prefs.edit().putBoolean(KEY_NOTE_EXTENSIONS_FILTER_DISABLED, enabled).apply()
+        scheduleDurableExport()
+        // Même raisonnement que `setNoteExtensions` : bascule ce qui compte comme "note" dans
+        // tout le dépôt, doit se refléter dès la prochaine ouverture.
+        scheduleFullReindexAllRepositories()
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        themeMode.value = mode
+        prefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
+        scheduleDurableExport()
+    }
+
+    fun setDynamicColorEnabled(enabled: Boolean) {
+        dynamicColorEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_DYNAMIC_COLOR, enabled).apply()
+        scheduleDurableExport()
+    }
+
+    fun setAutosaveEnabled(enabled: Boolean) {
+        autosaveEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_AUTOSAVE, enabled).apply()
+        scheduleDurableExport()
+    }
+
+    /** Alias de police générique (ex. "monospace") — voir `ui/EditorFonts.kt` pour la liste proposée. */
+    var editorFontFamily = mutableStateOf(prefs.getString(KEY_FONT_FAMILY, null) ?: "monospace")
+        private set
+
+    var editorFontSizeSp = mutableStateOf(prefs.getInt(KEY_FONT_SIZE, 16))
+        private set
+
+    fun setEditorFontFamily(familyName: String) {
+        editorFontFamily.value = familyName
+        prefs.edit().putString(KEY_FONT_FAMILY, familyName).apply()
+        scheduleDurableExport()
+    }
+
+    fun setEditorFontSizeSp(sizeSp: Int) {
+        editorFontSizeSp.value = sizeSp
+        prefs.edit().putInt(KEY_FONT_SIZE, sizeSp).apply()
+        scheduleDurableExport()
+    }
+
+    /** Correcteur orthographique natif de l'éditeur — bascule depuis le menu contextuel (long appui), pas depuis Réglages. */
+    var spellCheckEnabled = mutableStateOf(prefs.getBoolean(KEY_SPELLCHECK, true))
+        private set
+
+    fun setSpellCheckEnabled(enabled: Boolean) {
+        spellCheckEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_SPELLCHECK, enabled).apply()
+        scheduleDurableExport()
+    }
+
+    /** Marges horizontale/verticale de l'éditeur (dp) — porté depuis `AppConfig.kt` de writhdeck-android. */
+    var editorMarginHorizontalDp = mutableStateOf(prefs.getInt(KEY_MARGIN_H, 16))
+        private set
+    var editorMarginVerticalDp = mutableStateOf(prefs.getInt(KEY_MARGIN_V, 16))
+        private set
+
+    fun setEditorMarginHorizontalDp(dp: Int) {
+        editorMarginHorizontalDp.value = dp
+        prefs.edit().putInt(KEY_MARGIN_H, dp).apply()
+        scheduleDurableExport()
+    }
+
+    fun setEditorMarginVerticalDp(dp: Int) {
+        editorMarginVerticalDp.value = dp
+        prefs.edit().putInt(KEY_MARGIN_V, dp).apply()
+        scheduleDurableExport()
+    }
+
+    /** Multiplicateur d'interligne (`EditText.setLineSpacing`) — porté depuis `AppConfig.kt` de writhdeck-android. */
+    var editorLineSpacing = mutableStateOf(prefs.getFloat(KEY_LINE_SPACING, 1.5f))
+        private set
+
+    fun setEditorLineSpacing(multiplier: Float) {
+        editorLineSpacing.value = multiplier
+        prefs.edit().putFloat(KEY_LINE_SPACING, multiplier).apply()
+        scheduleDurableExport()
+    }
+
+    /**
+     * Thème de couleurs de l'éditeur : `"material"` (défaut, sentinelle) suit les
+     * couleurs Material3 de l'appli (comportement historique) ; sinon, une clé de
+     * [com.zettelium.app.ui.EDITOR_COLOR_SCHEMES] (palettes fixes portées de
+     * writhdeck-android, voir `EditorColorSchemes.kt`).
+     */
+    var editorColorScheme = mutableStateOf(prefs.getString(KEY_EDITOR_SCHEME, null) ?: "material")
+        private set
+
+    fun setEditorColorScheme(schemeKey: String) {
+        editorColorScheme.value = schemeKey
+        prefs.edit().putString(KEY_EDITOR_SCHEME, schemeKey).apply()
+        scheduleDurableExport()
+    }
+
+    /**
+     * Thèmes de couleurs d'éditeur créés par l'utilisateur (round 10bis, "rajoute aussi
+     * la création de thèmes perso" — voir `EditorThemesScreen.kt`, port de
+     * `writhdeck-android/SchemeConfigScreen.kt`). Persisté en JSON (`org.json`, dans le
+     * SDK Android, pas de dépendance à ajouter) plutôt qu'une table Room : ce sont des
+     * préférences UI comme le reste d'`AppSettings`, pas une donnée métier — même
+     * raisonnement que documenté en tête de fichier.
+     */
+    var customEditorSchemes = mutableStateOf(loadCustomEditorSchemes(prefs))
+        private set
+
+    fun saveCustomEditorScheme(name: String, scheme: EditorColorScheme) {
+        val updated = customEditorSchemes.value + (name to scheme)
+        customEditorSchemes.value = updated
+        persistCustomEditorSchemes(updated)
+    }
+
+    /** Si le thème supprimé est actif, retombe sur la sentinelle "material" — un nom disparu ne doit jamais rester sélectionné. */
+    fun deleteCustomEditorScheme(name: String) {
+        val updated = customEditorSchemes.value - name
+        customEditorSchemes.value = updated
+        persistCustomEditorSchemes(updated)
+        if (editorColorScheme.value == name) setEditorColorScheme("material")
+    }
+
+    private fun persistCustomEditorSchemes(schemes: Map<String, EditorColorScheme>) {
+        val json = JSONObject()
+        schemes.forEach { (name, scheme) -> json.put(name, scheme.toJson()) }
+        prefs.edit().putString(KEY_CUSTOM_EDITOR_SCHEMES_PREF, json.toString()).apply()
+    }
+
+    /**
+     * Langue de l'interface. Contrairement aux autres réglages, la valeur
+     * n'est **pas** persistée dans `prefs` ici : `AppCompatDelegate` gère
+     * lui-même la persistance (et, sur Android 13+, la synchronise avec
+     * Réglages système > Langues de l'appli) — `appLanguage` n'est qu'un
+     * miroir observable en Compose de son état actuel.
+     */
+    var appLanguage = mutableStateOf(currentAppLanguageFromDelegate())
+        private set
+
+    fun setAppLanguage(language: AppLanguage) {
+        appLanguage.value = language
+        val locales = if (language.tag == null) {
+            LocaleListCompat.getEmptyLocaleList()
+        } else {
+            LocaleListCompat.forLanguageTags(language.tag)
+        }
+        AppCompatDelegate.setApplicationLocales(locales)
+    }
+
+    private fun currentAppLanguageFromDelegate(): AppLanguage {
+        val current = AppCompatDelegate.getApplicationLocales()
+        if (current.isEmpty) return AppLanguage.SYSTEM
+        val language = current[0]?.language
+        return AppLanguage.entries.find { it.tag == language } ?: AppLanguage.SYSTEM
+    }
+
+    companion object {
+        private const val PREFS_NAME = "zettelium_settings"
+        private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_DYNAMIC_COLOR = "dynamic_color"
+        private const val KEY_AUTOSAVE = "autosave_enabled"
+        private const val KEY_ID_PATTERN = "id_pattern"
+        private const val KEY_ID_GENERATION_FORMAT = "id_generation_format"
+        private const val KEY_SORT_ORDER = "note_sort_order"
+        private const val KEY_FONT_FAMILY = "editor_font_family"
+        private const val KEY_FONT_SIZE = "editor_font_size_sp"
+        private const val KEY_SPELLCHECK = "editor_spellcheck_enabled"
+        private const val KEY_MARGIN_H = "editor_margin_horizontal_dp"
+        private const val KEY_MARGIN_V = "editor_margin_vertical_dp"
+        private const val KEY_LINE_SPACING = "editor_line_spacing"
+        private const val KEY_EDITOR_SCHEME = "editor_color_scheme"
+        private const val KEY_LAST_INDEXED_ID_PATTERN = "last_indexed_id_pattern"
+        private const val KEY_NOTE_EXTENSIONS = "note_extensions"
+        private const val KEY_NOTE_EXTENSIONS_FILTER_DISABLED = "note_extensions_filter_disabled"
+        const val DEFAULT_NOTE_EXTENSIONS = "txt, t2t, md"
+        private val DEFAULT_NOTE_EXTENSIONS_LIST = listOf(".txt", ".t2t", ".md")
+
+        @Volatile
+        private var instance: AppSettings? = null
+
+        fun getInstance(context: Context): AppSettings =
+            instance ?: synchronized(this) {
+                instance ?: AppSettings(context).also { instance = it }
+            }
+    }
+}
+
+private const val KEY_CUSTOM_EDITOR_SCHEMES_PREF = "editor_custom_color_schemes"
+
+private fun loadCustomEditorSchemes(prefs: android.content.SharedPreferences): Map<String, EditorColorScheme> {
+    val raw = prefs.getString(KEY_CUSTOM_EDITOR_SCHEMES_PREF, null) ?: return emptyMap()
+    return runCatching {
+        val json = JSONObject(raw)
+        json.keys().asSequence().associateWith { name -> json.getJSONObject(name).toEditorColorScheme() }
+    }.getOrElse { emptyMap() }
+}
+
+private fun EditorColorScheme.toJson(): JSONObject = JSONObject().apply {
+    put("background", background)
+    put("text", text)
+    put("selection", selection)
+    put("heading", heading)
+    put("comment", comment)
+    put("markup", markup)
+    put("backgroundAlt", backgroundAlt)
+    put("textAlt", textAlt)
+    put("selectionAlt", selectionAlt)
+    put("headingAlt", headingAlt)
+    put("commentAlt", commentAlt)
+    put("markupAlt", markupAlt)
+}
+
+private fun JSONObject.toEditorColorScheme(): EditorColorScheme = EditorColorScheme(
+    background = getString("background"),
+    text = getString("text"),
+    selection = getString("selection"),
+    heading = getString("heading"),
+    comment = getString("comment"),
+    markup = getString("markup"),
+    backgroundAlt = getString("backgroundAlt"),
+    textAlt = getString("textAlt"),
+    selectionAlt = getString("selectionAlt"),
+    headingAlt = getString("headingAlt"),
+    commentAlt = getString("commentAlt"),
+    markupAlt = getString("markupAlt"),
+)

@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- app_name is a brand name, not translated — falls back to values/strings.xml -->
+
+    <!-- Common -->
+    <string name="action_back">"Back"</string>
+    <string name="action_cancel">"Cancel"</string>
+    <string name="action_close">"Close"</string>
+    <string name="action_decrease">"Decrease"</string>
+    <string name="action_increase">"Increase"</string>
+    <string name="colorpicker_ok">"OK"</string>
+    <string name="common_system">"System"</string>
+
+    <!-- Repository management -->
+    <string name="repo_picker_settings_desc">"Settings"</string>
+    <string name="repo_picker_add_desc">"Add a repository"</string>
+    <string name="repo_picker_empty">"No repository yet. Tap + to add one."</string>
+    <string name="repo_picker_color_desc">"Repository color"</string>
+    <string name="repo_picker_remove_desc">"Remove repository"</string>
+    <string name="repo_picker_color_dialog_title">"Repository color"</string>
+    <string name="repo_picker_color_none">"No color"</string>
+    <string name="repo_picker_restore_title">"Configuration found"</string>
+    <string name="repo_picker_restore_text">"This folder had a saved Zettelium configuration. Settings and %1$d cursor position(s) restored."</string>
+    <string name="repo_picker_restore_known_repos_header">"Previously known repositories (re-add via \"+\"):"</string>
+
+    <!-- Repository browser -->
+    <string name="browser_default_title">"Repository"</string>
+    <string name="browser_sort_desc">"Sort"</string>
+    <string name="browser_sort_name">"Name"</string>
+    <string name="browser_sort_last_modified">"Last modified"</string>
+    <string name="browser_search_desc">"Search"</string>
+    <string name="browser_options_desc">"Repository options"</string>
+    <string name="browser_unavailable">"This repository is no longer accessible."</string>
+    <string name="browser_empty">"No notes in this repository."</string>
+    <string name="browser_links_repaired">"Fixed links in %1$d note(s)."</string>
+    <string name="browser_links_up_to_date">"All links are up to date."</string>
+    <string name="browser_options_title">"Repository options"</string>
+    <string name="browser_options_repo_name">"Repository name"</string>
+    <string name="browser_options_rename_desc">"Rename"</string>
+    <string name="browser_options_repairing">"Repairing…"</string>
+    <string name="browser_options_repair_links">"Repair links"</string>
+    <string name="browser_options_include_extension">"Include file extension in links"</string>
+    <string name="browser_options_include_extension_desc">"Some Zettelkasten tools (QOwnNotes, Zettelnotes) expect links without a file extension."</string>
+    <string name="browser_new_note_desc">"New note"</string>
+    <string name="browser_new_note_title">"New note"</string>
+    <string name="browser_new_note_label">"File name"</string>
+    <string name="browser_new_note_create">"Create"</string>
+    <string name="browser_delete_note_title">"Delete note?"</string>
+    <string name="browser_delete_note_text">"\"%1$s\" will be permanently deleted from the repository."</string>
+    <string name="browser_delete_note_confirm">"Delete"</string>
+    <string name="browser_rename_note">"Rename"</string>
+    <string name="browser_rename_note_title">"Rename note"</string>
+    <string name="browser_rename_note_confirm">"Rename"</string>
+    <string name="browser_move_note">"Move"</string>
+    <string name="browser_move_note_title">"Move note"</string>
+    <string name="browser_move_note_file">"File: %1$s"</string>
+    <string name="browser_move_note_repo">"Repository: %1$s"</string>
+    <string name="browser_move_note_parent">".. (parent folder)"</string>
+    <string name="browser_move_note_no_subfolder">"No subfolder here."</string>
+    <string name="browser_move_note_here">"Move here"</string>
+    <string name="browser_move_note_done">"Note moved."</string>
+    <string name="browser_move_note_failed">"Move failed."</string>
+    <string name="browser_move_note_partial">"Copied to destination, but the original could not be deleted — check and delete it manually."</string>
+
+    <!-- Editor -->
+    <string name="editor_insert_id_desc">"Insert a Zettelkasten ID"</string>
+    <string name="editor_insert_link_desc">"Insert a Zettelkasten link"</string>
+    <string name="editor_backlinks_desc">"Backlinks"</string>
+    <string name="editor_preview_desc">"Preview"</string>
+    <string name="editor_edit_desc">"Back to editing"</string>
+    <string name="editor_save_desc">"Save"</string>
+    <string name="editor_more_actions_desc">"More actions"</string>
+    <string name="editor_toc_desc">"Table of contents"</string>
+    <string name="editor_toc_empty">"This document has no headings."</string>
+    <string name="editor_create_backup">"Create a backup"</string>
+    <string name="editor_backup_created">"Backup created: %1$s"</string>
+    <string name="editor_backup_failed">"Backup failed."</string>
+    <string name="editor_save_failed">"Save failed — check that the repository is still accessible."</string>
+    <string name="editor_restore_backup">"Restore a backup"</string>
+    <string name="editor_restore_backup_title">"Available backups"</string>
+    <string name="editor_restore_backup_empty">"No backups for this note."</string>
+    <string name="editor_restore_backup_loaded">"Backup loaded — save to confirm."</string>
+    <string name="editor_ctx_h1">"Heading 1"</string>
+    <string name="editor_ctx_h2">"Heading 2"</string>
+    <string name="editor_ctx_h3">"Heading 3"</string>
+    <string name="editor_ctx_bold">"Bold"</string>
+    <string name="editor_ctx_italic">"Italic"</string>
+    <string name="editor_ctx_underline">"Underline"</string>
+    <string name="editor_ctx_strike">"Strikethrough"</string>
+    <string name="editor_ctx_comment">"Comment"</string>
+    <string name="editor_ctx_date">"Date"</string>
+    <string name="editor_ctx_follow_link">"Follow link"</string>
+    <string name="editor_ctx_spellcheck_enable">"Enable spell check"</string>
+    <string name="editor_ctx_spellcheck_disable">"Disable spell check"</string>
+    <string name="editor_unavailable">"This note is no longer accessible."</string>
+    <string name="editor_no_note_for_id">"No note with ID %1$s."</string>
+    <string name="editor_insert_link_title">"Insert a link"</string>
+    <string name="editor_filter_by_name">"Filter by name or ID"</string>
+    <string name="editor_no_zk_notes">"No note has a Zettelkasten ID."</string>
+    <string name="editor_exit_confirm_title">"Save changes?"</string>
+    <string name="editor_exit_confirm_text">"This note has unsaved changes."</string>
+    <string name="editor_save_action">"Save"</string>
+    <string name="editor_discard_action">"Don\'t save"</string>
+    <string name="editor_conflict_title">"File modified outside Zettelium"</string>
+    <string name="editor_conflict_text">"This note was modified by another app since it was opened here. Overwriting with your changes would erase those external changes."</string>
+    <string name="editor_conflict_overwrite">"Overwrite with my changes"</string>
+    <string name="editor_conflict_reload">"Reload"</string>
+
+    <!-- Search -->
+    <string name="search_title">"Search"</string>
+    <string name="search_mode_name">"Name"</string>
+    <string name="search_mode_content">"Content"</string>
+    <string name="search_mode_tag">"#Tag"</string>
+    <string name="search_label_filename">"File name"</string>
+    <string name="search_label_content">"Content"</string>
+    <string name="search_label_tag">"Tag"</string>
+    <string name="search_no_results">"No results."</string>
+    <string name="search_scope_this_repository">"This repository"</string>
+    <string name="search_scope_all_repositories">"All repositories"</string>
+    <string name="search_browse_tags_desc">"Browse tags"</string>
+    <string name="search_tags_title">"Tags"</string>
+    <string name="search_tags_empty">"No tags in this repository."</string>
+
+    <!-- Settings -->
+    <string name="settings_title">"Settings"</string>
+    <string name="settings_theme_header">"Theme"</string>
+    <string name="theme_light">"Light"</string>
+    <string name="theme_dark">"Dark"</string>
+    <string name="settings_dynamic_color">"Dynamic colors"</string>
+    <string name="settings_dynamic_color_desc">"Uses your wallpaper (Material You) instead of the Zettelium palette."</string>
+    <string name="settings_autosave">"Autosave"</string>
+    <string name="settings_autosave_desc">"Saves the note being edited after a few seconds of inactivity."</string>
+    <string name="settings_editor_header">"Editor"</string>
+    <string name="settings_font">"Font"</string>
+    <string name="settings_font_size">"Font size"</string>
+    <string name="settings_font_size_decrease_desc">"Decrease"</string>
+    <string name="settings_font_size_increase_desc">"Increase"</string>
+    <string name="settings_margin_horizontal">"Horizontal margin"</string>
+    <string name="settings_margin_vertical">"Vertical margin"</string>
+    <string name="settings_line_spacing">"Line spacing"</string>
+    <string name="settings_editor_theme">"Editor theme"</string>
+    <string name="settings_editor_theme_material">"App theme"</string>
+    <string name="settings_editor_theme_edit_colors">"Edit theme colors"</string>
+    <string name="settings_files_header">"Files"</string>
+    <string name="settings_note_extensions_label">"File extensions recognized as notes"</string>
+    <string name="settings_note_extensions_help">"Comma- or space-separated (e.g. \"txt, t2t, md\"). Determines which files show up in the browser and index (search, tags, links), and the extension used for a new note."</string>
+    <string name="settings_note_extensions_filter_disabled">"Disable all filters"</string>
+    <string name="settings_note_extensions_filter_disabled_desc">"Shows every file in each repository regardless of extension, and ignores the list above."</string>
+    <string name="settings_zettelkasten_header">"Zettelkasten"</string>
+
+    <!-- Editor themes (EditorThemesScreen, ColorPickerDialog) -->
+    <string name="scheme_color_label_background">"Background"</string>
+    <string name="scheme_color_label_text">"Text"</string>
+    <string name="scheme_color_label_selection">"Selection"</string>
+    <string name="scheme_color_label_heading">"Headings"</string>
+    <string name="scheme_color_label_comment">"Comments"</string>
+    <string name="scheme_color_label_markup">"Markup"</string>
+    <string name="scheme_list_title">"Editor themes"</string>
+    <string name="scheme_new_desc">"New theme"</string>
+    <string name="scheme_active_desc">"Active theme"</string>
+    <string name="scheme_duplicate_desc">"Duplicate"</string>
+    <string name="scheme_edit_desc">"Edit"</string>
+    <string name="scheme_delete_desc">"Delete"</string>
+    <string name="scheme_duplicate_title">"Duplicate theme"</string>
+    <string name="scheme_duplicate_prompt">"New name for a copy of \"%1$s\""</string>
+    <string name="scheme_duplicate_error_empty">"The name can\'t be empty."</string>
+    <string name="scheme_duplicate_error_exists">"A theme named \"%1$s\" already exists."</string>
+    <string name="scheme_duplicate_create">"Create"</string>
+    <string name="scheme_editor_title_new">"New theme"</string>
+    <string name="scheme_editor_title_edit">"Edit %1$s"</string>
+    <string name="scheme_name_label">"Theme name"</string>
+    <string name="scheme_tab_dark">"Dark"</string>
+    <string name="scheme_tab_light">"Light"</string>
+    <string name="scheme_save">"Save"</string>
+    <string name="settings_id_pattern_label">"ID detection pattern (regex)"</string>
+    <string name="settings_id_pattern_help">"Looked up first in the file name, then in the content. Defaults to a 14-digit timestamp (e.g. 20260702143012). If your notes use a different ID format (e.g. id20260702x143012 generated by id%Y%M%Dx%h%m%s), adjust the pattern here — otherwise backlinks and link repair won\'t find your existing IDs."</string>
+    <string name="settings_id_pattern_invalid">"Invalid regex pattern — the default pattern (%1$s) is used in the meantime."</string>
+    <string name="settings_id_generation_format_label">"New ID generation format"</string>
+    <string name="settings_id_generation_format_help">"Used by \"Insert an ID\" in the editor. Tokens: %1$s = year, %2$s = month, %3$s = day, %4$s = hour, %5$s = minute, %6$s = second; any other character is copied as-is."</string>
+    <string name="settings_id_generation_preview">"Preview: %1$s"</string>
+    <string name="settings_id_generation_preview_match">"matches the detection pattern above."</string>
+    <string name="settings_id_generation_preview_mismatch">"⚠ does NOT match the detection pattern above — links to this note may not be recognized."</string>
+    <string name="settings_language_header">"Language"</string>
+
+    <!-- Backlinks -->
+    <string name="backlinks_title">"Backlinks (%1$d)"</string>
+    <string name="backlinks_empty">"No note references this one yet."</string>
+
+    <!-- Preview -->
+    <string name="preview_image_placeholder">"[image: %1$s]"</string>
+
+    <!-- Editor fonts (ui/EditorFonts.kt) -->
+    <string name="font_monospace">"Monospace"</string>
+    <string name="font_monospace_serif">"Monospace (serif)"</string>
+    <string name="font_sans_serif">"Sans serif"</string>
+    <string name="font_sans_serif_condensed">"Sans serif condensed"</string>
+    <string name="font_sans_serif_light">"Sans serif light"</string>
+    <string name="font_sans_serif_medium">"Sans serif medium"</string>
+    <string name="font_serif">"Serif"</string>
+    <string name="font_casual">"Casual"</string>
+</resources>
