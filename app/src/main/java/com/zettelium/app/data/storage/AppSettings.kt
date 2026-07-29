@@ -250,6 +250,22 @@ class AppSettings private constructor(context: Context) {
         scheduleDurableExport()
     }
 
+    /**
+     * Empêche la mise en veille de l'écran (`FLAG_KEEP_SCREEN_ON`, appliqué par
+     * `MainActivity` sur toute l'appli — porté du même réglage dans l'appli scores). Utile
+     * en lecture/édition prolongée d'une note. Accessible depuis Réglages ET depuis le menu
+     * "Plus d'actions" d'une fiche (demande explicite), les deux reflètent le même réglage
+     * global — pas un état par note.
+     */
+    var keepScreenOnEnabled = mutableStateOf(prefs.getBoolean(KEY_KEEP_SCREEN_ON, false))
+        private set
+
+    fun setKeepScreenOnEnabled(enabled: Boolean) {
+        keepScreenOnEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_KEEP_SCREEN_ON, enabled).apply()
+        scheduleDurableExport()
+    }
+
     /** Alias de police générique (ex. "monospace") — voir `ui/EditorFonts.kt` pour la liste proposée. */
     var editorFontFamily = mutableStateOf(prefs.getString(KEY_FONT_FAMILY, null) ?: "monospace")
         private set
@@ -385,6 +401,7 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
         private const val KEY_AUTOSAVE = "autosave_enabled"
+        private const val KEY_KEEP_SCREEN_ON = "keep_screen_on_enabled"
         private const val KEY_ID_PATTERN = "id_pattern"
         private const val KEY_ID_GENERATION_FORMAT = "id_generation_format"
         private const val KEY_SORT_ORDER = "note_sort_order"

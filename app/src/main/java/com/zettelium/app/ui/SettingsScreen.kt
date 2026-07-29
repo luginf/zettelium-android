@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -44,8 +46,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.zettelium.app.R
 import com.zettelium.app.data.storage.AppLanguage
@@ -88,6 +93,7 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
     val themeMode by settings.themeMode
     val dynamicColorEnabled by settings.dynamicColorEnabled
     val autosaveEnabled by settings.autosaveEnabled
+    val keepScreenOnEnabled by settings.keepScreenOnEnabled
     val idPattern by settings.idPattern
     val idPatternValid = runCatching { Regex(idPattern) }.isSuccess
     val idGenerationFormat by settings.idGenerationFormat
@@ -135,6 +141,11 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 .padding(vertical = 8.dp)
                 .imePadding(),
         ) {
+            // --- Thème : mode (système/clair/sombre), couleur dynamique, palette de
+            // l'éditeur + modification des couleurs — tout ce qui touche à
+            // l'apparence regroupé en un seul endroit (demande explicite : la palette
+            // et "modifier les couleurs" faisaient auparavant partie de la section
+            // Éditeur, déplacées ici).
             Text(
                 stringResource(R.string.settings_theme_header),
                 style = MaterialTheme.typography.titleMedium,
@@ -154,7 +165,6 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -171,149 +181,6 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 }
             }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                Column {
-                    Text(stringResource(R.string.settings_autosave), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.settings_autosave_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                Switch(checked = autosaveEnabled, onCheckedChange = { settings.setAutosaveEnabled(it) })
-            }
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            Text(
-                stringResource(R.string.settings_editor_header),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                Text(stringResource(R.string.settings_font), style = MaterialTheme.typography.bodyLarge)
-                Box {
-                    TextButton(onClick = { showFontMenu = true }) {
-                        Text(
-                            EDITOR_FONTS.find { it.familyName == editorFontFamily }
-                                ?.let { stringResource(it.labelRes) }
-                                ?: editorFontFamily,
-                        )
-                    }
-                    DropdownMenu(expanded = showFontMenu, onDismissRequest = { showFontMenu = false }) {
-                        EDITOR_FONTS.forEach { font ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(font.labelRes)) },
-                                leadingIcon = {
-                                    if (font.familyName == editorFontFamily) {
-                                        Icon(Icons.Filled.Check, contentDescription = null)
-                                    }
-                                },
-                                onClick = {
-                                    settings.setEditorFontFamily(font.familyName)
-                                    showFontMenu = false
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                Text(stringResource(R.string.settings_font_size), style = MaterialTheme.typography.bodyLarge)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        enabled = editorFontSizeSp > MIN_FONT_SIZE_SP,
-                        onClick = { settings.setEditorFontSizeSp((editorFontSizeSp - 1).coerceAtLeast(MIN_FONT_SIZE_SP)) },
-                    ) {
-                        Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.settings_font_size_decrease_desc))
-                    }
-                    Text("${editorFontSizeSp}sp", modifier = Modifier.padding(horizontal = 4.dp))
-                    IconButton(
-                        enabled = editorFontSizeSp < MAX_FONT_SIZE_SP,
-                        onClick = { settings.setEditorFontSizeSp((editorFontSizeSp + 1).coerceAtMost(MAX_FONT_SIZE_SP)) },
-                    ) {
-                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.settings_font_size_increase_desc))
-                    }
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                Text(stringResource(R.string.settings_margin_horizontal), style = MaterialTheme.typography.bodyLarge)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        enabled = editorMarginHorizontalDp > MIN_MARGIN_DP,
-                        onClick = { settings.setEditorMarginHorizontalDp((editorMarginHorizontalDp - MARGIN_STEP_DP).coerceAtLeast(MIN_MARGIN_DP)) },
-                    ) {
-                        Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.action_decrease))
-                    }
-                    Text("${editorMarginHorizontalDp}dp", modifier = Modifier.padding(horizontal = 4.dp))
-                    IconButton(
-                        enabled = editorMarginHorizontalDp < MAX_MARGIN_DP,
-                        onClick = { settings.setEditorMarginHorizontalDp((editorMarginHorizontalDp + MARGIN_STEP_DP).coerceAtMost(MAX_MARGIN_DP)) },
-                    ) {
-                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.action_increase))
-                    }
-                }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                Text(stringResource(R.string.settings_margin_vertical), style = MaterialTheme.typography.bodyLarge)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        enabled = editorMarginVerticalDp > MIN_MARGIN_DP,
-                        onClick = { settings.setEditorMarginVerticalDp((editorMarginVerticalDp - MARGIN_STEP_DP).coerceAtLeast(MIN_MARGIN_DP)) },
-                    ) {
-                        Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.action_decrease))
-                    }
-                    Text("${editorMarginVerticalDp}dp", modifier = Modifier.padding(horizontal = 4.dp))
-                    IconButton(
-                        enabled = editorMarginVerticalDp < MAX_MARGIN_DP,
-                        onClick = { settings.setEditorMarginVerticalDp((editorMarginVerticalDp + MARGIN_STEP_DP).coerceAtMost(MAX_MARGIN_DP)) },
-                    ) {
-                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.action_increase))
-                    }
-                }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                Text(stringResource(R.string.settings_line_spacing), style = MaterialTheme.typography.bodyLarge)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        enabled = editorLineSpacing > MIN_LINE_SPACING,
-                        onClick = { settings.setEditorLineSpacing(((editorLineSpacing - LINE_SPACING_STEP).coerceAtLeast(MIN_LINE_SPACING) * 10).roundToInt() / 10f) },
-                    ) {
-                        Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.action_decrease))
-                    }
-                    Text(String.format(Locale.getDefault(), "%.1f", editorLineSpacing), modifier = Modifier.padding(horizontal = 4.dp))
-                    IconButton(
-                        enabled = editorLineSpacing < MAX_LINE_SPACING,
-                        onClick = { settings.setEditorLineSpacing(((editorLineSpacing + LINE_SPACING_STEP).coerceAtMost(MAX_LINE_SPACING) * 10).roundToInt() / 10f) },
-                    ) {
-                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.action_increase))
-                    }
-                }
-            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -384,6 +251,113 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             ) {
                 Text(stringResource(R.string.settings_editor_theme_edit_colors))
+            }
+
+            // --- Éditeur : police, taille, marges, interligne, sauvegarde
+            // automatique — tout ce qui touche à la frappe/l'affichage du texte,
+            // plus rien sur la couleur (déplacée ci-dessus). Taille/marges/
+            // interligne acceptent maintenant une saisie directe de la valeur
+            // (`IntStepperRow`/`FloatStepperRow`), pas seulement +/- (demande
+            // explicite : "il faut pouvoir entrer une valeur").
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            Text(
+                stringResource(R.string.settings_editor_header),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                Text(stringResource(R.string.settings_font), style = MaterialTheme.typography.bodyLarge)
+                Box {
+                    TextButton(onClick = { showFontMenu = true }) {
+                        Text(
+                            EDITOR_FONTS.find { it.familyName == editorFontFamily }
+                                ?.let { stringResource(it.labelRes) }
+                                ?: editorFontFamily,
+                        )
+                    }
+                    DropdownMenu(expanded = showFontMenu, onDismissRequest = { showFontMenu = false }) {
+                        EDITOR_FONTS.forEach { font ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(font.labelRes)) },
+                                leadingIcon = {
+                                    if (font.familyName == editorFontFamily) {
+                                        Icon(Icons.Filled.Check, contentDescription = null)
+                                    }
+                                },
+                                onClick = {
+                                    settings.setEditorFontFamily(font.familyName)
+                                    showFontMenu = false
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            IntStepperRow(
+                label = stringResource(R.string.settings_font_size),
+                value = editorFontSizeSp,
+                min = MIN_FONT_SIZE_SP,
+                max = MAX_FONT_SIZE_SP,
+                unit = "sp",
+                onChange = { settings.setEditorFontSizeSp(it) },
+            )
+            IntStepperRow(
+                label = stringResource(R.string.settings_margin_horizontal),
+                value = editorMarginHorizontalDp,
+                min = MIN_MARGIN_DP,
+                max = MAX_MARGIN_DP,
+                step = MARGIN_STEP_DP,
+                unit = "dp",
+                onChange = { settings.setEditorMarginHorizontalDp(it) },
+            )
+            IntStepperRow(
+                label = stringResource(R.string.settings_margin_vertical),
+                value = editorMarginVerticalDp,
+                min = MIN_MARGIN_DP,
+                max = MAX_MARGIN_DP,
+                step = MARGIN_STEP_DP,
+                unit = "dp",
+                onChange = { settings.setEditorMarginVerticalDp(it) },
+            )
+            FloatStepperRow(
+                label = stringResource(R.string.settings_line_spacing),
+                value = editorLineSpacing,
+                min = MIN_LINE_SPACING,
+                max = MAX_LINE_SPACING,
+                step = LINE_SPACING_STEP,
+                onChange = { settings.setEditorLineSpacing(it) },
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                Column {
+                    Text(stringResource(R.string.settings_autosave), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.settings_autosave_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Switch(checked = autosaveEnabled, onCheckedChange = { settings.setAutosaveEnabled(it) })
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                Column {
+                    Text(stringResource(R.string.settings_keep_screen_on), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.settings_keep_screen_on_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Switch(checked = keepScreenOnEnabled, onCheckedChange = { settings.setKeepScreenOnEnabled(it) })
             }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
@@ -511,6 +485,89 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Ligne réglage numérique entier avec +/- ET saisie directe de la valeur
+ * (demande explicite : "il faut pouvoir entrer une valeur" — jusqu'ici,
+ * seuls les boutons +/- existaient, une valeur éloignée de l'actuelle (ex.
+ * passer de 16sp à 28sp) demandait de nombreux taps). Le champ se
+ * resynchronise sur `value` (via `remember(value)`) à chaque changement
+ * externe (bouton +/-, ou validation du champ lui-même) ; la saisie n'est
+ * appliquée qu'à la validation (touche Entrée/Terminé ou perte du focus),
+ * pas à chaque frappe — une valeur incomplète en cours de frappe (ex. "1"
+ * avant de taper "16") ne doit pas être appliquée/clampée prématurément.
+ */
+@Composable
+private fun IntStepperRow(label: String, value: Int, min: Int, max: Int, step: Int = 1, unit: String = "", onChange: (Int) -> Unit) {
+    var text by remember(value) { mutableStateOf(value.toString()) }
+    fun commit() {
+        val parsed = text.toIntOrNull()
+        val clamped = (parsed ?: value).coerceIn(min, max)
+        if (parsed != null) onChange(clamped)
+        text = clamped.toString()
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(enabled = value > min, onClick = { onChange((value - step).coerceAtLeast(min)) }) {
+                Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.action_decrease))
+            }
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { commit() }),
+                modifier = Modifier.width(72.dp).onFocusChanged { if (!it.isFocused) commit() },
+            )
+            if (unit.isNotEmpty()) Text(unit, modifier = Modifier.padding(start = 4.dp))
+            IconButton(enabled = value < max, onClick = { onChange((value + step).coerceAtMost(max)) }) {
+                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.action_increase))
+            }
+        }
+    }
+}
+
+/** Même principe que [IntStepperRow] mais pour un réglage décimal (interligne, un chiffre après la virgule). */
+@Composable
+private fun FloatStepperRow(label: String, value: Float, min: Float, max: Float, step: Float, onChange: (Float) -> Unit) {
+    var text by remember(value) { mutableStateOf(String.format(Locale.getDefault(), "%.1f", value)) }
+    fun commit() {
+        val parsed = text.replace(',', '.').toFloatOrNull()
+        val clamped = (parsed ?: value).coerceIn(min, max)
+        if (parsed != null) onChange(clamped)
+        text = String.format(Locale.getDefault(), "%.1f", clamped)
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(
+                enabled = value > min,
+                onClick = { onChange(((value - step).coerceAtLeast(min) * 10).roundToInt() / 10f) },
+            ) { Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.action_decrease)) }
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { commit() }),
+                modifier = Modifier.width(72.dp).onFocusChanged { if (!it.isFocused) commit() },
+            )
+            IconButton(
+                enabled = value < max,
+                onClick = { onChange(((value + step).coerceAtMost(max) * 10).roundToInt() / 10f) },
+            ) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.action_increase)) }
         }
     }
 }

@@ -4,9 +4,11 @@ import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.zettelium.app.ui.BrowserScreen
 import com.zettelium.app.ui.EditorScreen
 import com.zettelium.app.ui.EditorThemesScreen
@@ -20,12 +22,17 @@ private object Routes {
     const val EDITOR_THEMES = "editorThemes"
     const val BROWSER = "browser/{repositoryId}"
     const val SEARCH = "search/{repositoryId}"
-    const val EDITOR = "editor/{repositoryId}/{documentUri}/{documentName}"
+    // `searchQuery` en paramètre de requête optionnel (pas un segment de chemin) : non nul
+    // seulement quand on arrive depuis un résultat de recherche de CONTENU (SearchScreen),
+    // pour que l'éditeur ouvre directement sur la première occurrence trouvée.
+    const val EDITOR = "editor/{repositoryId}/{documentUri}/{documentName}?searchQuery={searchQuery}"
 
     fun browser(repositoryId: Long) = "browser/$repositoryId"
     fun search(repositoryId: Long) = "search/$repositoryId"
-    fun editor(repositoryId: Long, documentUri: Uri, documentName: String) =
-        "editor/$repositoryId/${Uri.encode(documentUri.toString())}/${Uri.encode(documentName)}"
+    fun editor(repositoryId: Long, documentUri: Uri, documentName: String, searchQuery: String? = null): String {
+        val base = "editor/$repositoryId/${Uri.encode(documentUri.toString())}/${Uri.encode(documentName)}"
+        return if (searchQuery.isNullOrEmpty()) base else "$base?searchQuery=${Uri.encode(searchQuery)}"
+    }
 }
 
 @Composable
@@ -74,24 +81,31 @@ fun AppNavigation(application: Application, navController: NavHostController = r
                 application = application,
                 // `noteRepositoryId` : le résultat cliqué peut appartenir à un AUTRE dépôt que
                 // celui d'où l'écran de recherche a été ouvert (portée "tous les dépôts").
-                onOpenNote = { noteRepositoryId, documentUri, documentName ->
-                    navController.navigate(Routes.editor(noteRepositoryId, documentUri, documentName))
+                // `searchTerm` (recherche de CONTENU seulement) : transmis à l'éditeur pour
+                // qu'il ouvre directement sur la première occurrence du terme cherché.
+                onOpenNote = { noteRepositoryId, documentUri, documentName, searchTerm ->
+                    navController.navigate(Routes.editor(noteRepositoryId, documentUri, documentName, searchTerm))
                 },
                 onBack = { navController.popBackStack() },
             )
         }
-        composable(Routes.EDITOR) { backStackEntry ->
+        composable(
+            Routes.EDITOR,
+            arguments = listOf(navArgument("searchQuery") { type = NavType.StringType; nullable = true; defaultValue = null }),
+        ) { backStackEntry ->
             // Navigation-Compose décode déjà une fois les segments de route lors du
             // matching — ne pas re-décoder ici sous peine de double décodage.
             val args = backStackEntry.arguments ?: return@composable
             val repositoryId = args.getString("repositoryId")?.toLongOrNull() ?: return@composable
             val documentUri = args.getString("documentUri")?.let { Uri.parse(it) } ?: return@composable
             val documentName = args.getString("documentName") ?: documentUri.toString()
+            val searchQuery = args.getString("searchQuery")
             EditorScreen(
                 repositoryId = repositoryId,
                 documentUri = documentUri,
                 documentName = documentName,
                 application = application,
+                initialSearchQuery = searchQuery,
                 onBack = { navController.popBackStack() },
                 // Suivre un lien Zettelkasten (clic sur `[[cible|zkId]]` dans l'aperçu, ou
                 // sur un backlink) REMPLACE l'éditeur actuel dans la pile plutôt que de s'y

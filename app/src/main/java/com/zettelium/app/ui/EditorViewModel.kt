@@ -86,6 +86,17 @@ class EditorViewModel(
 
     private val cursorStore = NoteCursorStore.getInstance(application)
 
+    /**
+     * Pile annuler/rétablir dédiée (voir [EditorUndoStack]) — `null` tant que le contenu
+     * n'est pas encore chargé. Réinitialisée à chaque (re)chargement complet du contenu
+     * depuis le disque ([init]/[reloadFromDisk]) : impossible (et non souhaitable) de
+     * "défaire" au-delà d'un rechargement externe.
+     */
+    private var undoStack: EditorUndoStack? = null
+
+    val canUndo: Boolean get() = undoStack?.canUndo == true
+    val canRedo: Boolean get() = undoStack?.canRedo == true
+
     init {
         val app = getApplication<Application>()
         initialCursorOffset = cursorStore.getCursor(documentUri.toString())
@@ -100,6 +111,7 @@ class EditorViewModel(
             state = if (content == null) {
                 EditorState.Unavailable
             } else {
+                undoStack = EditorUndoStack(content)
                 EditorState.Loaded(content, dirty = false, saving = false, baselineMtime = mtime)
             }
             if (content != null) refreshZettelkasten(content)
@@ -139,6 +151,34 @@ class EditorViewModel(
         backlinks = withContext(Dispatchers.IO) {
             AppDatabase.getInstance(app).linkDao().backlinksForZkId(repositoryId, id)
         }
+    }
+
+    /**
+     * Résultat de [goToId] : [Found] porte la position (dans le corps du texte) à
+     * sélectionner ; [NotInBody] couvre à la fois "l'ID vient du nom de fichier" (précédence
+     * "nom de fichier gagne", comme [ZettelkastenLinks.extractId] partout ailleurs — rien à
+     * localiser dans le texte dans ce cas) ET "aucune occurrence trouvée dans le corps"
+     * (théoriquement possible si le motif de détection a changé depuis le dernier calcul de
+     * [zkId], sans nouvelle sauvegarde/ouverture entre-temps) ; [NoId] si la note n'a pas
+     * d'ID du tout.
+     */
+    sealed interface GoToIdResult {
+        data class Found(val start: Int, val end: Int) : GoToIdResult
+        data object NotInBody : GoToIdResult
+        data object NoId : GoToIdResult
+    }
+
+    /** "Aller à l'ID Zettelkasten" (menu "Plus d'actions" de l'éditeur) — voir [GoToIdResult]. */
+    fun goToId(onResult: (GoToIdResult) -> Unit) {
+        val current = state as? EditorState.Loaded ?: return
+        if (zkId == null) return onResult(GoToIdResult.NoId)
+        val idRegex = AppSettings.getInstance(getApplication()).compiledIdRegex()
+        if (idRegex.containsMatchIn(fileName)) {
+            onResult(GoToIdResult.NotInBody)
+            return
+        }
+        val range = ZettelkastenLinks.findBodyIdOccurrence(current.content, idRegex)
+        onResult(if (range != null) GoToIdResult.Found(range.first, range.last + 1) else GoToIdResult.NotInBody)
     }
 
     /** Notes du dépôt possédant un ID Zettelkasten, les plus récentes d'abord — pour le sélecteur de lien. */
@@ -282,7 +322,33 @@ class EditorViewModel(
     fun updateContent(text: String) {
         val current = state as? EditorState.Loaded ?: return
         if (text == current.content) return
+        undoStack?.push(text)
         state = current.copy(content = text, dirty = true)
+        scheduleAutosave()
+    }
+
+    /**
+     * Annuler/rétablir dédiés (voir [EditorUndoStack]) — `EditText` n'expose aucun mécanisme
+     * d'annulation fiable pour couvrir aussi bien la frappe que les actions de mise en forme/
+     * insertion/restauration de sauvegarde qui mutent l'`Editable` directement. Se contente de
+     * mettre à jour [state] : la reconciliation déjà en place dans `EditorScreen` (l'`AndroidView`
+     * `update`, qui compare le texte affiché à `state.content`) applique le changement au widget
+     * natif — pas besoin d'y accéder ici. Le `TextWatcher` déclenché par cette reconciliation
+     * rappelle bien [updateContent], mais avec un texte déjà identique à [state]`.content` : il
+     * ne fait rien (voir le test précoce `text == current.content` ci-dessus), donc pas de double
+     * entrée dans la pile.
+     */
+    fun undo() {
+        val current = state as? EditorState.Loaded ?: return
+        val previous = undoStack?.undo() ?: return
+        state = current.copy(content = previous, dirty = true)
+        scheduleAutosave()
+    }
+
+    fun redo() {
+        val current = state as? EditorState.Loaded ?: return
+        val next = undoStack?.redo() ?: return
+        state = current.copy(content = next, dirty = true)
         scheduleAutosave()
     }
 
@@ -414,6 +480,7 @@ class EditorViewModel(
             runCatching { SafRepositoryAccess.readDocument(app, documentUri) }.getOrNull()
         } ?: return
         val mtime = withContext(Dispatchers.IO) { SafRepositoryAccess.lastModified(app, documentUri) }
+        undoStack = EditorUndoStack(content)
         state = EditorState.Loaded(content, dirty = false, saving = false, baselineMtime = mtime)
         refreshZettelkasten(content)
     }

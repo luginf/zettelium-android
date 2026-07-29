@@ -96,6 +96,22 @@ object ZettelkastenLinks {
 
     fun formatLink(target: String, zkId: String): String = "[[$target|$zkId]]"
 
+    /**
+     * Localise la première occurrence d'un ID Zettelkasten DANS LE CORPS du texte, en
+     * sautant celles qui chevauchent un lien `[[cible|id]]` existant (l'ID propre d'une
+     * note ne doit jamais être confondu avec un ID simplement référencé — même précédence
+     * qu'[extractId]) — pour "aller à l'ID" depuis le menu de l'éditeur. Contrairement à
+     * [stripLinks] (qui décale les offsets en retirant le texte des liens), la POSITION
+     * réelle dans [content] compte ici, donc on filtre les correspondances par chevauchement
+     * plutôt que de rechercher dans un texte amputé.
+     */
+    fun findBodyIdOccurrence(content: String, idRegex: Regex): IntRange? {
+        val linkRanges = findLinks(content).map { it.range }
+        return idRegex.findAll(content).firstOrNull { match ->
+            linkRanges.none { link -> match.range.first <= link.last && match.range.last >= link.first }
+        }?.range
+    }
+
     /** [fileName] sans son extension de note reconnue ([extensions]), ou tel quel si elle n'y figure pas. */
     fun stripNoteExtension(fileName: String, extensions: List<String> = DEFAULT_NOTE_EXTENSIONS): String {
         val ext = extensions.firstOrNull { fileName.endsWith(it, ignoreCase = true) } ?: return fileName

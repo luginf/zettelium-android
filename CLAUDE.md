@@ -1107,6 +1107,268 @@ de moteur de glob ajouté pour ce besoin.
 JVM ne couvrait `SafRepositoryAccess`/le flux de réglages, dépendant du
 Context Android). **Non testé fonctionnellement sur device par Claude.**
 
+**Round 22 (2026-07-13) — trois retours sur le système de thèmes de couleurs
+de l'éditeur (round 21 était file d'attente, indépendant)** :
+- **Aperçu de thème (Réglages > Éditeur) incomplet** : les pastilles
+  sombre/clair affichées à côté du sélecteur de thème
+  (`SettingsScreen.kt`) ne montraient que fond/titre/commentaire/balisage —
+  la couleur de texte (avant-plan) et la couleur de sélection étaient
+  absentes de la liste, donnant l'impression que modifier la couleur de
+  texte d'un thème n'avait aucun effet alors qu'elle était en réalité bien
+  appliquée dans l'éditeur réel. Les deux couleurs manquantes ajoutées aux
+  deux listes (sombre/clair).
+- **Bug réel corrigé : éditer un thème par défaut EN PLACE (sans le
+  renommer) n'était jamais pris en compte dans l'éditeur, alors que le
+  dupliquer sous un nouveau nom fonctionnait** — `EditorScreen.kt`
+  résolvait `customColorScheme` via `EDITOR_COLOR_SCHEMES[clé] ?:
+  customEditorSchemes[clé]` (palette figée cherchée EN PREMIER). Modifier
+  un thème comme "default" en place écrit pourtant bien la palette éditée
+  dans `customEditorSchemes` sous la MÊME clé (`EditorThemesScreen
+  .onSave`) — mais ce lookup renvoyait toujours la palette figée
+  d'origine, la palette personnalisée n'étant jamais consultée pour une
+  clé qui existe aussi dans `EDITOR_COLOR_SCHEMES`. Dupliquer fonctionnait
+  par accident : un nouveau nom n'existe pas dans la palette figée, donc
+  le `?:` retombait correctement sur `customEditorSchemes`.
+  `EditorThemesScreen.kt` (liste + aperçu) avait déjà le bon ordre
+  (`EDITOR_COLOR_SCHEMES + customSchemes`, le perso l'emporte) — seul le
+  point de rendu réel dans `EditorScreen.kt` avait l'ordre inversé.
+  Corrigé en inversant la priorité (`customEditorSchemes[clé] ?:
+  EDITOR_COLOR_SCHEMES[clé]`).
+- **Onglet Sombre/Clair de l'éditeur de thème présélectionné** selon le
+  mode de thème effectif actuel (`resolveDarkTheme(settings)`, même
+  résolution que `ZetteliumTheme`/l'éditeur de note) plutôt que toujours
+  "Sombre" par défaut — `EditorThemeEditor` reçoit désormais un
+  `initialTab`.
+- **Nouveau réglage `AppSettings.noteExtensionsFilterDisabled`** (Réglages
+  > Fichiers, à la suite du champ d'extensions du round 21, demande
+  explicite) : une bascule "Désactiver tous les filtres" qui, une fois
+  activée, fait considérer TOUT fichier d'un dépôt comme une note (hors
+  `backups/`, toujours exclu séparément car c'est un dossier, pas une
+  extension) — additif au champ existant, pas un remplacement (un dépôt
+  partagé avec des fichiers non-note qu'on veut filtrer reste un cas
+  d'usage valide). `SafRepositoryAccess.isNoteFileName` court-circuite le
+  test d'extension quand ce réglage est actif ; déclenche la même
+  réindexation complète débouncée que `setNoteExtensions` (round 21) ;
+  exporté/importé par `DurableConfigSync` comme réglage scalaire
+  supplémentaire ; champ de texte des extensions grisé dans
+  `SettingsScreen` quand la bascule est active.
+
+`./gradlew compileDebugKotlin test` passent (159 tests, inchangé — aucun
+nouveau test JVM, tout ce round touche soit de l'UI Compose soit
+`SafRepositoryAccess`, dépendants du Context Android comme le round 21).
+**Non testé fonctionnellement sur device par Claude.**
+
+**Round 22 (2026-07-13) — renforcement de la couverture de tests** : pas un
+retour de bug, une revue de la couverture existante après le premier commit
+git du projet (jusque-là non versionné). Modules purs sans dépendance
+Android/Context déjà couverts (`ZettelkastenLinks`, `TagExtractor`,
+`IniConfigStore`, `EditorFormatting`, le parseur txt2tags) mais avec des
+fonctions publiques jamais testées ou des cas limites absents :
+- `Txt2TagsSummaryTest.kt` (nouveau) : `plainText` (aplatissement de tous
+  les types d'`Inline`, y compris imbriqués) et `extractTitle` (priorité
+  titre > paragraphe > repli, titres/paragraphes vides ignorés).
+- `ZettelkastenLinksTest.kt` : ajout de `stripLinks`, `stripNoteExtension`
+  (extensions par défaut, liste personnalisée, casse), `linkTarget`
+  (`includeExtension` vrai/faux) — fonctions du round 21 (extensions de
+  fichier configurables) restées sans test.
+- `EditorFormattingTest.kt` : `toggleHeading` avec label `[...]` préservé
+  au changement de niveau et niveau hors bornes (clamp), `wrapInline`
+  quand le marqueur n'est présent que d'un seul côté (ne doit pas être
+  pris pour un encadrement existant), `toggleLinePrefix` sur des lignes
+  partiellement préfixées et avec une ligne vide au milieu.
+
+`LinkRepair`/`Indexer`/`SafRepositoryAccess`/`BackupManager`/
+`DurableConfigSync`/`AppSettings`/`NoteCursorStore` restent non testés en
+JVM pur : ils dépendent tous d'un `Context` Android
+(`SharedPreferences`/SAF/Room), et `testImplementation` ne porte que
+`junit:junit` (pas de Robolectric/mock du framework Android) — les
+couvrir demanderait d'ajouter cette dépendance, non fait ici faute de
+demande explicite. `./gradlew test` passe (105 tests JVM purs, +26 par
+rapport à avant ce round).
+
+**Round 23 (2026-07-14) — réorganisation des réglages + saisie numérique
+directe** : demande explicite de l'utilisateur ("il faut pouvoir entrer une
+valeur pour choisir taille police, marges etc"), appliquée aux deux
+plateformes à la fois (voir aussi zettelium-web/CLAUDE.md round 9) pour
+garder les deux écrans de réglages structurellement alignés.
+- **`IntStepperRow`/`FloatStepperRow`** (nouveaux composables privés,
+  `SettingsScreen.kt`) : remplacent les paires `IconButton` Remove/Add +
+  `Text` en lecture seule pour taille de police, marge horizontale, marge
+  verticale et interligne — le `Text` central devient un `OutlinedTextField`
+  éditable (`KeyboardType.Number`/`Decimal`, `ImeAction.Done`), validé à la
+  perte de focus ou à la touche Terminé (`onFocusChanged`/`KeyboardActions`),
+  clampé aux mêmes bornes que les boutons +/-. Les boutons +/- restent
+  disponibles pour l'ajustement fin.
+- **Réorganisation des sections** (demande explicite d'ordre) :
+  **Thème** (mode Système/Clair/Sombre, couleur dynamique Android 12+,
+  palette de l'éditeur + aperçu + "Modifier les couleurs" — ce dernier bloc
+  déplacé ici depuis la section Éditeur) → **Éditeur** (police, taille,
+  marges, interligne, sauvegarde automatique — déplacée ici depuis le haut
+  de l'écran) → **Langue** → **Fichiers** → **Zettelkasten**.
+  `./gradlew compileDebugKotlin --rerun-tasks` et `./gradlew test`
+  (159 tests JVM purs, inchangé — ce round ne touche que des composables
+  Compose, aucune logique pure nouvelle) passent après réorganisation.
+  **Non testé fonctionnellement sur device** (pas d'émulateur dans cet
+  environnement) — à confirmer par l'utilisateur, en particulier le
+  comportement du clavier numérique et le clamp à la perte de focus.
+
+**Round 24 (2026-07-16) — recherche dans le texte en cours d'édition +
+saut à la première occurrence depuis une recherche de contenu** : demande
+explicite, appliquée aux deux plateformes à la fois (voir aussi
+zettelium-web/CLAUDE.md round 14 pour le miroir côté web).
+- **Barre de recherche dans l'éditeur** (`EditorSearchBar.kt`, nouveau),
+  ouverte depuis le menu "Plus d'actions" -> "Rechercher" (masquée en mode
+  aperçu, comme insérer ID/lien) : affichée sous la barre d'appli (slot
+  `topBar` du `Scaffold`, dans un `Column` avec la `CenterAlignedTopAppBar`)
+  plutôt qu'en feuille modale, pour rester visible pendant qu'on navigue
+  les correspondances. `EditorSearch.findMatches(text, query)` (nouveau,
+  `EditorSearch.kt`, fonction pure testée en JVM — même esprit que
+  `EditorFormatting.kt`) renvoie les décalages de chaque occurrence
+  (insensible à la casse). **Déviation délibérée de zettelium-web** : pas
+  de surlignage de TOUTES les correspondances via des spans — le
+  `FlingEditText` natif affiche déjà sa propre sélection en surbrillance
+  (`setHighlightColor`), donc `jumpToMatch` se contente de déplacer la
+  sélection sur la correspondance courante (`EditText.setSelection(start,
+  end)`, qui fait défiler tout seul jusqu'à la rendre visible — même
+  raisonnement que `navigateToToc`) ; répliquer le mécanisme d'overlay web
+  aurait été une complexité inutile sur un widget qui gère déjà cet
+  affichage lui-même. Compteur "position/total" (`%1$d/%2$d`), ou le texte
+  "Aucun résultat" existant (`search_no_results`, réutilisé) si la requête
+  ne matche rien.
+- **Focus automatique du champ de recherche seulement à une ouverture "à
+  vide"** (`LaunchedEffect(showSearch) { if (showSearch && searchQuery
+  .isEmpty()) searchFocusRequester.requestFocus() }`) : une ouverture avec
+  une requête déjà présente vient forcément du point suivant, où le focus
+  doit rester sur l'éditeur (déjà donné par `jumpToMatch`), pas revenir sur
+  le champ de recherche — condition dérivée de l'état existant plutôt
+  qu'un booléen dédié en plus, pour éviter une course entre deux
+  `LaunchedEffect` concurrents.
+- **Recherche de CONTENU (`SearchScreen`) -> saut direct à la première
+  occurrence** : `onOpenNote` gagne un 4e paramètre (`String?`, le terme
+  cherché — non nul seulement en mode `SearchMode.CONTENT`) ; transmis par
+  `AppNavigation.kt` en paramètre de requête optionnel sur la route
+  éditeur (`editor/{...}?searchQuery={searchQuery}`, `NavType.StringType`
+  nullable) plutôt qu'un nouveau segment de chemin obligatoire, pour ne pas
+  casser les deux autres points d'entrée de l'éditeur (navigateur de
+  fichiers, suivi de lien) qui continuent de naviguer sans ce paramètre
+  (défaut `null`). `EditorScreen` reçoit `initialSearchQuery: String? =
+  null` ; un `LaunchedEffect(Unit)` posé dans la branche `EditorState
+  .Loaded` (donc qui ne s'exécute qu'une fois pour la durée de vie de
+  cette composition, pas à chaque frappe qui réassigne `state`) ouvre la
+  recherche et saute à la première correspondance dès que le contenu est
+  chargé.
+- **Tests** : `EditorSearchTest.kt` (4 cas — occurrences multiples
+  insensibles à la casse, requête vide, aucune correspondance,
+  correspondances adjacentes non chevauchantes). `./gradlew assembleDebug
+  test` passent (109 tests JVM debug, +4). **Non testé fonctionnellement
+  sur device** (pas d'émulateur dans cet environnement) — à confirmer par
+  l'utilisateur, en particulier le focus du champ de recherche et le
+  défilement natif de `FlingEditText` sur une correspondance lointaine
+  dans un document long.
+
+**Round 24bis (2026-07-16, retour de test réel) — le clavier virtuel se
+fermait à chaque lettre tapée dans la recherche** : `jumpToMatch` (appelée
+par `runSearch` à CHAQUE frappe via `onQueryChange`, voir round 24)
+appelait `editor.requestFocus()` sans condition — déplaçait le focus texte
+du champ de recherche Compose (`OutlinedTextField`) vers la vue native
+`FlingEditText` après chaque lettre, un changement de cible pour l'IME qui
+ferme le clavier au lieu de continuer à afficher les suggestions pour la
+frappe suivante (même famille de piège que le round 20 : redémarrer la
+connexion IME sans raison réelle). Le principe "ne pas voler le focus au
+champ de recherche pendant la frappe" était déjà documenté et respecté côté
+zettelium-web (`selectMatch`, round 13/14) — oublié ici en portant la
+logique côté Android. Corrigé : `jumpToMatch`/`runSearch` prennent un
+paramètre `focusEditor: Boolean = false` ; seul l'appel du saut initial
+depuis une recherche de CONTENU (`LaunchedEffect(Unit)`, pas de frappe en
+cours dans le champ à ce moment-là) passe `focusEditor = true`. Next/Prev
+et la frappe elle-même laissent désormais le focus sur le champ de
+recherche — `EditText.setSelection` continue de faire défiler la
+correspondance en vue sans avoir besoin du focus. `./gradlew assembleDebug
+test` passent (109 tests, inchangé — correction de comportement de focus,
+pas de nouvelle logique pure). **Non vérifiable sans device** dans cet
+environnement — corrigé par lecture de code à partir du symptôme rapporté,
+à confirmer par l'utilisateur.
+
+**Round 25 (2026-07-23) — "garder l'écran allumé"** : demande explicite,
+porté du même réglage dans `~/src/scores` (`FLAG_KEEP_SCREEN_ON`).
+`AppSettings.keepScreenOnEnabled` (réglage global, `SharedPreferences`,
+exporté/importé par `DurableConfigSync` comme les autres réglages
+scalaires) ; `MainActivity` applique/retire `WindowManager.LayoutParams
+.FLAG_KEEP_SCREEN_ON` sur `window` via un `LaunchedEffect(keepScreenOn)` —
+s'applique à toute l'appli, pas seulement à l'éditeur. Deux points d'accès
+pour le même réglage (pas un état par note) : Réglages > Éditeur (`Switch`,
+juste après "Sauvegarde automatique") et le menu "Plus d'actions" (⋮) d'une
+fiche, juste en dessous de "Restaurer une sauvegarde" (demande explicite de
+placement) — `DropdownMenuItem` avec icône case à cocher
+(`Icons.Filled.CheckBox`/`CheckBoxOutlineBlank`) reflétant l'état courant,
+qui bascule le réglage global sans fermer irrémédiablement la fiche.
+`./gradlew compileDebugKotlin test` passent (159 tests, inchangé — pas de
+nouvelle logique pure, uniquement `MainActivity`/réglages/menu). **Non
+testé fonctionnellement sur device par Claude** (pas d'émulateur dans cet
+environnement) — à confirmer par l'utilisateur.
+
+**Round 26 (2026-07-23) — trois écarts de parité avec zettelium-web + annuler/rétablir
+dédiés** : suite à une question exploratoire ("que proposes-tu d'autre ?"), l'utilisateur a
+retenu 3 des écarts de parité identifiés en comparant avec zettelium-web/CLAUDE.md, plus une
+demande indépendante ("undo/redo dédiés") ; les modèles de note ont été explicitement écartés
+("on peut créer une note modèle et la dupliquer").
+- **"Nouvelle note" depuis le menu d'actions d'un fichier** (`BrowserScreen`, clic long) :
+  simple entrée supplémentaire ouvrant le MÊME dialogue que le bouton "+" — contrairement à
+  zettelium-web (où le fichier ciblé peut venir d'un résultat de recherche récursive, donc
+  d'un dossier différent de celui affiché), ce menu n'existe ici que pour les fichiers du
+  dossier COURAMMENT affiché : la note créée atterrit forcément au même endroit que via "+",
+  aucune logique de résolution de dossier cible séparée n'était nécessaire.
+  - **Dupliquer** (`BrowserViewModel.duplicateNote`) : copie dans le même dossier sous
+  `<base>_copy<ext>`. Vérifie la collision de nom AVANT de créer (contre `BrowserState
+  .Loaded.files`, le dossier affiché) plutôt que de laisser
+  `DocumentsContract.createDocument` auto-suffixer silencieusement en cas de collision
+  (`" (1)"`, etc. — piège déjà rencontré avec les doublons `zettelium (N).ini`, voir round
+  18) : bloque avec un message dédié à la place.
+- **"Aller à l'ID Zettelkasten"** (menu "Plus d'actions" de l'éditeur, masqué en aperçu comme
+  rechercher/insérer ID/lien) : `ZettelkastenLinks.findBodyIdOccurrence(content, idRegex)`
+  (nouveau, pur, testé) localise la première occurrence de l'ID PROPRE de la note dans le
+  corps, en sautant celles qui chevauchent un lien `[[cible|id]]` existant — même précédence
+  que `extractId` (le nom de fichier gagne outright : si l'ID vient du nom, message dédié
+  plutôt que de chercher quand même dans le texte). `EditorViewModel.goToId`/`GoToIdResult`
+  distingue "l'ID vient du nom de fichier" de "aucun ID du tout"/"non trouvé dans le corps"
+  (ce dernier cas ne devrait en théorie pas se produire, sauf si le motif de détection a
+  changé sans réindexation entre-temps).
+- **Annuler/rétablir dédiés** (`EditorUndoStack.kt`, nouveau module pur testé en JVM) :
+  `EditText` n'expose aucun mécanisme d'annulation fiable multi-plateforme (contrairement à
+  un `<textarea>` web, qui s'appuie sur `execCommand('undo')` natif du navigateur — voir
+  zettelium-web/CLAUDE.md). Chaque entrée de la pile est un INSTANTANÉ complet du contenu, pas
+  un diff (le contenu est déjà porté en entier comme une seule `String`, cohérent avec le
+  reste de l'éditeur) ; les frappes consécutives (insertion/suppression d'UN seul caractère,
+  moins de 750 ms d'écart) sont coalescées en une seule entrée pour qu'"annuler" défasse des
+  groupes de frappe plutôt qu'un caractère à la fois — tout changement multi-caractères
+  (collage, mise en forme, insertion d'ID/lien/date, restauration de sauvegarde) reste
+  systématiquement sa propre étape. Placé question posée à l'utilisateur : icônes dédiées
+  dans la barre d'appli vs menu "Plus d'actions" vs menu contextuel du long appui — l'
+  utilisateur a choisi le menu "Plus d'actions" (en tête de liste, avant Rechercher),
+  cohérent avec la convention déjà en place pour les actions fréquentes de cet écran.
+  `EditorViewModel.undo()`/`redo()` se contentent de réassigner `state.content` : la
+  réconciliation déjà en place dans `EditorScreen` (l'`AndroidView.update`, qui compare le
+  texte affiché à `state.content` et appelle `setText` en cas de divergence — mécanisme
+  existant pour `restoreBackup`/le rechargement externe) applique le changement au widget
+  natif sans code supplémentaire ; le `TextWatcher` déclenché en retour rappelle bien
+  `updateContent`, mais avec un texte déjà à jour, donc sans effet (pas de double entrée).
+  Pile réinitialisée à chaque (re)chargement complet du contenu depuis le disque (ouverture,
+  rechargement après conflit externe) — annuler au-delà n'aurait pas de sens.
+  **Bug détecté et corrigé par le premier passage de tests** (pas en lecture de code) : le
+  sentinel initial `lastEditAtMillis = 0L` (pour "pas d'édition précédente") coalesçait à
+  tort la toute première frappe après construction/undo si `nowMillis` était proche de 0 —
+  invisible en usage réel (`System.currentTimeMillis()` est toujours un grand nombre) mais
+  révélé immédiatement par un test unitaire utilisant des petits timestamps. Corrigé en
+  `Long?` nullable (`null` = pas de frappe précédente, jamais coalescé) plutôt qu'un sentinel
+  numérique — plus robuste, indépendant de l'échelle des timestamps réels.
+
+`./gradlew compileDebugKotlin test` passent (172 tests, +13 : 3 pour
+`findBodyIdOccurrence`, 7 pour `EditorUndoStack`). **Non testé fonctionnellement sur device
+par Claude** (pas d'émulateur dans cet environnement) — à confirmer par l'utilisateur, en
+particulier le ressenti du regroupement des frappes à l'annulation et le repositionnement du
+curseur après un annuler/rétablir (clampé sur la position courante, pas recalculé à l'endroit
+exact de l'édition défaite — simplification assumée, cohérente avec `restoreBackup`).
+
 ## Décisions structurantes (ne pas revenir dessus sans discussion)
 
 - **Application autonome**, PAS un plugin/module de `../writerdeck/writhdeck-android/`.

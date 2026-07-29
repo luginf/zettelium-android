@@ -181,13 +181,17 @@ class SearchViewModel(
  * [onOpenNote] reçoit le `repositoryId` propre au résultat cliqué (pas
  * forcément [repositoryId], le dépôt d'où l'écran a été ouvert) — nécessaire
  * en portée "tous les dépôts", où un résultat peut appartenir à un autre dépôt.
+ * Le 4e paramètre de [onOpenNote] porte le terme cherché — non nul seulement
+ * pour un résultat de recherche de CONTENU — pour que l'éditeur puisse
+ * ouvrir directement sur la première occurrence plutôt que de laisser
+ * l'utilisateur la retrouver à la main dans le texte.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     repositoryId: Long,
     application: Application,
-    onOpenNote: (Long, Uri, String) -> Unit,
+    onOpenNote: (Long, Uri, String, String?) -> Unit,
     onBack: () -> Unit,
     viewModel: SearchViewModel = viewModel(
         factory = SearchViewModel.Factory(application, repositoryId),
@@ -279,7 +283,8 @@ fun SearchScreen(
                                 if (parts.isNotEmpty()) Text(parts.joinToString(" · "))
                             },
                             modifier = Modifier.clickable {
-                                onOpenNote(note.repositoryId, Uri.parse(note.documentUri), note.fileName)
+                                val jumpTerm = if (viewModel.mode == SearchMode.CONTENT) viewModel.query else null
+                                onOpenNote(note.repositoryId, Uri.parse(note.documentUri), note.fileName, jumpTerm)
                             },
                         )
                     }

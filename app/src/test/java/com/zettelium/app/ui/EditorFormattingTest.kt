@@ -95,4 +95,38 @@ class EditorFormattingTest {
         val (result, _, _) = EditorFormatting.toggleHeading(text, cursor, cursor, level = 1)
         assertEquals("first line\n= second line =\nthird line", result)
     }
+
+    @Test
+    fun `toggleHeading preserves an existing label when converting to a different level`() {
+        val (result, _, _) = EditorFormatting.toggleHeading("= Some Title =[mylabel]", 3, 3, level = 2)
+        assertEquals("== Some Title ==[mylabel]", result)
+    }
+
+    @Test
+    fun `toggleHeading clamps an out-of-range level`() {
+        val (result, _, _) = EditorFormatting.toggleHeading("Some Title", 3, 3, level = 9)
+        assertEquals("===== Some Title =====", result)
+    }
+
+    @Test
+    fun `wrapInline wraps again when the marker is present on only one side`() {
+        val (text, start, end) = EditorFormatting.wrapInline("**hello world", 2, 7, "**")
+        assertEquals("****hello** world", text)
+        assertEquals(4, start)
+        assertEquals(9, end)
+    }
+
+    @Test
+    fun `toggleLinePrefix adds the prefix to every line when only some already have it`() {
+        val text = "% line one\nline two\n% line three"
+        val (result, _, _) = EditorFormatting.toggleLinePrefix(text, 0, text.length, "% ")
+        assertEquals("% % line one\n% line two\n% % line three", result)
+    }
+
+    @Test
+    fun `toggleLinePrefix leaves blank lines untouched when adding the prefix`() {
+        val text = "line one\n\nline two"
+        val (result, _, _) = EditorFormatting.toggleLinePrefix(text, 0, text.length, "% ")
+        assertEquals("% line one\n\n% line two", result)
+    }
 }

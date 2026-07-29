@@ -19,14 +19,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Toc
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Numbers
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -55,6 +61,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
@@ -117,6 +124,11 @@ fun EditorScreen(
     onBack: () -> Unit,
     onOpenNote: (Uri, String) -> Unit,
     onOpenSettings: () -> Unit,
+    // Non nul quand on arrive ici depuis un résultat de recherche de CONTENU
+    // (SearchScreen) : la barre de recherche s'ouvre déjà pré-remplie et
+    // saute directement à la première occurrence, plutôt que de laisser
+    // l'utilisateur la retrouver à la main dans le texte.
+    initialSearchQuery: String? = null,
     viewModel: EditorViewModel = viewModel(
         factory = EditorViewModel.Factory(application, repositoryId, documentUri, documentName),
     ),
@@ -127,6 +139,23 @@ fun EditorScreen(
     var showLinkPicker by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
+
+    // Recherche dans le texte en cours d'édition (menu "Plus d'actions" ->
+    // "Rechercher", ou pré-remplie via [initialSearchQuery]) — voir plus bas
+    // pour les fonctions `runSearch`/`searchNext`/`searchPrev`/`closeSearch`.
+    var showSearch by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchMatches by remember { mutableStateOf<List<Int>>(emptyList()) }
+    var searchMatchIndex by remember { mutableStateOf(-1) }
+    val searchFocusRequester = remember { FocusRequester() }
+    // Focus automatique du champ de recherche seulement à une ouverture "à vide"
+    // (menu "Rechercher", requête encore non tapée) — une ouverture avec une
+    // requête déjà présente vient forcément de `initialSearchQuery` (clic sur un
+    // résultat de recherche de CONTENU), où le focus doit rester sur l'éditeur
+    // (déjà donné par `jumpToMatch`), pas revenir sur le champ de recherche.
+    LaunchedEffect(showSearch) {
+        if (showSearch && searchQuery.isEmpty()) searchFocusRequester.requestFocus()
+    }
 
     // Action de sortie en attente de la confirmation "Enregistrer les modifications ?" —
     // non nulle quand l'utilisateur tente de quitter la note avec des modifications non
@@ -172,6 +201,8 @@ fun EditorScreen(
     val saveFailedText = stringResource(R.string.editor_save_failed)
     val backupRestoredText = stringResource(R.string.editor_restore_backup_loaded)
     val noNoteForIdTemplate = stringResource(R.string.editor_no_note_for_id)
+    val goToIdNotInBodyText = stringResource(R.string.editor_goto_id_not_in_body)
+    val goToIdNoneText = stringResource(R.string.editor_goto_id_none)
     val coroutineScope = rememberCoroutineScope()
 
     // Référence à la vue native — déclarée ici (avant `handleBack`, qui la lit) plutôt que
@@ -225,6 +256,7 @@ fun EditorScreen(
     val editorLineSpacing by appSettings.editorLineSpacing
     val editorColorSchemeKey by appSettings.editorColorScheme
     val spellCheckEnabled by appSettings.spellCheckEnabled
+    val keepScreenOnEnabled by appSettings.keepScreenOnEnabled
 
     // Palette de thème d'éditeur (PLAN.md phase 6quinquies, "voir writhdeck-android") :
     // `"material"` (sentinelle par défaut) garde le comportement historique — couleurs
@@ -340,6 +372,91 @@ fun EditorScreen(
         }
     }
 
+    // "Aller à l'ID Zettelkasten" (menu "Plus d'actions") : place le curseur sur la première
+    // occurrence de l'ID PROPRE de la note dans le corps du texte (jamais appelable en mode
+    // aperçu, `editorRef[0]` y est nul — même condition de visibilité que rechercher/insérer
+    // ID/lien). Voir `EditorViewModel.goToId`/`GoToIdResult`.
+    fun goToId() {
+        viewModel.goToId { result ->
+            when (result) {
+                is EditorViewModel.GoToIdResult.Found -> {
+                    val editor = editorRef[0] ?: return@goToId
+                    editor.requestFocus()
+                    editor.setSelection(result.start, result.end)
+                }
+                EditorViewModel.GoToIdResult.NotInBody -> {
+                    coroutineScope.launch { snackbarHostState.showSnackbar(goToIdNotInBodyText) }
+                }
+                EditorViewModel.GoToIdResult.NoId -> {
+                    coroutineScope.launch { snackbarHostState.showSnackbar(goToIdNoneText) }
+                }
+            }
+        }
+    }
+
+    // --- Recherche dans le texte en cours d'édition -------------------------
+    // Contrairement à zettelium-web (overlay `<pre>`, toutes les
+    // correspondances surlignées via des spans `hl-search`), le
+    // `FlingEditText` natif affiche déjà sa propre sélection en surbrillance
+    // (`setHighlightColor`) — `jumpToMatch` se contente donc de déplacer la
+    // sélection sur la correspondance courante ; `EditText.setSelection`
+    // fait défiler tout seul jusqu'à la rendre visible (même raisonnement
+    // que `navigateToToc` ci-dessus).
+
+    fun currentEditorText(): String =
+        editorRef[0]?.text?.toString() ?: (viewModel.state as? EditorState.Loaded)?.content ?: ""
+
+    // `focusEditor` : par défaut `false` — ne PAS voler le focus au champ de
+    // recherche. `runSearch` appelle `jumpToMatch` à CHAQUE frappe
+    // (`onQueryChange`) ; un `requestFocus()` inconditionnel sur l'éditeur ici
+    // déplaçait le focus texte du composable Compose (`OutlinedTextField`) vers
+    // la vue native (`FlingEditText`) après chaque lettre tapée — un
+    // changement de cible pour l'IME, qui fermait le clavier virtuel au lieu
+    // de continuer à afficher les suggestions pour la frappe suivante (bug
+    // remonté). `EditText.setSelection` fait déjà défiler jusqu'à rendre la
+    // correspondance visible sans avoir besoin du focus. Seul le saut initial
+    // depuis une recherche de CONTENU (`LaunchedEffect(Unit)` plus bas, pas de
+    // frappe en cours dans le champ de recherche à ce moment-là) demande
+    // explicitement le focus.
+    fun jumpToMatch(index: Int, focusEditor: Boolean = false) {
+        val editor = editorRef[0] ?: return
+        val matches = searchMatches
+        if (index !in matches.indices) return
+        searchMatchIndex = index
+        val start = matches[index]
+        if (focusEditor) editor.requestFocus()
+        editor.setSelection(start, (start + searchQuery.length).coerceAtMost(editor.text?.length ?: start))
+    }
+
+    fun runSearch(query: String, focusEditor: Boolean = false) {
+        searchQuery = query
+        searchMatches = EditorSearch.findMatches(currentEditorText(), query)
+        searchMatchIndex = -1
+        if (searchMatches.isNotEmpty()) jumpToMatch(0, focusEditor)
+    }
+
+    fun searchNext() {
+        if (searchMatches.isEmpty()) return
+        jumpToMatch((searchMatchIndex + 1).mod(searchMatches.size))
+    }
+
+    fun searchPrev() {
+        if (searchMatches.isEmpty()) return
+        jumpToMatch((searchMatchIndex - 1).mod(searchMatches.size))
+    }
+
+    fun openSearch() {
+        showSearch = true
+        if (searchQuery.isNotEmpty()) runSearch(searchQuery)
+    }
+
+    fun closeSearch() {
+        showSearch = false
+        searchQuery = ""
+        searchMatches = emptyList()
+        searchMatchIndex = -1
+    }
+
     // Teinte la barre d'appli avec le thème de couleurs actif de l'éditeur (retour
     // utilisateur : "il faut que ça reste cohérent avec la bande du haut") — même
     // mécanisme que la couleur d'identification de dépôt dans `BrowserScreen`
@@ -361,6 +478,7 @@ fun EditorScreen(
 
     Scaffold(
         topBar = {
+            Column {
             CenterAlignedTopAppBar(
                 title = { Text(documentName) },
                 colors = editorTopBarColors,
@@ -388,7 +506,13 @@ fun EditorScreen(
                                 Icon(Icons.Filled.Link, contentDescription = stringResource(R.string.editor_backlinks_desc))
                             }
                         }
-                        IconButton(onClick = { previewMode = !previewMode }) {
+                        IconButton(onClick = {
+                            // La recherche opère sur le FlingEditText, absent de la composition
+                            // en aperçu (voir plus bas) — la fermer plutôt que de la laisser
+                            // ouverte sans texte auquel s'appliquer.
+                            if (!previewMode) closeSearch()
+                            previewMode = !previewMode
+                        }) {
                             Icon(
                                 if (previewMode) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
                                 contentDescription = stringResource(if (previewMode) R.string.editor_edit_desc else R.string.editor_preview_desc),
@@ -416,6 +540,36 @@ fun EditorScreen(
                         // ce sont des actions moins fréquentes que naviguer/prévisualiser/enregistrer.
                         DropdownMenu(expanded = showOverflowMenu, onDismissRequest = { showOverflowMenu = false }) {
                             if (!previewMode) {
+                                // Annuler/rétablir dédiés (demande explicite) — placés en tête,
+                                // ce sont les actions d'édition les plus fondamentales. Grisés
+                                // (pas masqués) quand il n'y a rien à défaire/refaire, comme
+                                // "Enregistrer" plus haut dans la barre d'appli.
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.editor_undo)) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null) },
+                                    enabled = viewModel.canUndo,
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        viewModel.undo()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.editor_redo)) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = null) },
+                                    enabled = viewModel.canRedo,
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        viewModel.redo()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.editor_search_desc)) },
+                                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        openSearch()
+                                    },
+                                )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.editor_insert_id_desc)) },
                                     leadingIcon = { Icon(Icons.Filled.Numbers, contentDescription = null) },
@@ -433,6 +587,14 @@ fun EditorScreen(
                                             linkPickerNotes = notes
                                             showLinkPicker = true
                                         }
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.editor_goto_id)) },
+                                    leadingIcon = { Icon(Icons.Filled.GpsFixed, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        goToId()
                                     },
                                 )
                             }
@@ -469,6 +631,23 @@ fun EditorScreen(
                                     }
                                 },
                             )
+                            // Reflète/écrit le même réglage global qu'Réglages > Éditeur
+                            // (AppSettings.keepScreenOnEnabled) — pas un état par note,
+                            // simple raccourci pour l'activer/désactiver sans quitter la
+                            // fiche en cours (demande explicite).
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.editor_keep_screen_on)) },
+                                leadingIcon = {
+                                    Icon(
+                                        if (keepScreenOnEnabled) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    appSettings.setKeepScreenOnEnabled(!keepScreenOnEnabled)
+                                },
+                            )
                             // Réglages accessibles depuis n'importe quelle fiche (retour
                             // utilisateur), pas seulement depuis l'écran d'accueil. Simple
                             // empilement de l'écran Réglages — l'éditeur reste dans la pile,
@@ -486,6 +665,19 @@ fun EditorScreen(
                     }
                 },
             )
+            if (showSearch) {
+                EditorSearchBar(
+                    query = searchQuery,
+                    matchCount = searchMatches.size,
+                    matchIndex = searchMatchIndex,
+                    focusRequester = searchFocusRequester,
+                    onQueryChange = ::runSearch,
+                    onNext = ::searchNext,
+                    onPrev = ::searchPrev,
+                    onClose = ::closeSearch,
+                )
+            }
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
@@ -525,6 +717,18 @@ fun EditorScreen(
                         computeSyntaxSpans(snapshot, headingColor, commentColor, markupColor)
                     }
                     editorRef[0]?.editableText?.let { applySyntaxSpansToEditable(it, spans) }
+                }
+
+                // Résultat de recherche de CONTENU cliqué depuis SearchScreen : ouvre la
+                // recherche déjà pré-remplie et saute à la première occurrence. `LaunchedEffect
+                // (Unit)` : ne doit s'exécuter qu'une fois pour la durée de vie de cette
+                // composition du bloc Loaded, pas à chaque frappe (qui réassigne `state`,
+                // provoquant une recomposition de tout ce bloc `when`).
+                LaunchedEffect(Unit) {
+                    if (!initialSearchQuery.isNullOrEmpty()) {
+                        showSearch = true
+                        runSearch(initialSearchQuery, focusEditor = true)
+                    }
                 }
 
                 if (previewMode) {

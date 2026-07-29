@@ -20,10 +20,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
+import androidx.compose.material.icons.automirrored.filled.NoteAdd
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
@@ -315,6 +317,59 @@ class BrowserViewModel(
         }
     }
 
+    /**
+     * Duplique une note dans le MÊME dossier (menu d'actions du clic long, "comme
+     * zettelium-web" round 15) — `<base>_copy<ext>` (suffixe inséré avant la dernière
+     * extension). Vérifie la collision de nom AVANT de créer (contre [BrowserState.Loaded
+     * .files], le dossier affiché — toujours celui de [file] ici, contrairement à
+     * zettelium-web où le fichier ciblé peut venir d'un résultat de recherche récursive) :
+     * `SafRepositoryAccess.createNoteFile`/`DocumentsContract.createDocument` auto-suffixe
+     * silencieusement (`" (1)"`, etc.) en cas de collision plutôt que d'échouer — piège déjà
+     * documenté (voir `DurableConfigSync`, les doublons `zettelium (N).ini`) — donc on
+     * bloque explicitement avec un message dédié plutôt que de laisser faire.
+     */
+    enum class DuplicateOutcome { DUPLICATED, ALREADY_EXISTS, FAILED }
+
+    fun duplicateNote(file: NoteFile, onResult: (DuplicateOutcome) -> Unit) {
+        val loaded = state as? BrowserState.Loaded ?: return onResult(DuplicateOutcome.FAILED)
+        val dotIndex = file.name.lastIndexOf('.')
+        val base = if (dotIndex > 0) file.name.substring(0, dotIndex) else file.name
+        val ext = if (dotIndex > 0) file.name.substring(dotIndex) else ""
+        val newName = "${base}_copy$ext"
+        if (loaded.files.any { it.name.equals(newName, ignoreCase = true) }) {
+            onResult(DuplicateOutcome.ALREADY_EXISTS)
+            return
+        }
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val copied = withContext(Dispatchers.IO) {
+                val content = runCatching { SafRepositoryAccess.readDocument(app, file.uri) }.getOrNull()
+                    ?: return@withContext null
+                val uri = SafRepositoryAccess(app, Uri.parse(loaded.repository.treeUri))
+                    .createNoteFile(newName, loaded.path.lastOrNull()?.documentId) ?: return@withContext null
+                runCatching { SafRepositoryAccess.writeDocument(app, uri, content) }.getOrElse { return@withContext null }
+                uri to content
+            }
+            if (copied == null) {
+                onResult(DuplicateOutcome.FAILED)
+                return@launch
+            }
+            val (uri, content) = copied
+            val actualName = withContext(Dispatchers.IO) {
+                androidx.documentfile.provider.DocumentFile.fromSingleUri(app, uri)?.name
+            } ?: newName
+            // Indexée immédiatement (même raisonnement que `createNote`) — sinon la copie
+            // reste sans ligne Room jusqu'au prochain reindex complet.
+            val folderPath = loaded.path.joinToString("/") { it.name }
+            withContext(Dispatchers.IO) {
+                Indexer(app).indexNote(loaded.repository.id, uri, actualName, content = content, folderPath = folderPath)
+            }
+            val current = state as? BrowserState.Loaded ?: return@launch
+            state = current.copy(files = current.files + NoteFile(uri, actualName, System.currentTimeMillis()))
+            onResult(DuplicateOutcome.DUPLICATED)
+        }
+    }
+
     /** Renomme le dépôt (préférence d'affichage, pas le dossier SAF lui-même). Ignore un nom vide ou inchangé. */
     fun renameRepository(newName: String) {
         val repository = (state as? BrowserState.Loaded)?.repository ?: return
@@ -382,6 +437,9 @@ fun BrowserScreen(
     val noteMovedText = stringResource(R.string.browser_move_note_done)
     val noteMoveFailedText = stringResource(R.string.browser_move_note_failed)
     val noteMovePartialText = stringResource(R.string.browser_move_note_partial)
+    val noteDuplicatedTemplate = stringResource(R.string.browser_duplicate_note_done)
+    val noteDuplicateExistsText = stringResource(R.string.browser_duplicate_note_exists)
+    val noteDuplicateFailedText = stringResource(R.string.browser_duplicate_note_failed)
     // Résolus ici (contexte composable) — le callback de résultat de `repairLinks` s'exécute
     // dans une coroutine, pas pendant la composition, `stringResource` n'y est pas appelable.
     val linksRepairedTemplate = stringResource(R.string.browser_links_repaired)
@@ -599,6 +657,47 @@ fun BrowserScreen(
                     ) {
                         Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null)
                         Text(stringResource(R.string.browser_move_note), modifier = Modifier.padding(start = 12.dp))
+                    }
+                    // Dupliquer (round "parité zettelium-web") : même dossier, `<base>_copy<ext>`.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                fileForActions = null
+                                viewModel.duplicateNote(file) { outcome ->
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            when (outcome) {
+                                                BrowserViewModel.DuplicateOutcome.DUPLICATED -> String.format(noteDuplicatedTemplate, file.name)
+                                                BrowserViewModel.DuplicateOutcome.ALREADY_EXISTS -> noteDuplicateExistsText
+                                                BrowserViewModel.DuplicateOutcome.FAILED -> noteDuplicateFailedText
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                            .padding(vertical = 12.dp),
+                    ) {
+                        Icon(Icons.Filled.ContentCopy, contentDescription = null)
+                        Text(stringResource(R.string.browser_duplicate_note), modifier = Modifier.padding(start = 12.dp))
+                    }
+                    // Nouvelle note (round "parité zettelium-web") : même dialogue/flux que le
+                    // bouton "+", créée dans le dossier actuellement affiché — c'est aussi celui
+                    // de [file] ici (contrairement à zettelium-web, ce menu n'apparaît que pour
+                    // les fichiers du dossier affiché, jamais un résultat de recherche).
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                fileForActions = null
+                                showNewNoteDialog = true
+                            }
+                            .padding(vertical = 12.dp),
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.NoteAdd, contentDescription = null)
+                        Text(stringResource(R.string.browser_new_note_desc), modifier = Modifier.padding(start = 12.dp))
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

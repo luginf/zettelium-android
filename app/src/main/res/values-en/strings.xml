@@ -61,6 +61,10 @@
     <string name="browser_move_note_done">"Note moved."</string>
     <string name="browser_move_note_failed">"Move failed."</string>
     <string name="browser_move_note_partial">"Copied to destination, but the original could not be deleted — check and delete it manually."</string>
+    <string name="browser_duplicate_note">"Duplicate"</string>
+    <string name="browser_duplicate_note_done">"Note duplicated: %1$s"</string>
+    <string name="browser_duplicate_note_exists">"A note with the same name already exists in this folder."</string>
+    <string name="browser_duplicate_note_failed">"Duplication failed."</string>
 
     <!-- Editor -->
     <string name="editor_insert_id_desc">"Insert a Zettelkasten ID"</string>
@@ -71,6 +75,11 @@
     <string name="editor_save_desc">"Save"</string>
     <string name="editor_more_actions_desc">"More actions"</string>
     <string name="editor_toc_desc">"Table of contents"</string>
+    <string name="editor_search_desc">"Find in note"</string>
+    <string name="editor_search_placeholder">"Find…"</string>
+    <string name="editor_search_prev_desc">"Previous match"</string>
+    <string name="editor_search_next_desc">"Next match"</string>
+    <string name="editor_search_match_count">"%1$d/%2$d"</string>
     <string name="editor_toc_empty">"This document has no headings."</string>
     <string name="editor_create_backup">"Create a backup"</string>
     <string name="editor_backup_created">"Backup created: %1$s"</string>
@@ -80,6 +89,12 @@
     <string name="editor_restore_backup_title">"Available backups"</string>
     <string name="editor_restore_backup_empty">"No backups for this note."</string>
     <string name="editor_restore_backup_loaded">"Backup loaded — save to confirm."</string>
+    <string name="editor_keep_screen_on">"Keep screen on"</string>
+    <string name="editor_goto_id">"Go to Zettelkasten ID"</string>
+    <string name="editor_goto_id_not_in_body">"This note\'s ID comes from the file name, not the body text."</string>
+    <string name="editor_goto_id_none">"No Zettelkasten ID in this note."</string>
+    <string name="editor_undo">"Undo"</string>
+    <string name="editor_redo">"Redo"</string>
     <string name="editor_ctx_h1">"Heading 1"</string>
     <string name="editor_ctx_h2">"Heading 2"</string>
     <string name="editor_ctx_h3">"Heading 3"</string>
@@ -130,6 +145,8 @@
     <string name="settings_dynamic_color_desc">"Uses your wallpaper (Material You) instead of the Zettelium palette."</string>
     <string name="settings_autosave">"Autosave"</string>
     <string name="settings_autosave_desc">"Saves the note being edited after a few seconds of inactivity."</string>
+    <string name="settings_keep_screen_on">"Keep screen on"</string>
+    <string name="settings_keep_screen_on_desc">"Prevents the screen from automatically turning off while the app is open."</string>
     <string name="settings_editor_header">"Editor"</string>
     <string name="settings_font">"Font"</string>
     <string name="settings_font_size">"Font size"</string>

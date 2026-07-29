@@ -86,6 +86,7 @@ object DurableConfigSync {
             "theme_mode" to settings.themeMode.value.name,
             "dynamic_color" to settings.dynamicColorEnabled.value.toString(),
             "autosave_enabled" to settings.autosaveEnabled.value.toString(),
+            "keep_screen_on_enabled" to settings.keepScreenOnEnabled.value.toString(),
             "note_sort_order" to settings.noteSortOrder.value.name,
             "id_pattern" to settings.idPattern.value,
             "id_generation_format" to settings.idGenerationFormat.value,
@@ -162,6 +163,7 @@ object DurableConfigSync {
         values["theme_mode"]?.let { name -> ThemeMode.entries.find { it.name == name }?.let(settings::setThemeMode) }
         values["dynamic_color"]?.toBooleanStrictOrNull()?.let(settings::setDynamicColorEnabled)
         values["autosave_enabled"]?.toBooleanStrictOrNull()?.let(settings::setAutosaveEnabled)
+        values["keep_screen_on_enabled"]?.toBooleanStrictOrNull()?.let(settings::setKeepScreenOnEnabled)
         values["note_sort_order"]?.let { name -> NoteSortOrder.entries.find { it.name == name }?.let(settings::setNoteSortOrder) }
         values["id_pattern"]?.let(settings::setIdPattern)
         values["id_generation_format"]?.let(settings::setIdGenerationFormat)

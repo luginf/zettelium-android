@@ -110,4 +110,69 @@ class ZettelkastenLinksTest {
         val secondStart = content.indexOf("[[b")
         assertEquals("20260202000000", ZettelkastenLinks.linkAt(content, secondStart + 3, secondStart + 3)?.zkId)
     }
+
+    @Test
+    fun `findBodyIdOccurrence finds the id in the body, skipping the one referenced by a link`() {
+        val content = "Voir [[Autre note.txt|20260101000000]]. Mon id : 20260702143012 ici."
+        val range = ZettelkastenLinks.findBodyIdOccurrence(content, ZettelkastenLinks.DEFAULT_ID_REGEX)
+        assertEquals("20260702143012", range?.let { content.substring(it) })
+    }
+
+    @Test
+    fun `findBodyIdOccurrence returns null when the only match is inside a link`() {
+        val content = "Voir [[Autre note.txt|20260101000000]] pour plus de détails."
+        assertNull(ZettelkastenLinks.findBodyIdOccurrence(content, ZettelkastenLinks.DEFAULT_ID_REGEX))
+    }
+
+    @Test
+    fun `findBodyIdOccurrence returns null when there is no match at all`() {
+        assertNull(ZettelkastenLinks.findBodyIdOccurrence("rien à voir ici", ZettelkastenLinks.DEFAULT_ID_REGEX))
+    }
+
+    @Test
+    fun `stripLinks removes wiki links but leaves surrounding text`() {
+        val content = "Voir [[Autre note.txt|20260101000000]] pour plus de détails."
+        assertEquals("Voir  pour plus de détails.", ZettelkastenLinks.stripLinks(content))
+    }
+
+    @Test
+    fun `stripNoteExtension removes a recognised extension`() {
+        assertEquals("note", ZettelkastenLinks.stripNoteExtension("note.txt"))
+        assertEquals("note", ZettelkastenLinks.stripNoteExtension("note.t2t"))
+        assertEquals("note", ZettelkastenLinks.stripNoteExtension("note.md"))
+    }
+
+    @Test
+    fun `stripNoteExtension leaves the name untouched when the extension is not recognised`() {
+        assertEquals("note.pdf", ZettelkastenLinks.stripNoteExtension("note.pdf"))
+    }
+
+    @Test
+    fun `stripNoteExtension honors a custom extension list instead of the default`() {
+        assertEquals("note", ZettelkastenLinks.stripNoteExtension("note.text", extensions = listOf(".text")))
+        assertEquals("note.txt", ZettelkastenLinks.stripNoteExtension("note.txt", extensions = listOf(".text")))
+    }
+
+    @Test
+    fun `stripNoteExtension matches case-insensitively`() {
+        assertEquals("note", ZettelkastenLinks.stripNoteExtension("note.TXT"))
+    }
+
+    @Test
+    fun `linkTarget keeps the full filename when includeExtension is true`() {
+        assertEquals("note.txt", ZettelkastenLinks.linkTarget("note.txt", includeExtension = true))
+    }
+
+    @Test
+    fun `linkTarget strips the extension when includeExtension is false`() {
+        assertEquals("note", ZettelkastenLinks.linkTarget("note.txt", includeExtension = false))
+    }
+
+    @Test
+    fun `linkTarget passes through a custom extension list`() {
+        assertEquals(
+            "note",
+            ZettelkastenLinks.linkTarget("note.text", includeExtension = false, extensions = listOf(".text")),
+        )
+    }
 }

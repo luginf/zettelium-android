@@ -61,6 +61,10 @@
     <string name="browser_move_note_done">"Note déplacée."</string>
     <string name="browser_move_note_failed">"Échec du déplacement."</string>
     <string name="browser_move_note_partial">"Copiée à destination, mais l\'original n\'a pas pu être supprimé — vérifiez et supprimez-le manuellement."</string>
+    <string name="browser_duplicate_note">"Dupliquer"</string>
+    <string name="browser_duplicate_note_done">"Note dupliquée : %1$s"</string>
+    <string name="browser_duplicate_note_exists">"Une note du même nom existe déjà dans ce dossier."</string>
+    <string name="browser_duplicate_note_failed">"Échec de la duplication."</string>
 
     <!-- Éditeur -->
     <string name="editor_insert_id_desc">"Insérer un ID Zettelkasten"</string>
@@ -71,6 +75,11 @@
     <string name="editor_save_desc">"Enregistrer"</string>
     <string name="editor_more_actions_desc">"Plus d\'actions"</string>
     <string name="editor_toc_desc">"Table des matières"</string>
+    <string name="editor_search_desc">"Rechercher dans la note"</string>
+    <string name="editor_search_placeholder">"Rechercher…"</string>
+    <string name="editor_search_prev_desc">"Correspondance précédente"</string>
+    <string name="editor_search_next_desc">"Correspondance suivante"</string>
+    <string name="editor_search_match_count">"%1$d/%2$d"</string>
     <string name="editor_toc_empty">"Ce document n\'a pas de titres."</string>
     <string name="editor_create_backup">"Créer une sauvegarde"</string>
     <string name="editor_backup_created">"Sauvegarde créée : %1$s"</string>
@@ -80,6 +89,12 @@
     <string name="editor_restore_backup_title">"Sauvegardes disponibles"</string>
     <string name="editor_restore_backup_empty">"Aucune sauvegarde pour cette note."</string>
     <string name="editor_restore_backup_loaded">"Sauvegarde chargée — enregistrez pour confirmer."</string>
+    <string name="editor_keep_screen_on">"Garder l\'écran allumé"</string>
+    <string name="editor_goto_id">"Aller à l\'ID Zettelkasten"</string>
+    <string name="editor_goto_id_not_in_body">"L\'ID de cette note vient du nom de fichier, pas du corps du texte."</string>
+    <string name="editor_goto_id_none">"Aucun ID Zettelkasten dans cette note."</string>
+    <string name="editor_undo">"Annuler"</string>
+    <string name="editor_redo">"Rétablir"</string>
     <string name="editor_ctx_h1">"Titre 1"</string>
     <string name="editor_ctx_h2">"Titre 2"</string>
     <string name="editor_ctx_h3">"Titre 3"</string>
@@ -130,6 +145,8 @@
     <string name="settings_dynamic_color_desc">"Utilise le fond d\'écran (Material You) plutôt que la palette Zettelium."</string>
     <string name="settings_autosave">"Sauvegarde automatique"</string>
     <string name="settings_autosave_desc">"Enregistre la note en cours d\'édition après quelques secondes d\'inactivité."</string>
+    <string name="settings_keep_screen_on">"Garder l\'écran allumé"</string>
+    <string name="settings_keep_screen_on_desc">"Empêche la mise en veille automatique de l\'écran tant que l\'application est ouverte."</string>
     <string name="settings_editor_header">"Éditeur"</string>
     <string name="settings_font">"Police"</string>
     <string name="settings_font_size">"Taille de police"</string>
