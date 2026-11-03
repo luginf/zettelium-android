@@ -5,8 +5,16 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.os.Build
+import android.view.ActionMode
 import android.view.GestureDetector
+import android.view.Menu
+import android.view.MenuItem
 import android.view.MotionEvent
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import android.widget.OverScroller
 
@@ -24,8 +32,59 @@ import android.widget.OverScroller
  * sur le `scrollY` de l'EditText, comme le fait ScrollView en interne.
  */
 class FlingEditText(context: Context) : EditText(context) {
+    init {
+        // Porté de writhdeck-android : Autofill/Content Capture n'apportent rien sur un
+        // simple document texte, et leur scan initial du contenu contribuait au blocage
+        // de plusieurs secondes observé à l'apparition du clavier sur un gros fichier.
+        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO)
+        }
+    }
+
+    // Défensif (porté de Markor via writhdeck-android) : évite de resservir des événements
+    // d'accessibilité en rafale sur un très gros contenu. N'a pas suffi à expliquer/résoudre
+    // à lui seul le blocage à l'apparition du clavier côté writhdeck-android (voir son
+    // CLAUDE.md) - gardé quand même, sans coût sur un fichier normal.
+    override fun sendAccessibilityEventUnchecked(event: android.view.accessibility.AccessibilityEvent) {
+        if (length() < 10000) {
+            super.sendAccessibilityEventUnchecked(event)
+        }
+    }
+
+    override fun getAutofillType(): Int {
+        return if (length() < 10000) super.getAutofillType() else View.AUTOFILL_TYPE_NONE
+    }
+
+    // Défensif : certains IME peuvent réclamer une fenêtre de contexte
+    // (getTextBeforeCursor/getTextAfterCursor) très large. Ne coûte rien sur un IME normal
+    // et évite qu'un IME gourmand ne scanne tout un gros document à chaque frappe.
+    private val maxImeContextChars = 4000
+
+    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
+        val ic = super.onCreateInputConnection(outAttrs) ?: return null
+        return object : InputConnectionWrapper(ic, true) {
+            override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? =
+                super.getTextBeforeCursor(n.coerceAtMost(maxImeContextChars), flags)
+            override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? =
+                super.getTextAfterCursor(n.coerceAtMost(maxImeContextChars), flags)
+        }
+    }
+
     private val scroller = OverScroller(context)
     var selectionChangeListener: (() -> Unit)? = null
+
+    /** Ctrl+G (clavier physique) : ouvre le menu Greffons. */
+    var pluginShortcutListener: (() -> Unit)? = null
+
+    override fun onKeyShortcut(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        val listener = pluginShortcutListener
+        if (keyCode == android.view.KeyEvent.KEYCODE_G && event.isCtrlPressed && listener != null) {
+            listener()
+            return true
+        }
+        return super.onKeyShortcut(keyCode, event)
+    }
 
     // Curseur dessiné nous-mêmes dans onDraw plutôt que de compter sur le curseur natif :
     //  - curseur bloc (façon terminal) : dimensionné exactement à la largeur du glyphe
@@ -138,8 +197,80 @@ class FlingEditText(context: Context) : EditText(context) {
         }
     }
 
+    // Clic long sur ligne vide : AOSP replie sur "sélectionner toute la ligne"
+    // faute de mot, ce qui affiche une barre de surlignage sans rien de
+    // sélectionnable. Annuler la sélection elle-même ferme aussi le menu
+    // contextuel (testé) — on masque donc juste le surlignage (couleur
+    // transparente) quand son contenu est entièrement blanc, sélection et
+    // menu restant natifs et fonctionnels.
+    private var realHighlightColor = 0
+
+    override fun setHighlightColor(color: Int) {
+        realHighlightColor = color
+        applyHighlightColor()
+    }
+
+    private fun applyHighlightColor() {
+        val from = minOf(selectionStart, selectionEnd)
+        val to = maxOf(selectionStart, selectionEnd)
+        val blank = from != to && text?.subSequence(from, to)?.toString()?.isBlank() == true
+        super.setHighlightColor(if (blank) android.graphics.Color.TRANSPARENT else realHighlightColor)
+    }
+
+    // Clic long sur ligne vide : la sélection native "\n" affiche deux poignées sur deux
+    // lignes. On la réduit à un simple curseur (comme Markor) et on affiche à la place le
+    // menu flottant système Coller / Tout sélectionner, que la réduction ferme sinon.
+    private var wasCollapsed = true
+    private var blankMenu: ActionMode? = null
+
+    private fun collapseBlankSelection(selStart: Int, selEnd: Int) {
+        val from = minOf(selStart, selEnd)
+        val to = maxOf(selStart, selEnd)
+        if (!wasCollapsed || from == to || text?.subSequence(from, to)?.isBlank() != true) return
+        post {
+            if (!isAttachedToWindow || selectionStart != from || selectionEnd != to) return@post
+            setSelection(from)
+            blankMenu = startActionMode(blankMenuCallback, ActionMode.TYPE_FLOATING)
+        }
+    }
+
+    private val blankMenuCallback = object : ActionMode.Callback2() {
+        // Coller / Tout sélectionner d'abord, puis les actions de l'éditeur (titres, case à
+        // cocher, date...) déléguées au callback d'insertion posé par `EditorScreen`.
+        override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            if (clipboard?.hasPrimaryClip() == true) menu.add(0, android.R.id.paste, 0, android.R.string.paste)
+            menu.add(0, android.R.id.selectAll, 0, android.R.string.selectAll)
+            customInsertionActionModeCallback?.onCreateActionMode(mode, menu)
+            return true
+        }
+
+        override fun onPrepareActionMode(mode: ActionMode, menu: Menu) = false
+
+        override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+            if (customInsertionActionModeCallback?.onActionItemClicked(mode, item) == true) return true
+            mode.finish()
+            return onTextContextMenuItem(item.itemId)
+        }
+
+        override fun onDestroyActionMode(mode: ActionMode) {
+            if (blankMenu === mode) blankMenu = null
+        }
+
+        override fun onGetContentRect(mode: ActionMode, view: View, outRect: android.graphics.Rect) {
+            val layout = layout ?: return
+            val line = layout.getLineForOffset(selectionStart)
+            val x = (layout.getPrimaryHorizontal(selectionStart) + totalPaddingLeft - scrollX).toInt()
+            outRect.set(x, layout.getLineTop(line) + totalPaddingTop - scrollY, x + 1, layout.getLineBottom(line) + totalPaddingTop - scrollY)
+        }
+    }
+
     override fun onSelectionChanged(selStart: Int, selEnd: Int) {
         super.onSelectionChanged(selStart, selEnd)
+        blankMenu?.finish()
+        collapseBlankSelection(selStart, selEnd)
+        wasCollapsed = selStart == selEnd
+        applyHighlightColor()
         invalidate()
         selectionChangeListener?.invoke()
     }
@@ -162,9 +293,29 @@ class FlingEditText(context: Context) : EditText(context) {
         }
     })
 
+    /**
+     * `true` tant que l'utilisateur est dans le menu "⋮" ou une feuille ouverte depuis lui : le
+     * clavier virtuel est masqué et ne revient pas au retour du focus (pas de clignotement). Un
+     * nouveau toucher dans l'éditeur lève la suspension (voir [onTouchEvent]).
+     */
+    var imeSuppressed = false
+
+    /** Masque le clavier et l'empêche de réapparaître avant un nouveau toucher dans l'éditeur. */
+    fun suppressIme() {
+        imeSuppressed = true
+        showSoftInputOnFocus = false
+        (context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+            .hideSoftInputFromWindow(windowToken, 0)
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN && !scroller.isFinished) {
-            scroller.abortAnimation()
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && imeSuppressed) {
+            imeSuppressed = false
+            showSoftInputOnFocus = !hasPhysicalKeyboard(context)
+        }
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            if (!scroller.isFinished) scroller.abortAnimation()
+            blankMenu?.finish()
         }
         gestureDetector.onTouchEvent(event)
         return super.onTouchEvent(event)

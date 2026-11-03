@@ -153,6 +153,28 @@ class SafRepositoryAccess(
     }
 
     /**
+     * Fichiers de greffon (`.js`, voir `~/src/zettelium/zettelium-plugins/CLAUDE.md`) trouvés
+     * dans le sous-dossier `plugins/` du dépôt — même technique que [listBackupsFor] (repérer
+     * le sous-dossier dédié par une requête, puis lister son contenu par une seconde requête,
+     * pas de `DocumentFile.listFiles()` N+1).
+     */
+    fun listPluginFiles(): List<NoteFile> {
+        val rootId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return emptyList()
+        var pluginsDocId: String? = null
+        queryChildren(rootId) { id, name, mime, _ ->
+            if (mime == DocumentsContract.Document.MIME_TYPE_DIR && name == PLUGINS_DIR_NAME) pluginsDocId = id
+        }
+        val pluginsId = pluginsDocId ?: return emptyList()
+        val result = mutableListOf<NoteFile>()
+        queryChildren(pluginsId) { id, name, mime, modified ->
+            if (mime != DocumentsContract.Document.MIME_TYPE_DIR && name.endsWith(".js", ignoreCase = true)) {
+                result.add(NoteFile(DocumentsContract.buildDocumentUriUsingTree(treeUri, id), name, modified))
+            }
+        }
+        return result.sortedBy { it.name }
+    }
+
+    /**
      * Résout un chemin d'image relatif (syntaxe txt2tags `[chemin]`) vers son URI SAF, en
      * partant du dossier de la note ([noteFolderPath], vide à la racine) — gère `.`/`..`.
      * `null` si un segment du chemin n'existe pas (image manquante/déplacée) : la preview
@@ -185,6 +207,41 @@ class SafRepositoryAccess(
             }
         }
         return result
+    }
+
+    /**
+     * Copie le contenu de [input] dans un nouveau fichier nommé [displayName] à l'intérieur
+     * du dossier [folderPath] du dépôt (vide = racine) — pour le sélecteur d'image de
+     * l'éditeur (voir `EditorViewModel.insertImage`). En cas de collision de nom, SAF
+     * suffixe automatiquement (`photo(1).jpg`) plutôt que d'écraser ou d'échouer — voir
+     * SKILLS.md ; c'est le comportement voulu ici (jamais deux images distinctes écrasées
+     * l'une par l'autre). Renvoie le nom RÉEL du fichier créé (peut différer de
+     * [displayName] à cause de ce suffixe), ou `null` si le dossier est introuvable ou
+     * l'écriture échoue. Même API bas niveau que [createNoteFile] (`DocumentsContract`
+     * directement sur l'URI de document ARBRE du parent), pas `DocumentFile.createFile`.
+     */
+    fun copyFileInto(folderPath: String, displayName: String, mimeType: String, input: java.io.InputStream): String? {
+        val segments = folderPath.split("/").filter { it.isNotEmpty() }
+        var currentDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return null
+        for (segment in segments) {
+            var nextId: String? = null
+            queryChildren(currentDocId) { id, name, mime, _ ->
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR && name == segment) nextId = id
+            }
+            currentDocId = nextId ?: return null
+        }
+        val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, currentDocId)
+        val newUri = runCatching {
+            DocumentsContract.createDocument(context.contentResolver, parentUri, mimeType, displayName)
+        }.getOrNull() ?: return null
+        val written = runCatching {
+            context.contentResolver.openOutputStream(newUri)?.use { output -> input.copyTo(output) } != null
+        }.getOrDefault(false)
+        if (!written) {
+            runCatching { DocumentFile.fromSingleUri(context, newUri)?.delete() }
+            return null
+        }
+        return DocumentFile.fromSingleUri(context, newUri)?.name
     }
 
     /** Supprime un fichier note (clic long dans `BrowserScreen`) — `false` si le document n'existe plus ou si la suppression échoue. */
@@ -229,6 +286,15 @@ class SafRepositoryAccess(
         /** Nom du sous-dossier de sauvegardes (voir `BackupManager`) — exclu de la navigation/l'indexation. */
         const val BACKUPS_DIR_NAME = "backups"
 
+        /**
+         * Nom du sous-dossier de greffons (voir `plugin/PluginHost.kt`, `listPluginFiles`).
+         * Contrairement à [BACKUPS_DIR_NAME], PAS exclu de la navigation/l'indexation
+         * (demande explicite : dossier "neutre", éditable comme n'importe quel autre —
+         * les fichiers `.js` y apparaissent comme notes normales si leur extension est
+         * reconnue, voir `AppSettings.noteExtensionsList`).
+         */
+        const val PLUGINS_DIR_NAME = "plugins"
+
         /** Prend un `treeUri` fraîchement choisi via `ACTION_OPEN_DOCUMENT_TREE` et persiste la permission. */
         fun persistPermission(context: Context, treeUri: Uri) {
             val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
@@ -255,6 +321,51 @@ class SafRepositoryAccess(
             context.contentResolver.openOutputStream(documentUri, "wt")?.use { output ->
                 output.write(content.toByteArray(Charsets.UTF_8))
             } ?: throw java.io.IOException("Impossible d'ouvrir $documentUri en écriture")
+        }
+
+        /**
+         * Écrit [content] sur [documentUri] (note EXISTANTE qu'on écrase) en réduisant la
+         * fenêtre de perte de données du mode `"wt"` de [writeDocument] (round 42, CLAUDE.md) :
+         * [content] est d'abord écrit intégralement dans un fichier de secours NEUF
+         * (`backups/.staging-<fileName>`, jamais tronqué puisqu'il n'existe pas encore) avant
+         * de toucher au document existant. Préserver l'URI d'origine (backlinks/favoris/
+         * curseur en dépendent) interdit un vrai remplacement atomique façon `rename(2)` — SAF
+         * n'expose aucune opération qui fusionne deux documents en un seul ID — donc
+         * l'écriture PRINCIPALE reste elle-même non-atomique ; mais si elle échoue ou est
+         * interrompue, le fichier de secours reste sur le disque comme copie récupérable
+         * (supprimé seulement après le succès de l'écriture principale) — [content] est déjà
+         * les octets RÉELLEMENT écrits par l'appelant (chiffrés si la note l'est, voir
+         * `EditorViewModel.toDiskContent`), jamais du texte en clair supplémentaire.
+         * [repositoryTreeUri] `null` (dépôt introuvable) retombe silencieusement sur
+         * [writeDocument] sans filet de sécurité plutôt que d'échouer la sauvegarde.
+         */
+        fun writeDocumentSafely(
+            context: Context,
+            repositoryTreeUri: Uri?,
+            documentUri: Uri,
+            fileName: String,
+            content: String,
+        ): Boolean {
+            val staging = repositoryTreeUri?.let { createStagingFile(context, it, fileName) }
+                ?: return runCatching { writeDocument(context, documentUri, content) }.isSuccess
+            if (runCatching { writeDocument(context, staging.uri, content) }.isFailure) {
+                staging.delete()
+                return runCatching { writeDocument(context, documentUri, content) }.isSuccess
+            }
+            val mainWritten = runCatching { writeDocument(context, documentUri, content) }.isSuccess
+            if (mainWritten) staging.delete()
+            return mainWritten
+        }
+
+        private fun createStagingFile(context: Context, repositoryTreeUri: Uri, fileName: String): DocumentFile? {
+            val root = DocumentFile.fromTreeUri(context, repositoryTreeUri) ?: return null
+            val backupsDir = root.findFile(BACKUPS_DIR_NAME)?.takeIf { it.isDirectory }
+                ?: root.createDirectory(BACKUPS_DIR_NAME) ?: return null
+            val stagingName = ".staging-$fileName"
+            // Trace d'un crash précédent pendant l'écriture principale (voir kdoc ci-dessus) :
+            // repartir d'un fichier de secours neuf plutôt que d'écraser l'ancien in-place.
+            backupsDir.findFile(stagingName)?.delete()
+            return backupsDir.createFile("application/octet-stream", stagingName)
         }
     }
 }

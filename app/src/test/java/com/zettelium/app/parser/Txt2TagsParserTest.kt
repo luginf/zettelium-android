@@ -11,6 +11,21 @@ import org.junit.Test
  */
 class Txt2TagsParserTest {
 
+    // --- Lignes vides (extension Zettelium) -----------------------------
+
+    @Test
+    fun `single blank line adds no block, extra blank lines become BlankLines`() {
+        assertEquals(2, Txt2TagsParser.parse("a\n\nb").size)
+        val blocks = Txt2TagsParser.parse("a\n\n\n\nb")
+        assertEquals(listOf(Paragraph(listOf(Text("a"))), BlankLines(2), Paragraph(listOf(Text("b")))), blocks)
+        assertEquals(BlankLines(1), Txt2TagsParser.parse("a\n\nb", keepBlankLines = true)[1])
+    }
+
+    @Test
+    fun `leading and trailing blank lines add no block`() {
+        assertEquals(1, Txt2TagsParser.parse("\n\n\na\n\n\n").size)
+    }
+
     // --- Titres ---------------------------------------------------------
 
     @Test
@@ -270,6 +285,35 @@ class Txt2TagsParserTest {
     fun `no space between mark and contents is not a verbatim line`() {
         val blocks = Txt2TagsParser.parse("```Not a verbatim line, need one space after mark.")
         assertTrue(blocks.single() is Paragraph)
+    }
+
+    @Test
+    fun `fenced code block with a Markdown-style language tag is verbatim, not interpreted`() {
+        val blocks = Txt2TagsParser.parse(
+            """
+            ```kotlin
+            val x = 1 // not italic, ** not bold either
+            ```
+            """.trimIndent(),
+        )
+        val code = blocks.single() as CodeBlock
+        assertEquals(CodeBlockKind.VERBATIM, code.kind)
+        assertEquals(listOf("val x = 1 // not italic, ** not bold either"), code.lines)
+    }
+
+    @Test
+    fun `closing a language-tagged fence still requires a bare mark`() {
+        val blocks = Txt2TagsParser.parse(
+            """
+            ```kotlin
+            line one
+            ```stray text after the closing mark is not a real close
+            line two
+            ```
+            """.trimIndent(),
+        )
+        val code = blocks.single() as CodeBlock
+        assertEquals(listOf("line one", "```stray text after the closing mark is not a real close", "line two"), code.lines)
     }
 
     // --- Bout en bout -------------------------------------------------------

@@ -55,6 +55,9 @@ object Txt2TagsInline {
                 ZkLink(target = m.namedGroup("target") ?: "", zkId = m.namedGroup("zkId") ?: "")
             }
         }
+        Txt2TagsRegexes.hashTag.find(text)?.let { m ->
+            consider(Txt2TagsRegexes.hashTag, m.range) { HashTag(m.namedGroup("name") ?: "") }
+        }
         Txt2TagsRegexes.linkmark.find(text)?.let { m ->
             consider(Txt2TagsRegexes.linkmark, m.range) {
                 val label = m.namedGroup("label") ?: ""
@@ -64,6 +67,9 @@ object Txt2TagsInline {
         }
         Txt2TagsRegexes.img.find(text)?.let { m ->
             consider(Txt2TagsRegexes.img, m.range) { Image(m.namedGroup("path") ?: "") }
+        }
+        Txt2TagsRegexes.markdownImg.find(text)?.let { m ->
+            consider(Txt2TagsRegexes.markdownImg, m.range) { Image(m.namedGroup("path") ?: "") }
         }
         Txt2TagsRegexes.link.find(text)?.let { m ->
             consider(Txt2TagsRegexes.link, m.range) { Link(listOf(Text(m.value)), m.value) }

@@ -46,6 +46,12 @@ class Txt2TagsSummaryTest {
     }
 
     @Test
+    fun `plainText keeps the hash marker for a hashtag`() {
+        val inlines = listOf(Text("voir "), HashTag(name = "idee"))
+        assertEquals("voir #idee", plainText(inlines))
+    }
+
+    @Test
     fun `extractTitle prefers the first non-empty heading`() {
         val blocks = listOf(
             Paragraph(listOf(Text("intro paragraph"))),

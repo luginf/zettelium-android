@@ -31,8 +31,12 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,9 +79,12 @@ import com.zettelium.app.data.Repository
 import com.zettelium.app.data.storage.AppSettings
 import com.zettelium.app.data.storage.DurableConfigSync
 import com.zettelium.app.data.storage.FolderEntry
+import com.zettelium.app.data.storage.OpenTabsStore
 import com.zettelium.app.data.storage.Indexer
 import com.zettelium.app.data.storage.LinkRepair
+import com.zettelium.app.data.storage.NoteFavoritesStore
 import com.zettelium.app.data.storage.NoteFile
+import com.zettelium.app.data.storage.NoteShortcuts
 import com.zettelium.app.data.storage.NoteSortOrder
 import com.zettelium.app.data.storage.SafRepositoryAccess
 import java.text.DateFormat
@@ -113,6 +121,32 @@ class BrowserViewModel(
         private set
 
     private var repository: Repository? = null
+
+    // --- Favoris (clic long, "comme renommer/déplacer/supprimer") -------------------------
+    // Voir `NoteFavoritesStore` : clé = URI SAF du document, survit à une désinstallation
+    // via `DurableConfigSync`. `favoriteUris` est une copie observable Compose du store
+    // (le store lui-même n'est pas du `State`) — recopiée après chaque mutation.
+    private val favoritesStore = NoteFavoritesStore.getInstance(application)
+    var favoriteUris: Set<String> by mutableStateOf(favoritesStore.snapshot())
+        private set
+
+    fun isFavorite(file: NoteFile): Boolean = file.uri.toString() in favoriteUris
+
+    fun toggleFavorite(file: NoteFile) {
+        favoritesStore.toggle(file.uri.toString())
+        notifyFavoritesChanged()
+    }
+
+    /** Après toute mutation de [favoritesStore] : rafraîchit la copie observable, planifie
+     *  l'export durable, et reconstruit les raccourcis d'application dynamiques (voir
+     *  `NoteShortcuts`) — factorisé, appelé depuis [toggleFavorite]/[deleteNote]/
+     *  [renameNote]/[moveNote]. */
+    private fun notifyFavoritesChanged() {
+        val app = getApplication<Application>()
+        favoriteUris = favoritesStore.snapshot()
+        DurableConfigSync.scheduleStateExport(app)
+        viewModelScope.launch(Dispatchers.IO) { NoteShortcuts.refreshFavoriteShortcuts(app) }
+    }
 
     init {
         val app = getApplication<Application>()
@@ -156,6 +190,16 @@ class BrowserViewModel(
     fun navigateInto(folder: FolderEntry) {
         val current = (state as? BrowserState.Loaded)?.path ?: return
         loadFolder(current + folder)
+    }
+
+    /** Relit le contenu du dossier actuellement affiché — rattrape un changement fait hors de
+     *  l'appli (sync, autre appli, `git pull`...) sans quitter/rentrer dans l'écran. Mécanisme
+     *  unifié avec desktop/web (round "inventaire d'UI comparable", demande explicite de
+     *  l'utilisateur) : relecture seule, ne relance PAS la réindexation recherche/tags/
+     *  backlinks (déjà faite à l'ouverture du dépôt, voir `init`), comme desktop. */
+    fun refresh() {
+        val current = (state as? BrowserState.Loaded)?.path ?: return
+        loadFolder(current)
     }
 
     /** Remonte d'un niveau — `false` si déjà à la racine (l'appelant doit alors quitter l'écran). */
@@ -233,6 +277,12 @@ class BrowserViewModel(
             if (!deleted) return@launch
             val current = state as? BrowserState.Loaded ?: return@launch
             state = current.copy(files = current.files.filterNot { it.uri == file.uri })
+            // Nettoie le favori éventuel de la note supprimée — sinon son URI reste
+            // indéfiniment dans `NoteFavoritesStore`, une entrée orpheline qui n'a plus
+            // aucune note derrière elle.
+            favoritesStore.setFavorite(file.uri.toString(), false)
+            notifyFavoritesChanged()
+            OpenTabsStore.getInstance(app).close(file.uri.toString())
             launch(Dispatchers.IO) { Indexer(app).indexRepository(current.repository) }
         }
     }
@@ -261,6 +311,15 @@ class BrowserViewModel(
                     if (it.uri == file.uri) NoteFile(newUri, newName, it.lastModified) else it
                 },
             )
+            // Le favori (clé = URI) suit la note à travers son renommage — sinon il
+            // "disparaîtrait" silencieusement (nouvelle URI absente de `NoteFavoritesStore`).
+            favoritesStore.rekey(file.uri.toString(), newUri.toString())
+            notifyFavoritesChanged()
+            OpenTabsStore.getInstance(app).let { tabs ->
+                if (tabs.tabs.any { it.documentUri == file.uri.toString() }) {
+                    tabs.replace(file.uri.toString(), OpenTabsStore.Tab(current.repository.id, newUri.toString(), newName))
+                }
+            }
             launch(Dispatchers.IO) { Indexer(app).indexRepository(current.repository) }
         }
     }
@@ -289,25 +348,34 @@ class BrowserViewModel(
         val sourceRepository = loaded.repository
         val app = getApplication<Application>()
         viewModelScope.launch {
-            val outcome = withContext(Dispatchers.IO) {
+            val (outcome, newUri) = withContext(Dispatchers.IO) {
                 val content = runCatching { SafRepositoryAccess.readDocument(app, file.uri) }.getOrNull()
-                    ?: return@withContext MoveOutcome.FAILED
+                    ?: return@withContext MoveOutcome.FAILED to null
                 val newUri = SafRepositoryAccess(app, Uri.parse(targetRepository.treeUri))
-                    .createNoteFile(file.name, targetParentDocumentId) ?: return@withContext MoveOutcome.FAILED
+                    .createNoteFile(file.name, targetParentDocumentId) ?: return@withContext MoveOutcome.FAILED to null
                 runCatching { SafRepositoryAccess.writeDocument(app, newUri, content) }
-                    .getOrElse { return@withContext MoveOutcome.FAILED }
+                    .getOrElse { return@withContext MoveOutcome.FAILED to null }
                 // Ne supprime la source qu'après une écriture réussie de la destination — sinon
                 // une erreur en cours de route perdrait la note. Si la suppression échoue à ce
                 // stade, la copie à destination existe déjà : ce n'est plus un échec total, mais
                 // un doublon à signaler distinctement (pas "réessayez", qui créerait un 2e doublon).
                 val sourceDeleted = SafRepositoryAccess(app, Uri.parse(sourceRepository.treeUri)).deleteNoteFile(file.uri)
-                if (sourceDeleted) MoveOutcome.MOVED else MoveOutcome.COPIED_BUT_SOURCE_KEPT
+                (if (sourceDeleted) MoveOutcome.MOVED else MoveOutcome.COPIED_BUT_SOURCE_KEPT) to newUri
             }
             if (outcome == MoveOutcome.FAILED) return@launch onResult(MoveOutcome.FAILED)
             val current = state as? BrowserState.Loaded ?: return@launch onResult(outcome)
             // Ne retire la source de la liste affichée que si elle a réellement disparu.
             if (outcome == MoveOutcome.MOVED) {
                 state = current.copy(files = current.files.filterNot { it.uri == file.uri })
+                // Le favori (clé = URI) suit la note déplacée — seulement pour un déplacement
+                // COMPLET (MOVED) : en cas de COPIED_BUT_SOURCE_KEPT, la source existe encore
+                // sous son URI d'origine, son éventuel favori doit y rester, pas être dupliqué
+                // sur la copie.
+                OpenTabsStore.getInstance(app).close(file.uri.toString())
+                if (newUri != null) {
+                    favoritesStore.rekey(file.uri.toString(), newUri.toString())
+                    notifyFavoritesChanged()
+                }
             }
             launch(Dispatchers.IO) {
                 Indexer(app).indexRepository(sourceRepository)
@@ -383,6 +451,34 @@ class BrowserViewModel(
         updateRepository(repository.copy(includeExtensionInLinks = enabled))
     }
 
+    // "Couleur du dépôt"/"Retirer le dépôt" dans "Options du dépôt" — round "inventaire d'UI
+    // comparable", demande explicite de l'utilisateur : disponibles jusqu'ici seulement
+    // depuis le menu "⋮" par ligne de `RepositoryPickerScreen` (voir son propre ViewModel),
+    // maintenant aussi accessibles sans quitter le dépôt qu'on est en train de parcourir.
+
+    fun setColorTag(colorTag: String?) {
+        val repository = (state as? BrowserState.Loaded)?.repository ?: return
+        updateRepository(repository.copy(colorTag = colorTag))
+    }
+
+    /** Retire ce dépôt — même nettoyage d'index que `RepositoryPickerViewModel
+     *  .removeRepository` (notes/FTS orphelins sinon, pas de contrainte FK/cascade). [onRemoved]
+     *  doit faire quitter cet écran : le dépôt affiché n'existe plus après cet appel. */
+    fun removeRepository(onRemoved: () -> Unit) {
+        val repository = (state as? BrowserState.Loaded)?.repository ?: return
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val database = AppDatabase.getInstance(app)
+                database.noteDao().deleteFtsForRepository(repository.id)
+                database.noteDao().deleteNotesForRepository(repository.id)
+                database.repositoryDao().delete(repository)
+            }
+            DurableConfigSync.scheduleStateExport(app)
+            onRemoved()
+        }
+    }
+
     // `state` n'est pas réactif (chargé une fois via une coroutine, pas un Flow Room comme
     // `RepositoryPickerViewModel.repositories`) — toute écriture DB faite depuis cet écran
     // doit donc aussi mettre à jour `state` à la main pour que l'UI reflète le changement.
@@ -418,6 +514,13 @@ fun BrowserScreen(
     onOpenNote: (Uri, String) -> Unit,
     onSearch: () -> Unit,
     onBack: () -> Unit,
+    // Onglet de note ouvert (bande du bas) : le rouvre dans l'éditeur, même s'il est d'un autre dépôt.
+    onOpenTab: (OpenTabsStore.Tab) -> Unit,
+    // Non nul seulement en arrivant depuis le raccourci d'application "Nouvelle note"
+    // (voir `NoteShortcuts`/`MainActivity`) : ouvre le dialogue de nouvelle note dès
+    // l'affichage, plutôt que de laisser l'utilisateur retaper le "+" — même convention
+    // que `initialSearchQuery` sur l'écran éditeur (round 24).
+    initialShowNewNoteDialog: Boolean = false,
     viewModel: BrowserViewModel = viewModel(
         factory = BrowserViewModel.Factory(application, repositoryId),
     ),
@@ -427,9 +530,12 @@ fun BrowserScreen(
     val coroutineScope = rememberCoroutineScope()
     val settings = AppSettings.getInstance(application)
     val sortOrder by settings.noteSortOrder
+    val favoritesFirst by settings.noteSortFavoritesFirst
     var showSortMenu by remember { mutableStateOf(false) }
     var showOptionsDialog by remember { mutableStateOf(false) }
-    var showNewNoteDialog by remember { mutableStateOf(false) }
+    var showOptionsColorPicker by remember { mutableStateOf(false) }
+    var showOptionsRemoveConfirm by remember { mutableStateOf(false) }
+    var showNewNoteDialog by remember { mutableStateOf(initialShowNewNoteDialog) }
     var fileForActions by remember { mutableStateOf<NoteFile?>(null) }
     var fileToRename by remember { mutableStateOf<NoteFile?>(null) }
     var fileToMove by remember { mutableStateOf<NoteFile?>(null) }
@@ -463,12 +569,17 @@ fun BrowserScreen(
     // Tri (PLAN.md phase 6bis, retour utilisateur) : `listChildren()` renvoie déjà les
     // fichiers triés par nom, donc NAME ne coûte rien de plus ; LAST_MODIFIED trie sur le
     // champ déjà récupéré par la requête SAF groupée, pas de requête supplémentaire.
-    val sortedFiles = remember(state, sortOrder) {
+    val favoriteUris = viewModel.favoriteUris
+    val sortedFiles = remember(state, sortOrder, favoritesFirst, favoriteUris) {
         when (val loaded = state as? BrowserState.Loaded) {
             null -> emptyList()
-            else -> when (sortOrder) {
-                NoteSortOrder.NAME -> loaded.files
-                NoteSortOrder.LAST_MODIFIED -> loaded.files.sortedByDescending { it.lastModified }
+            else -> {
+                val sorted = when (sortOrder) {
+                    NoteSortOrder.NAME -> loaded.files
+                    NoteSortOrder.LAST_MODIFIED -> loaded.files.sortedByDescending { it.lastModified }
+                }
+                // Tri stable : l'ordre nom/date est conservé au sein des favoris et des autres.
+                if (favoritesFirst) sorted.sortedByDescending { it.uri.toString() in favoriteUris } else sorted
             }
         }
     }
@@ -497,8 +608,23 @@ fun BrowserScreen(
         ?: loadedState?.repository?.displayName
         ?: stringResource(R.string.browser_default_title)
 
+    val tabsStore = remember { OpenTabsStore.getInstance(application) }
+    val imeInsetsForTabs = androidx.compose.foundation.layout.WindowInsets.ime
+    val densityForTabs = androidx.compose.ui.platform.LocalDensity.current
+    val imeVisible by remember { androidx.compose.runtime.derivedStateOf { imeInsetsForTabs.getBottom(densityForTabs) > 0 } }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            if (tabsStore.tabs.isNotEmpty() && !imeVisible) {
+                EditorTabBar(
+                    tabs = tabsStore.tabs,
+                    activeUri = null,
+                    onSelect = onOpenTab,
+                    onClose = { tab -> tabsStore.close(tab.documentUri) },
+                    onNew = null,
+                )
+            }
+        },
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text(title) },
@@ -533,6 +659,17 @@ fun BrowserScreen(
                                 showSortMenu = false
                             },
                         )
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.browser_sort_favorites_first)) },
+                            leadingIcon = {
+                                if (favoritesFirst) Icon(Icons.Filled.Check, contentDescription = null)
+                            },
+                            onClick = {
+                                settings.setNoteSortFavoritesFirst(!favoritesFirst)
+                                showSortMenu = false
+                            },
+                        )
                     }
                     IconButton(onClick = onSearch) {
                         Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.browser_search_desc))
@@ -542,6 +679,11 @@ fun BrowserScreen(
                     // molette isolée dont l'intitulé n'était pas explicite.
                     IconButton(onClick = { showOptionsDialog = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.browser_options_desc))
+                    }
+                    // Unifié avec desktop/web (round "inventaire d'UI comparable") — relit le
+                    // dossier courant, rattrape un changement fait hors de l'appli.
+                    IconButton(onClick = { viewModel.refresh() }) {
+                        Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.browser_refresh_desc))
                     }
                 },
             )
@@ -608,9 +750,25 @@ fun BrowserScreen(
                                     }
                                 },
                                 leadingContent = { Icon(Icons.Filled.Description, contentDescription = null) },
-                                // Clic long = menu d'actions (renommer / supprimer), demande
-                                // utilisateur explicite — `combinedClickable` plutôt que deux
-                                // modifiers `clickable`/`pointerInput` séparés, qui se
+                                // Bouton étoile toujours visible, cliquable directement — mécanisme
+                                // unifié avec desktop/web (round "inventaire d'UI comparable",
+                                // demande explicite de l'utilisateur : un seul mécanisme de favori
+                                // sur les 3 plateformes plutôt que 3 approches différentes, ici
+                                // remplace l'ancien "clic long pour l'activer, comme pour renommer
+                                // etc" qui laissait le favori sans aucune affordance visible).
+                                trailingContent = {
+                                    IconButton(onClick = { viewModel.toggleFavorite(file) }) {
+                                        Icon(
+                                            if (viewModel.isFavorite(file)) Icons.Filled.Star else Icons.Filled.StarBorder,
+                                            contentDescription = stringResource(
+                                                if (viewModel.isFavorite(file)) R.string.browser_unfavorite_note else R.string.browser_favorite_note,
+                                            ),
+                                        )
+                                    }
+                                },
+                                // Clic long = menu d'actions (favori / renommer / supprimer...),
+                                // demande utilisateur explicite — `combinedClickable` plutôt que
+                                // deux modifiers `clickable`/`pointerInput` séparés, qui se
                                 // marcheraient dessus.
                                 modifier = Modifier.combinedClickable(
                                     onClick = { onOpenNote(file.uri, file.name) },
@@ -632,6 +790,9 @@ fun BrowserScreen(
             title = { Text(file.name) },
             text = {
                 Column {
+                    // Favori retiré de ce menu (round "inventaire d'UI comparable" — unification
+                    // du mécanisme sur les 3 plateformes) : maintenant un bouton étoile toujours
+                    // visible sur la ligne elle-même, plus besoin du clic long pour y accéder.
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -839,7 +1000,42 @@ fun BrowserScreen(
                 }
             },
             onToggleIncludeExtension = { viewModel.setIncludeExtensionInLinks(it) },
+            onPickColor = {
+                showOptionsDialog = false
+                showOptionsColorPicker = true
+            },
+            onRequestRemove = {
+                showOptionsDialog = false
+                showOptionsRemoveConfirm = true
+            },
             onDismiss = { showOptionsDialog = false },
+        )
+    }
+
+    if (showOptionsColorPicker) {
+        RepositoryColorPickerDialog(
+            onPick = {
+                viewModel.setColorTag(it)
+                showOptionsColorPicker = false
+            },
+            onDismiss = { showOptionsColorPicker = false },
+        )
+    }
+
+    if (showOptionsRemoveConfirm && loadedRepository != null) {
+        AlertDialog(
+            onDismissRequest = { showOptionsRemoveConfirm = false },
+            title = { Text(stringResource(R.string.repo_picker_remove_title)) },
+            text = { Text(String.format(stringResource(R.string.repo_picker_remove_text), loadedRepository.displayName)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showOptionsRemoveConfirm = false
+                    viewModel.removeRepository(onBack)
+                }) { Text(stringResource(R.string.repo_picker_remove_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showOptionsRemoveConfirm = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
         )
     }
 }
@@ -855,6 +1051,8 @@ private fun RepositoryOptionsDialog(
     onRename: (String) -> Unit,
     onRepairLinks: () -> Unit,
     onToggleIncludeExtension: (Boolean) -> Unit,
+    onPickColor: () -> Unit,
+    onRequestRemove: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var nameInput by remember(repository.id) { mutableStateOf(repository.displayName) }
@@ -914,6 +1112,31 @@ private fun RepositoryOptionsDialog(
                         )
                     }
                     Switch(checked = repository.includeExtensionInLinks, onCheckedChange = onToggleIncludeExtension)
+                }
+
+                // "Couleur du dépôt"/"Retirer le dépôt" — round "inventaire d'UI comparable",
+                // demande explicite de l'utilisateur : jusqu'ici accessibles seulement depuis le
+                // menu "⋮" par ligne de `RepositoryPickerScreen`, maintenant aussi ici (même
+                // fonctions `ViewModel`, réutilisées via `RepositoryColorPickerDialog`/la même
+                // confirmation que `repo_picker_remove_*`).
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onPickColor).padding(vertical = 8.dp),
+                ) {
+                    Icon(Icons.Filled.Palette, contentDescription = null)
+                    Text(stringResource(R.string.repo_picker_color_desc), modifier = Modifier.padding(start = 12.dp))
+                }
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onRequestRemove).padding(vertical = 8.dp),
+                ) {
+                    Icon(Icons.Filled.Delete, contentDescription = null)
+                    Text(stringResource(R.string.repo_picker_remove_desc), modifier = Modifier.padding(start = 12.dp))
                 }
             }
         },

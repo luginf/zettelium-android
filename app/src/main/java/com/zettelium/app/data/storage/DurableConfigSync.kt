@@ -88,17 +88,27 @@ object DurableConfigSync {
             "autosave_enabled" to settings.autosaveEnabled.value.toString(),
             "keep_screen_on_enabled" to settings.keepScreenOnEnabled.value.toString(),
             "note_sort_order" to settings.noteSortOrder.value.name,
+            "note_sort_favorites_first" to settings.noteSortFavoritesFirst.value.toString(),
             "id_pattern" to settings.idPattern.value,
             "id_generation_format" to settings.idGenerationFormat.value,
             "editor_font_family" to settings.editorFontFamily.value,
             "editor_font_size_sp" to settings.editorFontSizeSp.value.toString(),
             "editor_spellcheck_enabled" to settings.spellCheckEnabled.value.toString(),
+            "editor_preview_mode_enabled" to settings.previewModeEnabled.value.toString(),
             "editor_margin_horizontal_dp" to settings.editorMarginHorizontalDp.value.toString(),
             "editor_margin_vertical_dp" to settings.editorMarginVerticalDp.value.toString(),
             "editor_line_spacing" to settings.editorLineSpacing.value.toString(),
+            "preview_font_family" to settings.previewFontFamily.value,
+            "preview_font_size_sp" to settings.previewFontSizeSp.value.toString(),
+            "preview_heading_scale" to settings.previewHeadingScale.value.toString(),
+            "preview_line_spacing" to settings.previewLineSpacing.value.toString(),
+            "preview_margin_horizontal_dp" to settings.previewMarginHorizontalDp.value.toString(),
+            "preview_text_indent_dp" to settings.previewTextIndentDp.value.toString(),
+            "preview_heading_spacing_dp" to settings.previewHeadingSpacingDp.value.toString(),
             "editor_color_scheme" to settings.editorColorScheme.value,
             "note_extensions" to settings.noteExtensions.value,
             "note_extensions_filter_disabled" to settings.noteExtensionsFilterDisabled.value.toString(),
+            "search_accent_sensitive" to settings.searchAccentSensitive.value.toString(),
         )
         writeRootFile(context, Uri.parse(repository.treeUri), INI_FILE_NAME, IniConfigStore.write(values))
     }
@@ -106,16 +116,21 @@ object DurableConfigSync {
     private suspend fun exportState(context: Context) {
         val repository = primaryRepository(context) ?: return
         val cursors = NoteCursorStore.getInstance(context).snapshot()
+        val favorites = NoteFavoritesStore.getInstance(context).snapshot()
         val repositories = AppDatabase.getInstance(context).repositoryDao().getAllOnce()
 
         val cursorsJson = JSONObject()
         cursors.forEach { (uri, offset) -> cursorsJson.put(uri, offset) }
+
+        val favoritesJson = JSONArray()
+        favorites.forEach { uri -> favoritesJson.put(uri) }
 
         val reposJson = JSONArray()
         repositories.forEach { repo -> reposJson.put(JSONObject().put("name", repo.displayName)) }
 
         val json = JSONObject()
         json.put("cursors", cursorsJson)
+        json.put("favorites", favoritesJson)
         json.put("repositories", reposJson)
         writeRootFile(context, Uri.parse(repository.treeUri), STATE_FILE_NAME, json.toString(2))
     }
@@ -137,6 +152,7 @@ object DurableConfigSync {
         if (iniText != null) applySettings(context, IniConfigStore.parse(iniText))
 
         var restoredCursors = 0
+        var restoredFavorites = 0
         var repositoryNames: List<String> = emptyList()
         if (stateText != null) {
             runCatching {
@@ -147,16 +163,29 @@ object DurableConfigSync {
                     NoteCursorStore.getInstance(context).mergeRestored(cursors)
                     restoredCursors = cursors.size
                 }
+                val favoritesJson = json.optJSONArray("favorites")
+                if (favoritesJson != null) {
+                    val favorites = (0 until favoritesJson.length()).map { favoritesJson.getString(it) }.toSet()
+                    NoteFavoritesStore.getInstance(context).mergeRestored(favorites)
+                    restoredFavorites = favorites.size
+                    // Best-effort : ne résoudra que les favoris dont la note appartient à un
+                    // dépôt déjà réindexé à cet instant (typiquement seulement CE dépôt, qui
+                    // vient d'être ajouté/indexé juste avant cet appel — voir
+                    // `RepositoryPickerViewModel.addRepository`) — les favoris d'un autre dépôt
+                    // pas encore re-ajouté obtiendront leur raccourci à la prochaine mutation de
+                    // favori une fois ce dépôt réindexé.
+                    NoteShortcuts.refreshFavoriteShortcuts(context)
+                }
                 val reposJson = json.optJSONArray("repositories")
                 if (reposJson != null) {
                     repositoryNames = (0 until reposJson.length()).map { reposJson.getJSONObject(it).getString("name") }
                 }
             }
         }
-        return RestoreResult(restoredCursors, repositoryNames)
+        return RestoreResult(restoredCursors, restoredFavorites, repositoryNames)
     }
 
-    data class RestoreResult(val restoredCursorCount: Int, val knownRepositoryNames: List<String>)
+    data class RestoreResult(val restoredCursorCount: Int, val restoredFavoriteCount: Int, val knownRepositoryNames: List<String>)
 
     private fun applySettings(context: Context, values: Map<String, String>) {
         val settings = AppSettings.getInstance(context)
@@ -164,18 +193,28 @@ object DurableConfigSync {
         values["dynamic_color"]?.toBooleanStrictOrNull()?.let(settings::setDynamicColorEnabled)
         values["autosave_enabled"]?.toBooleanStrictOrNull()?.let(settings::setAutosaveEnabled)
         values["keep_screen_on_enabled"]?.toBooleanStrictOrNull()?.let(settings::setKeepScreenOnEnabled)
+        values["note_sort_favorites_first"]?.toBooleanStrictOrNull()?.let(settings::setNoteSortFavoritesFirst)
         values["note_sort_order"]?.let { name -> NoteSortOrder.entries.find { it.name == name }?.let(settings::setNoteSortOrder) }
         values["id_pattern"]?.let(settings::setIdPattern)
         values["id_generation_format"]?.let(settings::setIdGenerationFormat)
         values["editor_font_family"]?.let(settings::setEditorFontFamily)
         values["editor_font_size_sp"]?.toIntOrNull()?.let(settings::setEditorFontSizeSp)
         values["editor_spellcheck_enabled"]?.toBooleanStrictOrNull()?.let(settings::setSpellCheckEnabled)
+        values["editor_preview_mode_enabled"]?.toBooleanStrictOrNull()?.let(settings::setPreviewModeEnabled)
         values["editor_margin_horizontal_dp"]?.toIntOrNull()?.let(settings::setEditorMarginHorizontalDp)
         values["editor_margin_vertical_dp"]?.toIntOrNull()?.let(settings::setEditorMarginVerticalDp)
         values["editor_line_spacing"]?.toFloatOrNull()?.let(settings::setEditorLineSpacing)
+        values["preview_font_family"]?.let(settings::setPreviewFontFamily)
+        values["preview_font_size_sp"]?.toIntOrNull()?.let(settings::setPreviewFontSizeSp)
+        values["preview_heading_scale"]?.toFloatOrNull()?.let(settings::setPreviewHeadingScale)
+        values["preview_line_spacing"]?.toFloatOrNull()?.let(settings::setPreviewLineSpacing)
+        values["preview_margin_horizontal_dp"]?.toIntOrNull()?.let(settings::setPreviewMarginHorizontalDp)
+        values["preview_text_indent_dp"]?.toIntOrNull()?.let(settings::setPreviewTextIndentDp)
+        values["preview_heading_spacing_dp"]?.toIntOrNull()?.let(settings::setPreviewHeadingSpacingDp)
         values["editor_color_scheme"]?.let(settings::setEditorColorScheme)
         values["note_extensions"]?.let(settings::setNoteExtensions)
         values["note_extensions_filter_disabled"]?.toBooleanStrictOrNull()?.let(settings::setNoteExtensionsFilterDisabled)
+        values["search_accent_sensitive"]?.toBooleanStrictOrNull()?.let(settings::setSearchAccentSensitive)
     }
 
     // `suspend` + [writeMutex] : sérialise le "trouve-ou-crée" avec toute autre écriture

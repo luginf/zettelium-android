@@ -25,7 +25,10 @@ package com.zettelium.app.parser
  *    traitées comme des commentaires simples.
  */
 object Txt2TagsParser {
-    fun parse(source: String): List<Block> = Session().run { parse(source) }
+    /** [keepBlankLines] : l'aperçu veut CHAQUE ligne vide (en `BlankLines`) ; sinon seules les
+     *  lignes vides au-delà de la première sont conservées (la première sépare deux blocs). */
+    fun parse(source: String, keepBlankLines: Boolean = false): List<Block> =
+        Session(keepBlankLines).run { parse(source) }
 
     private class OpenList(
         val indent: Int,
@@ -38,18 +41,28 @@ object Txt2TagsParser {
         val children = mutableListOf<Block>()
     }
 
-    private class Session {
+    private class Session(private val keepBlankLines: Boolean) {
         private val blocks = mutableListOf<Block>()
         private var paragraphLines = mutableListOf<String>()
         private var commentLines = mutableListOf<String>()
         private val listStack = mutableListOf<OpenList>()
         private var tableRows: MutableList<TableRow>? = null
+        private var blankRun = 0
 
         fun parse(source: String): List<Block> {
             val lines = source.split("\n")
             var i = 0
             while (i < lines.size) {
                 val line = lines[i]
+
+                // Lignes vides consécutives -> `BlankLines` (émis seulement si du contenu suit).
+                if (Txt2TagsRegexes.blankLine.matches(line)) {
+                    blankRun++
+                } else {
+                    val extra = if (keepBlankLines) blankRun else blankRun - 1
+                    if (extra >= 1 && blocks.isNotEmpty()) blocks.add(BlankLines(extra))
+                    blankRun = 0
+                }
 
                 if (Txt2TagsRegexes.blockCommentOpen.matches(line)) {
                     closeEverything()

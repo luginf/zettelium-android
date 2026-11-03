@@ -103,6 +103,26 @@ class Txt2TagsInlineTest {
     }
 
     @Test
+    fun `markdown image reference`() {
+        val result = Txt2TagsInline.parse("![a photo](image.png)")
+        assertEquals(listOf(Image("image.png")), result)
+    }
+
+    @Test
+    fun `markdown image mixed with text`() {
+        val result = Txt2TagsInline.parse("Images ![alt](image.png) mixed with text.")
+        assertEquals(Text("Images "), result[0])
+        assertEquals(Image("image.png"), result[1])
+        assertEquals(Text(" mixed with text."), result[2])
+    }
+
+    @Test
+    fun `markdown image without alt text`() {
+        val result = Txt2TagsInline.parse("![](sub/dir/image.jpg)")
+        assertEquals(listOf(Image("sub/dir/image.jpg")), result)
+    }
+
+    @Test
     fun `zettelkasten link is recognised distinctly from a labelled link`() {
         val result = Txt2TagsInline.parse("[[note.txt|20260702143012]]")
         assertEquals(listOf(ZkLink("note.txt", "20260702143012")), result)
@@ -114,5 +134,26 @@ class Txt2TagsInlineTest {
         assertEquals(Text("Voir "), result[0])
         assertEquals(ZkLink("autre.txt", "20260702143012"), result[1])
         assertEquals(Text(" pour plus."), result[2])
+    }
+
+    @Test
+    fun `hashtag mixed with text`() {
+        val result = Txt2TagsInline.parse("une #idee sur le #deep-work vraiment")
+        assertEquals(Text("une "), result[0])
+        assertEquals(HashTag("idee"), result[1])
+        assertEquals(Text(" sur le "), result[2])
+        assertEquals(HashTag("deep-work"), result[3])
+        assertEquals(Text(" vraiment"), result[4])
+    }
+
+    @Test
+    fun `hashtag preceded by a word character is not recognised`() {
+        // Comme dans une ancre d'URL (page#section) : le "#" est collé à un caractère de mot.
+        assertEquals(listOf(Text("page#section")), Txt2TagsInline.parse("page#section"))
+    }
+
+    @Test
+    fun `bare hash symbol alone is not recognised`() {
+        assertEquals(listOf(Text("just a # symbol")), Txt2TagsInline.parse("just a # symbol"))
     }
 }

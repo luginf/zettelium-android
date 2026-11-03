@@ -22,6 +22,13 @@ import com.zettelium.app.parser.Txt2TagsRegexes
  * important déjà acquis : la syntaxe reconnue (titres, gras, etc.) ne peut
  * plus diverger de celle du parseur, puisqu'elle est pilotée par la même
  * banque de regex.
+ *
+ * Exception à "par ligne" : les blocs de code (```` ``` ````/`"""`/`'''`, voir
+ * [codeBlockCloseFor]) portent un état minimal (ouvert/fermé) d'une itération à l'autre de
+ * la boucle — demande utilisateur explicite ("ne pas interpréter markdown/txt2tags à
+ * l'intérieur d'un bloc de code") : sans ça, du texte comme `**gras**` à l'intérieur d'un
+ * bloc de code recevrait quand même une coloration markup, alors que le parseur/l'aperçu le
+ * traitent déjà comme du texte opaque ([com.zettelium.app.ui.PreviewScreen.CodeBlockView]).
  */
 private val MARKUP_REGEXES = listOf(
     Txt2TagsRegexes.fontBold,
@@ -53,6 +60,18 @@ private fun headingLevel(line: String): Int? {
     return null
 }
 
+/** Regex de FERMETURE si [line] ouvre un bloc de code (```` ``` ````/`"""`/`'''`), sinon
+ *  `null` — même trio de délimiteurs que `Txt2TagsParser`, réutilisé ici pour que l'éditeur
+ *  cesse d'interpréter le contenu d'un bloc de code (titres/commentaires/gras/italique/...)
+ *  exactement là où le parseur bloc le ferait, pas d'interprétation markdown ni txt2tags à
+ *  l'intérieur. */
+private fun codeBlockCloseFor(line: String): Regex? = when {
+    Txt2TagsRegexes.blockVerbOpen.matches(line) -> Txt2TagsRegexes.blockVerbClose
+    Txt2TagsRegexes.blockRawOpen.matches(line) -> Txt2TagsRegexes.blockRawClose
+    Txt2TagsRegexes.blockTaggedOpen.matches(line) -> Txt2TagsRegexes.blockTaggedClose
+    else -> null
+}
+
 fun computeSyntaxSpans(
     text: String,
     headingColorInt: Int,
@@ -61,20 +80,38 @@ fun computeSyntaxSpans(
 ): List<SyntaxSpanData> {
     val spans = mutableListOf<SyntaxSpanData>()
     var lineStart = 0
+    // Bloc de code en cours (voir [codeBlockCloseFor]) : aucune ligne à l'intérieur — ni la
+    // ligne d'ouverture, ni celle de fermeture — ne reçoit de span. Une seule passe, état
+    // porté par cette variable plutôt qu'un pré-calcul séparé des plages : suffisant, la
+    // boucle est déjà séquentielle ligne par ligne.
+    var codeBlockClose: Regex? = null
     while (lineStart <= text.length) {
         val lineEnd = text.indexOf('\n', lineStart).let { if (it < 0) text.length else it }
         if (lineEnd > lineStart) {
             val line = text.substring(lineStart, lineEnd)
-            val isComment = line.startsWith("%")
-            val level = if (isComment) null else headingLevel(line)
-            when {
-                isComment -> spans.add(SyntaxSpanData(lineStart, lineEnd, false, false, commentColorInt))
-                level != null -> spans.add(SyntaxSpanData(lineStart, lineEnd, true, false, headingColorInt, level))
-                else -> for (regex in MARKUP_REGEXES) {
-                    for (m in regex.findAll(line)) {
-                        val ms = lineStart + m.range.first
-                        val me = (lineStart + m.range.last + 1).coerceAtMost(text.length)
-                        if (ms < me) spans.add(SyntaxSpanData(ms, me, false, true, markupColorInt))
+            if (codeBlockClose != null) {
+                if (codeBlockClose!!.matches(line)) codeBlockClose = null
+            } else {
+                val closesNewBlock = codeBlockCloseFor(line)
+                if (closesNewBlock != null) {
+                    codeBlockClose = closesNewBlock
+                } else if (
+                    !Txt2TagsRegexes.oneLineVerb.containsMatchIn(line) &&
+                    !Txt2TagsRegexes.oneLineRaw.containsMatchIn(line) &&
+                    !Txt2TagsRegexes.oneLineTagged.containsMatchIn(line)
+                ) {
+                    val isComment = line.startsWith("%")
+                    val level = if (isComment) null else headingLevel(line)
+                    when {
+                        isComment -> spans.add(SyntaxSpanData(lineStart, lineEnd, false, false, commentColorInt))
+                        level != null -> spans.add(SyntaxSpanData(lineStart, lineEnd, true, false, headingColorInt, level))
+                        else -> for (regex in MARKUP_REGEXES) {
+                            for (m in regex.findAll(line)) {
+                                val ms = lineStart + m.range.first
+                                val me = (lineStart + m.range.last + 1).coerceAtMost(text.length)
+                                if (ms < me) spans.add(SyntaxSpanData(ms, me, false, true, markupColorInt))
+                            }
+                        }
                     }
                 }
             }

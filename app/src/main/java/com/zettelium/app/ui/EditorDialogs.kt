@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -18,8 +19,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.zettelium.app.R
 import com.zettelium.app.data.Note
@@ -174,6 +178,143 @@ internal fun ExternalConflictDialog(
                     Text(stringResource(R.string.action_cancel))
                 }
             }
+        },
+    )
+}
+
+/**
+ * Demande le mot de passe d'une note chiffrée façon QOwnNotes (voir `NoteCrypto`,
+ * `EditorViewModel.unlock`) — [error] affiche un message si la dernière tentative a échoué
+ * (mauvais mot de passe ou MAC invalide), sans effacer ce que l'utilisateur a tapé. [busy] :
+ * la vérification (PBKDF2 à 300 000 itérations) n'est pas instantanée, désactive le bouton
+ * de confirmation pour éviter un double envoi pendant ce court délai.
+ */
+@Composable
+internal fun NotePasswordDialog(
+    error: Boolean,
+    busy: Boolean,
+    onSubmit: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var password by remember { mutableStateOf("") }
+    var hidePassword by remember { mutableStateOf(true) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.editor_encrypted_password_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.editor_encrypted_password_text))
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.editor_password_label)) },
+                    visualTransformation = if (hidePassword) PasswordVisualTransformation() else VisualTransformation.None,
+                    isError = error,
+                    supportingText = if (error) {
+                        { Text(stringResource(R.string.editor_encrypted_password_error)) }
+                    } else null,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { hidePassword = !hidePassword },
+                ) {
+                    Checkbox(checked = hidePassword, onCheckedChange = { hidePassword = it })
+                    Text(stringResource(R.string.editor_password_hide_toggle))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = password.isNotEmpty() && !busy,
+                onClick = { onSubmit(password) },
+            ) {
+                Text(stringResource(R.string.editor_encrypted_unlock_action))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
+}
+
+/**
+ * "Chiffrer la note" (menu "Plus d'actions") — mot de passe + confirmation, pour éviter
+ * qu'une simple faute de frappe rende la note définitivement illisible (voir
+ * `EditorViewModel.encryptNote`).
+ */
+@Composable
+internal fun EncryptNoteDialog(
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var hidePassword by remember { mutableStateOf(true) }
+    val mismatch = confirmPassword.isNotEmpty() && password != confirmPassword
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.editor_encrypt_note_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.editor_encrypt_note_text))
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.editor_password_label)) },
+                    visualTransformation = if (hidePassword) PasswordVisualTransformation() else VisualTransformation.None,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = { confirmPassword = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.editor_password_confirm_label)) },
+                    visualTransformation = if (hidePassword) PasswordVisualTransformation() else VisualTransformation.None,
+                    isError = mismatch,
+                    supportingText = if (mismatch) {
+                        { Text(stringResource(R.string.editor_password_mismatch)) }
+                    } else null,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { hidePassword = !hidePassword },
+                ) {
+                    Checkbox(checked = hidePassword, onCheckedChange = { hidePassword = it })
+                    Text(stringResource(R.string.editor_password_hide_toggle))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = password.isNotEmpty() && password == confirmPassword,
+                onClick = { onConfirm(password) },
+            ) {
+                Text(stringResource(R.string.editor_encrypt_note_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
+}
+
+/** "Déchiffrer la note" (retrait définitif du chiffrement, menu "Plus d'actions") — simple
+ *  confirmation, voir `EditorViewModel.decryptNotePermanently`. */
+@Composable
+internal fun DecryptNoteConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.editor_decrypt_note_title)) },
+        text = { Text(stringResource(R.string.editor_decrypt_note_text)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(stringResource(R.string.editor_decrypt_note_confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }

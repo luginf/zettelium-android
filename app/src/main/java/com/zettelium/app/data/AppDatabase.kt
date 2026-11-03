@@ -1,6 +1,7 @@
 package com.zettelium.app.data
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -45,6 +46,24 @@ abstract class AppDatabase : RoomDatabase() {
                     .fallbackToDestructiveMigration()
                     .build().also { instance = it }
             }
+
+        /**
+         * Bascule le singleton vers une base EN MÉMOIRE, jetable — pour un test instrumenté
+         * uniquement (pilote d'inventaire d'UI, voir `EditorScreenSemanticsTest`), jamais en
+         * production. Un test instrumenté tourne dans le MÊME process que l'appli réelle
+         * installée sur l'appareil ("zettelium.db" serait donc la vraie base de l'utilisateur,
+         * ses vrais dépôts/notes indexées) — ne JAMAIS appeler `getInstance` avant celle-ci
+         * dans un test, sous peine de figer le singleton sur le fichier réel avant qu'on ait
+         * pu le remplacer.
+         */
+        @VisibleForTesting
+        fun useInMemoryDatabaseForTests(context: Context) {
+            synchronized(this) {
+                instance = Room.inMemoryDatabaseBuilder(context.applicationContext, AppDatabase::class.java)
+                    .allowMainThreadQueries()
+                    .build()
+            }
+        }
     }
 }
 

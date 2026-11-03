@@ -27,6 +27,9 @@ data class Link(val label: List<Inline>, val target: String) : Inline
 /** Lien Zettelkasten `[[cible|zkId]]` (convention Zettelium, pas la syntaxe txt2tags `[label url]`) — voir `ZettelkastenLinks`. */
 data class ZkLink(val target: String, val zkId: String) : Inline
 
+/** `#tag` (convention Zettelium, voir `data/storage/TagExtractor.kt`) — [name] sans le `#`. */
+data class HashTag(val name: String) : Inline
+
 data class Image(val path: String) : Inline
 
 sealed interface Block
@@ -38,6 +41,10 @@ data class Paragraph(val inlines: List<Inline>) : Block
 data class Comment(val lines: List<String>) : Block
 
 data class HorizontalRule(val marker: Char) : Block
+
+/** [count] lignes vides SUPPLÉMENTAIRES (au-delà de la première, qui sépare déjà deux blocs) -
+ *  extension Zettelium : txt2tags les ignore, l'aperçu les rend en espace vertical. */
+data class BlankLines(val count: Int) : Block
 
 enum class CodeBlockKind { VERBATIM, RAW, TAGGED }
 data class CodeBlock(val lines: List<String>, val kind: CodeBlockKind) : Block

@@ -126,9 +126,30 @@ class AppSettings private constructor(context: Context) {
     )
         private set
 
+    /** Favoris en tête de la liste des notes, quel que soit [noteSortOrder]. */
+    var noteSortFavoritesFirst = mutableStateOf(prefs.getBoolean(KEY_SORT_FAVORITES_FIRST, false))
+        private set
+
+    fun setNoteSortFavoritesFirst(enabled: Boolean) {
+        noteSortFavoritesFirst.value = enabled
+        prefs.edit().putBoolean(KEY_SORT_FAVORITES_FIRST, enabled).apply()
+        scheduleDurableExport()
+    }
+
     fun setNoteSortOrder(order: NoteSortOrder) {
         noteSortOrder.value = order
         prefs.edit().putString(KEY_SORT_ORDER, order.name).apply()
+        scheduleDurableExport()
+    }
+
+    /** Recherche (nom/contenu/tag) sensible à la casse ET aux accents si `true` — par défaut
+     *  `false` (insensible : "depart" trouve "départ"), voir `SearchScreen.foldForSearch`. */
+    var searchAccentSensitive = mutableStateOf(prefs.getBoolean(KEY_SEARCH_ACCENT_SENSITIVE, false))
+        private set
+
+    fun setSearchAccentSensitive(enabled: Boolean) {
+        searchAccentSensitive.value = enabled
+        prefs.edit().putBoolean(KEY_SEARCH_ACCENT_SENSITIVE, enabled).apply()
         scheduleDurableExport()
     }
 
@@ -232,6 +253,80 @@ class AppSettings private constructor(context: Context) {
         scheduleFullReindexAllRepositories()
     }
 
+    /**
+     * Dépôt dont le sous-dossier `plugins/` est proposé en plus de celui du dépôt courant
+     * (voir `EditorViewModel.loadPlugins`) — évite de dupliquer un greffon dans chaque dépôt.
+     * `null` = pas de dépôt partagé désigné.
+     */
+    var globalPluginsRepositoryId = mutableStateOf(
+        prefs.getLong(KEY_GLOBAL_PLUGINS_REPO_ID, -1L).takeIf { it != -1L },
+    )
+        private set
+
+    /**
+     * Noms de fichier (`.js`) des greffons désactivés : ils restent installés mais n'apparaissent
+     * plus dans le menu "Greffons" tant qu'ils ne sont pas recochés (voir `PluginRunSheet`).
+     * Clé = nom de fichier, donc valable pour tous les dépôts.
+     */
+    var disabledPlugins = mutableStateOf(prefs.getStringSet(KEY_DISABLED_PLUGINS, null)?.toSet() ?: emptySet())
+        private set
+
+    fun setPluginDisabled(fileName: String, disabled: Boolean) {
+        val updated = if (disabled) disabledPlugins.value + fileName else disabledPlugins.value - fileName
+        disabledPlugins.value = updated
+        prefs.edit().putStringSet(KEY_DISABLED_PLUGINS, HashSet(updated)).apply()
+    }
+
+    /** Ordre choisi des greffons (noms de fichier) ; un greffon absent de la liste vient après, par nom. */
+    var pluginOrder = mutableStateOf(prefs.getString(KEY_PLUGIN_ORDER, "")!!.split("\n").filter { it.isNotEmpty() })
+        private set
+
+    fun setPluginOrder(order: List<String>) {
+        pluginOrder.value = order
+        prefs.edit().putString(KEY_PLUGIN_ORDER, order.joinToString("\n")).apply()
+    }
+
+    /** Puce de couleur par greffon : nom de fichier -> couleur hex (voir `REPOSITORY_COLOR_SWATCHES`). */
+    var pluginColors = mutableStateOf(
+        prefs.getString(KEY_PLUGIN_COLORS, "")!!.split("\n").mapNotNull { line ->
+            line.split("\t").takeIf { it.size == 2 }?.let { it[0] to it[1] }
+        }.toMap(),
+    )
+        private set
+
+    /** [hex] `null` = pas de puce. */
+    fun setPluginColor(fileName: String, hex: String?) {
+        val updated = if (hex == null) pluginColors.value - fileName else pluginColors.value + (fileName to hex)
+        pluginColors.value = updated
+        prefs.edit().putString(KEY_PLUGIN_COLORS, updated.entries.joinToString("\n") { it.key + "\t" + it.value }).apply()
+    }
+
+    /** Dernière note ouverte, rouverte au lancement (la position du curseur vient de [NoteCursorStore]). */
+    data class LastOpenedNote(val repositoryId: Long, val documentUri: String, val documentName: String)
+
+    fun lastOpenedNote(): LastOpenedNote? {
+        val repositoryId = prefs.getLong(KEY_LAST_NOTE_REPO_ID, -1L).takeIf { it != -1L } ?: return null
+        val uri = prefs.getString(KEY_LAST_NOTE_URI, null) ?: return null
+        return LastOpenedNote(repositoryId, uri, prefs.getString(KEY_LAST_NOTE_NAME, null) ?: uri)
+    }
+
+    fun setLastOpenedNote(repositoryId: Long, documentUri: String, documentName: String) {
+        prefs.edit()
+            .putLong(KEY_LAST_NOTE_REPO_ID, repositoryId)
+            .putString(KEY_LAST_NOTE_URI, documentUri)
+            .putString(KEY_LAST_NOTE_NAME, documentName)
+            .apply()
+    }
+
+    fun clearLastOpenedNote() {
+        prefs.edit().remove(KEY_LAST_NOTE_REPO_ID).remove(KEY_LAST_NOTE_URI).remove(KEY_LAST_NOTE_NAME).apply()
+    }
+
+    fun setGlobalPluginsRepositoryId(id: Long?) {
+        globalPluginsRepositoryId.value = id
+        prefs.edit().putLong(KEY_GLOBAL_PLUGINS_REPO_ID, id ?: -1L).apply()
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         themeMode.value = mode
         prefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
@@ -295,6 +390,25 @@ class AppSettings private constructor(context: Context) {
         scheduleDurableExport()
     }
 
+    /**
+     * Mode aperçu de l'éditeur - global, pas un état par note (retour utilisateur : "le mode
+     * prévisualisation devrait rester fixe même lorsqu'on change de page ou de note, il faut
+     * la décocher explicitement"). Avant ce réglage, `previewMode` était un simple `remember`
+     * local à `EditorScreen`, retombant sur `false` à chaque nouvelle note ouverte (nouvelle
+     * instance de composable/ViewModel) - ouvrir une autre note ou revenir depuis le
+     * navigateur repassait donc toujours en mode édition, même juste après avoir basculé en
+     * aperçu. Persisté comme `spellCheckEnabled`/`keepScreenOnEnabled` : un simple
+     * `SharedPreferences` global suffit, pas besoin d'un `Flow`/état par dépôt.
+     */
+    var previewModeEnabled = mutableStateOf(prefs.getBoolean(KEY_PREVIEW_MODE, false))
+        private set
+
+    fun setPreviewModeEnabled(enabled: Boolean) {
+        previewModeEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_PREVIEW_MODE, enabled).apply()
+        scheduleDurableExport()
+    }
+
     /** Marges horizontale/verticale de l'éditeur (dp) — porté depuis `AppConfig.kt` de writhdeck-android. */
     var editorMarginHorizontalDp = mutableStateOf(prefs.getInt(KEY_MARGIN_H, 16))
         private set
@@ -320,6 +434,67 @@ class AppSettings private constructor(context: Context) {
     fun setEditorLineSpacing(multiplier: Float) {
         editorLineSpacing.value = multiplier
         prefs.edit().putFloat(KEY_LINE_SPACING, multiplier).apply()
+        scheduleDurableExport()
+    }
+
+    /**
+     * Rendu de l'aperçu (indépendant de l'éditeur). Les défauts reproduisent le rendu d'origine :
+     * police système (`""`), 14 sp, titres x1,0, interligne x1,0, marge horizontale 16 dp.
+     */
+    var previewFontFamily = mutableStateOf(prefs.getString(KEY_PREVIEW_FONT_FAMILY, null) ?: "")
+        private set
+    var previewFontSizeSp = mutableStateOf(prefs.getInt(KEY_PREVIEW_FONT_SIZE, 14))
+        private set
+    var previewHeadingScale = mutableStateOf(prefs.getFloat(KEY_PREVIEW_HEADING_SCALE, 1.0f))
+        private set
+    var previewLineSpacing = mutableStateOf(prefs.getFloat(KEY_PREVIEW_LINE_SPACING, 1.0f))
+        private set
+    var previewMarginHorizontalDp = mutableStateOf(prefs.getInt(KEY_PREVIEW_MARGIN_H, 16))
+        private set
+    var previewTextIndentDp = mutableStateOf(prefs.getInt(KEY_PREVIEW_TEXT_INDENT, 0))
+        private set
+    var previewHeadingSpacingDp = mutableStateOf(prefs.getInt(KEY_PREVIEW_HEADING_SPACING, 8))
+        private set
+
+    fun setPreviewFontFamily(familyName: String) {
+        previewFontFamily.value = familyName
+        prefs.edit().putString(KEY_PREVIEW_FONT_FAMILY, familyName).apply()
+        scheduleDurableExport()
+    }
+
+    fun setPreviewFontSizeSp(sizeSp: Int) {
+        previewFontSizeSp.value = sizeSp
+        prefs.edit().putInt(KEY_PREVIEW_FONT_SIZE, sizeSp).apply()
+        scheduleDurableExport()
+    }
+
+    fun setPreviewHeadingScale(scale: Float) {
+        previewHeadingScale.value = scale
+        prefs.edit().putFloat(KEY_PREVIEW_HEADING_SCALE, scale).apply()
+        scheduleDurableExport()
+    }
+
+    fun setPreviewLineSpacing(multiplier: Float) {
+        previewLineSpacing.value = multiplier
+        prefs.edit().putFloat(KEY_PREVIEW_LINE_SPACING, multiplier).apply()
+        scheduleDurableExport()
+    }
+
+    fun setPreviewTextIndentDp(dp: Int) {
+        previewTextIndentDp.value = dp
+        prefs.edit().putInt(KEY_PREVIEW_TEXT_INDENT, dp).apply()
+        scheduleDurableExport()
+    }
+
+    fun setPreviewHeadingSpacingDp(dp: Int) {
+        previewHeadingSpacingDp.value = dp
+        prefs.edit().putInt(KEY_PREVIEW_HEADING_SPACING, dp).apply()
+        scheduleDurableExport()
+    }
+
+    fun setPreviewMarginHorizontalDp(dp: Int) {
+        previewMarginHorizontalDp.value = dp
+        prefs.edit().putInt(KEY_PREVIEW_MARGIN_H, dp).apply()
         scheduleDurableExport()
     }
 
@@ -405,16 +580,33 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_ID_PATTERN = "id_pattern"
         private const val KEY_ID_GENERATION_FORMAT = "id_generation_format"
         private const val KEY_SORT_ORDER = "note_sort_order"
+        private const val KEY_SEARCH_ACCENT_SENSITIVE = "search_accent_sensitive"
         private const val KEY_FONT_FAMILY = "editor_font_family"
         private const val KEY_FONT_SIZE = "editor_font_size_sp"
         private const val KEY_SPELLCHECK = "editor_spellcheck_enabled"
+        private const val KEY_PREVIEW_MODE = "editor_preview_mode_enabled"
         private const val KEY_MARGIN_H = "editor_margin_horizontal_dp"
         private const val KEY_MARGIN_V = "editor_margin_vertical_dp"
         private const val KEY_LINE_SPACING = "editor_line_spacing"
+        private const val KEY_PREVIEW_FONT_FAMILY = "preview_font_family"
+        private const val KEY_PREVIEW_FONT_SIZE = "preview_font_size_sp"
+        private const val KEY_PREVIEW_HEADING_SCALE = "preview_heading_scale"
+        private const val KEY_PREVIEW_LINE_SPACING = "preview_line_spacing"
+        private const val KEY_SORT_FAVORITES_FIRST = "note_sort_favorites_first"
+        private const val KEY_PREVIEW_MARGIN_H = "preview_margin_horizontal_dp"
+        private const val KEY_PREVIEW_TEXT_INDENT = "preview_text_indent_dp"
+        private const val KEY_PREVIEW_HEADING_SPACING = "preview_heading_spacing_dp"
         private const val KEY_EDITOR_SCHEME = "editor_color_scheme"
         private const val KEY_LAST_INDEXED_ID_PATTERN = "last_indexed_id_pattern"
         private const val KEY_NOTE_EXTENSIONS = "note_extensions"
         private const val KEY_NOTE_EXTENSIONS_FILTER_DISABLED = "note_extensions_filter_disabled"
+        private const val KEY_GLOBAL_PLUGINS_REPO_ID = "global_plugins_repository_id"
+        private const val KEY_DISABLED_PLUGINS = "disabled_plugins"
+        private const val KEY_PLUGIN_ORDER = "plugin_order"
+        private const val KEY_PLUGIN_COLORS = "plugin_colors"
+        private const val KEY_LAST_NOTE_REPO_ID = "last_note_repository_id"
+        private const val KEY_LAST_NOTE_URI = "last_note_uri"
+        private const val KEY_LAST_NOTE_NAME = "last_note_name"
         const val DEFAULT_NOTE_EXTENSIONS = "txt, t2t, md"
         private val DEFAULT_NOTE_EXTENSIONS_LIST = listOf(".txt", ".t2t", ".md")
 

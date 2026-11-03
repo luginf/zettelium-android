@@ -1,0 +1,21 @@
+*.iml
+.gradle/
+.kotlin/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+app/build/
+app/version.properties
+
+# Signing (never commit real keystores/credentials)
+*.jks
+*.keystore
+keystore.properties
+
+# Build outputs that may land at repo root (compile_apk_release.sh)
+*.apk
+*.aab

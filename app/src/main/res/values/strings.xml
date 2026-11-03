@@ -13,23 +13,30 @@
 
     <!-- Gestion des dépôts -->
     <string name="repo_picker_settings_desc">"Réglages"</string>
+    <string name="repo_picker_search_desc">"Rechercher"</string>
     <string name="repo_picker_add_desc">"Ajouter un dépôt"</string>
     <string name="repo_picker_empty">"Aucun dépôt. Touchez + pour en ajouter un."</string>
     <string name="repo_picker_color_desc">"Couleur du dépôt"</string>
     <string name="repo_picker_remove_desc">"Retirer le dépôt"</string>
+    <string name="repo_picker_menu_desc">"Options du dépôt"</string>
+    <string name="repo_picker_remove_title">"Retirer ce dépôt ?"</string>
+    <string name="repo_picker_remove_text">"« %1$s » sera retiré de la liste. Le dossier et son contenu ne seront PAS supprimés."</string>
+    <string name="repo_picker_remove_confirm">"Retirer"</string>
     <string name="repo_picker_color_dialog_title">"Couleur du dépôt"</string>
     <string name="repo_picker_color_none">"Aucune couleur"</string>
     <string name="repo_picker_restore_title">"Configuration retrouvée"</string>
-    <string name="repo_picker_restore_text">"Ce dossier contenait une configuration Zettelium sauvegardée. Réglages et %1$d position(s) de curseur restaurés."</string>
+    <string name="repo_picker_restore_text">"Ce dossier contenait une configuration Zettelium sauvegardée. Réglages, %1$d position(s) de curseur et %2$d favori(s) restaurés."</string>
     <string name="repo_picker_restore_known_repos_header">"Dépôts précédemment connus (à re-ajouter via \"+\") :"</string>
 
     <!-- Navigateur de dépôt -->
     <string name="browser_default_title">"Dépôt"</string>
     <string name="browser_sort_desc">"Trier"</string>
     <string name="browser_sort_name">"Nom"</string>
+    <string name="browser_sort_favorites_first">"Favoris en premier"</string>
     <string name="browser_sort_last_modified">"Dernière modification"</string>
     <string name="browser_search_desc">"Rechercher"</string>
     <string name="browser_options_desc">"Options du dépôt"</string>
+    <string name="browser_refresh_desc">"Rafraîchir"</string>
     <string name="browser_unavailable">"Ce dépôt n\'est plus accessible."</string>
     <string name="browser_empty">"Aucune note dans ce dépôt."</string>
     <string name="browser_links_repaired">"Liens réparés dans %1$d note(s)."</string>
@@ -48,6 +55,8 @@
     <string name="browser_delete_note_title">"Supprimer la note ?"</string>
     <string name="browser_delete_note_text">"\"%1$s\" sera définitivement supprimé du dépôt."</string>
     <string name="browser_delete_note_confirm">"Supprimer"</string>
+    <string name="browser_favorite_note">"Ajouter aux favoris"</string>
+    <string name="browser_unfavorite_note">"Retirer des favoris"</string>
     <string name="browser_rename_note">"Renommer"</string>
     <string name="browser_rename_note_title">"Renommer la note"</string>
     <string name="browser_rename_note_confirm">"Renommer"</string>
@@ -69,7 +78,15 @@
     <!-- Éditeur -->
     <string name="editor_insert_id_desc">"Insérer un ID Zettelkasten"</string>
     <string name="editor_insert_link_desc">"Insérer un lien Zettelkasten"</string>
+    <string name="editor_insert_image_desc">"Insérer une image"</string>
+    <string name="editor_insert_image_failed">"Échec de l\'insertion de l\'image."</string>
     <string name="editor_backlinks_desc">"Backlinks"</string>
+    <string name="editor_tabs_desc">"Onglets"</string>
+    <string name="editor_tab_close_desc">"Fermer l\'onglet"</string>
+    <string name="editor_tab_new">"Ouvrir une autre note"</string>
+    <string name="editor_link_open_title">"Ouvrir le lien"</string>
+    <string name="editor_link_open_current">"Dans l\'onglet courant"</string>
+    <string name="editor_link_open_new_tab">"Dans un nouvel onglet"</string>
     <string name="editor_preview_desc">"Aperçu"</string>
     <string name="editor_edit_desc">"Revenir à l\'édition"</string>
     <string name="editor_save_desc">"Enregistrer"</string>
@@ -89,6 +106,19 @@
     <string name="editor_restore_backup_title">"Sauvegardes disponibles"</string>
     <string name="editor_restore_backup_empty">"Aucune sauvegarde pour cette note."</string>
     <string name="editor_restore_backup_loaded">"Sauvegarde chargée — enregistrez pour confirmer."</string>
+    <string name="editor_plugins">"Greffons"</string>
+    <string name="editor_plugins_title">"Greffons disponibles"</string>
+    <string name="editor_plugin_fullscreen">"Plein écran"</string>
+    <string name="editor_plugin_fullscreen_exit">"Quitter le plein écran"</string>
+    <string name="editor_plugins_move_up">"Monter"</string>
+    <string name="editor_plugins_move_down">"Descendre"</string>
+    <string name="editor_plugins_manage">"Gérer les greffons"</string>
+    <string name="editor_plugins_manage_title">"Greffons activés"</string>
+    <string name="editor_plugins_manage_done">"Terminé"</string>
+    <string name="editor_plugins_all_disabled">"Tous les greffons sont désactivés. Utilisez l'icône de réglage pour en activer."</string>
+    <string name="editor_plugins_empty">"Aucun greffon dans le sous-dossier \"plugins\" de ce dépôt."</string>
+    <string name="editor_plugin_ran">"Greffon exécuté - enregistrez pour confirmer."</string>
+    <string name="editor_plugin_failed">"Échec du greffon."</string>
     <string name="editor_keep_screen_on">"Garder l\'écran allumé"</string>
     <string name="editor_goto_id">"Aller à l\'ID Zettelkasten"</string>
     <string name="editor_goto_id_not_in_body">"L\'ID de cette note vient du nom de fichier, pas du corps du texte."</string>
@@ -105,6 +135,13 @@
     <string name="editor_ctx_comment">"Commentaire"</string>
     <string name="editor_ctx_date">"Date"</string>
     <string name="editor_ctx_follow_link">"Suivre le lien"</string>
+    <string name="editor_ctx_follow_link_tab">"Suivre le lien dans un nouvel onglet"</string>
+    <string name="editor_ctx_eval_sexpr">"Évaluer"</string>
+    <string name="editor_eval_sexpr_error">"Erreur d\'évaluation : %1$s"</string>
+    <string name="editor_ctx_list">"Liste"</string>
+    <string name="editor_ctx_checklist">"Case à cocher"</string>
+    <string name="editor_ctx_indent">"Indenter"</string>
+    <string name="editor_ctx_dedent">"Désindenter"</string>
     <string name="editor_ctx_spellcheck_enable">"Activer le correcteur orthographique"</string>
     <string name="editor_ctx_spellcheck_disable">"Désactiver le correcteur orthographique"</string>
     <string name="editor_unavailable">"Cette note n\'est plus accessible."</string>
@@ -121,20 +158,45 @@
     <string name="editor_conflict_overwrite">"Écraser avec mes modifications"</string>
     <string name="editor_conflict_reload">"Recharger"</string>
 
+    <!-- Notes chiffrées façon QOwnNotes (voir NoteCrypto.kt) -->
+    <string name="editor_encrypted_indicator_desc">"Cette note est chiffrée"</string>
+    <string name="editor_encrypt_note">"Chiffrer la note"</string>
+    <string name="editor_decrypt_note">"Déchiffrer la note"</string>
+    <string name="editor_password_label">"Mot de passe"</string>
+    <string name="editor_password_confirm_label">"Confirmer le mot de passe"</string>
+    <string name="editor_password_mismatch">"Les mots de passe ne correspondent pas."</string>
+    <string name="editor_password_hide_toggle">"Masquer le mot de passe"</string>
+    <string name="editor_encrypted_password_title">"Note chiffrée"</string>
+    <string name="editor_encrypted_password_text">"Cette note est chiffrée. Entrez le mot de passe pour l\'ouvrir."</string>
+    <string name="editor_encrypted_password_error">"Mot de passe incorrect."</string>
+    <string name="editor_encrypted_unlock_action">"Déverrouiller"</string>
+    <string name="editor_encrypt_note_title">"Chiffrer la note"</string>
+    <string name="editor_encrypt_note_text">"Le corps de la note sera chiffré (compatible QOwnNotes). Sans ce mot de passe, la note ne sera plus lisible — ne le perdez pas."</string>
+    <string name="editor_encrypt_note_confirm">"Chiffrer"</string>
+    <string name="editor_decrypt_note_title">"Déchiffrer la note"</string>
+    <string name="editor_decrypt_note_text">"La note sera enregistrée en clair — elle ne sera plus chiffrée sur le disque."</string>
+    <string name="editor_decrypt_note_confirm">"Déchiffrer"</string>
+
     <!-- Recherche -->
     <string name="search_title">"Rechercher"</string>
     <string name="search_mode_name">"Nom"</string>
     <string name="search_mode_content">"Contenu"</string>
     <string name="search_mode_tag">"#Tag"</string>
+    <string name="search_mode_no_id">"Sans ID"</string>
     <string name="search_label_filename">"Nom de fichier"</string>
     <string name="search_label_content">"Contenu"</string>
     <string name="search_label_tag">"Tag"</string>
     <string name="search_no_results">"Aucun résultat."</string>
     <string name="search_scope_this_repository">"Ce dépôt"</string>
     <string name="search_scope_all_repositories">"Tous les dépôts"</string>
+    <string name="search_clear">"Effacer"</string>
+    <string name="settings_search_header">"Recherche"</string>
+    <string name="settings_search_accent_sensitive">"Sensible à la casse et aux accents"</string>
+    <string name="settings_search_accent_sensitive_desc">"Désactivé par défaut : \"depart\" trouve \"départ\", \"Départ.txt\", etc. Active une correspondance exacte."</string>
     <string name="search_browse_tags_desc">"Parcourir les tags"</string>
     <string name="search_tags_title">"Tags"</string>
     <string name="search_tags_empty">"Aucun tag dans ce dépôt."</string>
+    <string name="search_sort_favorites_desc">"Favoris seulement"</string>
 
     <!-- Réglages -->
     <string name="settings_title">"Réglages"</string>
@@ -148,6 +210,14 @@
     <string name="settings_keep_screen_on">"Garder l\'écran allumé"</string>
     <string name="settings_keep_screen_on_desc">"Empêche la mise en veille automatique de l\'écran tant que l\'application est ouverte."</string>
     <string name="settings_editor_header">"Éditeur"</string>
+    <string name="settings_preview_header">"Aperçu"</string>
+    <string name="settings_font_import">"Importer une police…"</string>
+    <string name="settings_font_import_failed">"Police invalide (fichiers .ttf, .otf ou .ttc attendus)"</string>
+    <string name="settings_font_delete_desc">"Supprimer cette police"</string>
+    <string name="settings_preview_font_default">"Par défaut"</string>
+    <string name="settings_preview_heading_scale">"Taille des titres"</string>
+    <string name="settings_preview_text_indent">"Marge gauche du texte"</string>
+    <string name="settings_preview_heading_spacing">"Espace titre / texte"</string>
     <string name="settings_font">"Police"</string>
     <string name="settings_font_size">"Taille de police"</string>
     <string name="settings_font_size_decrease_desc">"Diminuer"</string>
@@ -164,6 +234,10 @@
     <string name="settings_note_extensions_filter_disabled">"Désactiver tous les filtres"</string>
     <string name="settings_note_extensions_filter_disabled_desc">"Affiche tous les fichiers des dépôts, quelle que soit leur extension, et ignore la liste ci-dessus."</string>
     <string name="settings_zettelkasten_header">"Zettelkasten"</string>
+    <string name="settings_plugins_header">"Greffons"</string>
+    <string name="settings_plugins_global_repo_label">"Dépôt de greffons partagés"</string>
+    <string name="settings_plugins_global_repo_help">"Les greffons du sous-dossier plugins/ de ce dépôt sont proposés dans tous les dépôts, en plus des leurs propres."</string>
+    <string name="settings_plugins_global_repo_none">"Aucun"</string>
 
     <!-- Thèmes de l'éditeur (EditorThemesScreen, ColorPickerDialog) -->
     <string name="scheme_color_label_background">"Fond"</string>

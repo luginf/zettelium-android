@@ -13,23 +13,30 @@
 
     <!-- Repository management -->
     <string name="repo_picker_settings_desc">"Settings"</string>
+    <string name="repo_picker_search_desc">"Search"</string>
     <string name="repo_picker_add_desc">"Add a repository"</string>
     <string name="repo_picker_empty">"No repository yet. Tap + to add one."</string>
     <string name="repo_picker_color_desc">"Repository color"</string>
     <string name="repo_picker_remove_desc">"Remove repository"</string>
+    <string name="repo_picker_menu_desc">"Repository options"</string>
+    <string name="repo_picker_remove_title">"Remove this repository?"</string>
+    <string name="repo_picker_remove_text">"\"%1$s\" will be removed from the list. The folder and its content will NOT be deleted."</string>
+    <string name="repo_picker_remove_confirm">"Remove"</string>
     <string name="repo_picker_color_dialog_title">"Repository color"</string>
     <string name="repo_picker_color_none">"No color"</string>
     <string name="repo_picker_restore_title">"Configuration found"</string>
-    <string name="repo_picker_restore_text">"This folder had a saved Zettelium configuration. Settings and %1$d cursor position(s) restored."</string>
+    <string name="repo_picker_restore_text">"This folder had a saved Zettelium configuration. Settings, %1$d cursor position(s), and %2$d favorite(s) restored."</string>
     <string name="repo_picker_restore_known_repos_header">"Previously known repositories (re-add via \"+\"):"</string>
 
     <!-- Repository browser -->
     <string name="browser_default_title">"Repository"</string>
     <string name="browser_sort_desc">"Sort"</string>
     <string name="browser_sort_name">"Name"</string>
+    <string name="browser_sort_favorites_first">"Favorites only"</string>
     <string name="browser_sort_last_modified">"Last modified"</string>
     <string name="browser_search_desc">"Search"</string>
     <string name="browser_options_desc">"Repository options"</string>
+    <string name="browser_refresh_desc">"Refresh"</string>
     <string name="browser_unavailable">"This repository is no longer accessible."</string>
     <string name="browser_empty">"No notes in this repository."</string>
     <string name="browser_links_repaired">"Fixed links in %1$d note(s)."</string>
@@ -48,6 +55,8 @@
     <string name="browser_delete_note_title">"Delete note?"</string>
     <string name="browser_delete_note_text">"\"%1$s\" will be permanently deleted from the repository."</string>
     <string name="browser_delete_note_confirm">"Delete"</string>
+    <string name="browser_favorite_note">"Add to favorites"</string>
+    <string name="browser_unfavorite_note">"Remove from favorites"</string>
     <string name="browser_rename_note">"Rename"</string>
     <string name="browser_rename_note_title">"Rename note"</string>
     <string name="browser_rename_note_confirm">"Rename"</string>
@@ -70,6 +79,12 @@
     <string name="editor_insert_id_desc">"Insert a Zettelkasten ID"</string>
     <string name="editor_insert_link_desc">"Insert a Zettelkasten link"</string>
     <string name="editor_backlinks_desc">"Backlinks"</string>
+    <string name="editor_tabs_desc">"Tabs"</string>
+    <string name="editor_tab_close_desc">"Close tab"</string>
+    <string name="editor_tab_new">"Open another note"</string>
+    <string name="editor_link_open_title">"Open link"</string>
+    <string name="editor_link_open_current">"In current tab"</string>
+    <string name="editor_link_open_new_tab">"In a new tab"</string>
     <string name="editor_preview_desc">"Preview"</string>
     <string name="editor_edit_desc">"Back to editing"</string>
     <string name="editor_save_desc">"Save"</string>
@@ -89,6 +104,19 @@
     <string name="editor_restore_backup_title">"Available backups"</string>
     <string name="editor_restore_backup_empty">"No backups for this note."</string>
     <string name="editor_restore_backup_loaded">"Backup loaded — save to confirm."</string>
+    <string name="editor_plugins">"Plugins"</string>
+    <string name="editor_plugins_title">"Available plugins"</string>
+    <string name="editor_plugin_fullscreen">"Fullscreen"</string>
+    <string name="editor_plugin_fullscreen_exit">"Exit fullscreen"</string>
+    <string name="editor_plugins_move_up">"Move up"</string>
+    <string name="editor_plugins_move_down">"Move down"</string>
+    <string name="editor_plugins_manage">"Manage plugins"</string>
+    <string name="editor_plugins_manage_title">"Enabled plugins"</string>
+    <string name="editor_plugins_manage_done">"Done"</string>
+    <string name="editor_plugins_all_disabled">"All plugins are disabled. Use the settings icon to enable some."</string>
+    <string name="editor_plugins_empty">"No plugin in this repository's \"plugins\" subfolder."</string>
+    <string name="editor_plugin_ran">"Plugin ran - save to confirm."</string>
+    <string name="editor_plugin_failed">"Plugin failed."</string>
     <string name="editor_keep_screen_on">"Keep screen on"</string>
     <string name="editor_goto_id">"Go to Zettelkasten ID"</string>
     <string name="editor_goto_id_not_in_body">"This note\'s ID comes from the file name, not the body text."</string>
@@ -105,6 +133,13 @@
     <string name="editor_ctx_comment">"Comment"</string>
     <string name="editor_ctx_date">"Date"</string>
     <string name="editor_ctx_follow_link">"Follow link"</string>
+    <string name="editor_ctx_follow_link_tab">"Follow link in a new tab"</string>
+    <string name="editor_ctx_eval_sexpr">"Evaluate"</string>
+    <string name="editor_eval_sexpr_error">"Evaluation error: %1$s"</string>
+    <string name="editor_ctx_list">"List"</string>
+    <string name="editor_ctx_checklist">"Checkbox"</string>
+    <string name="editor_ctx_indent">"Indent"</string>
+    <string name="editor_ctx_dedent">"Outdent"</string>
     <string name="editor_ctx_spellcheck_enable">"Enable spell check"</string>
     <string name="editor_ctx_spellcheck_disable">"Disable spell check"</string>
     <string name="editor_unavailable">"This note is no longer accessible."</string>
@@ -121,10 +156,30 @@
     <string name="editor_conflict_overwrite">"Overwrite with my changes"</string>
     <string name="editor_conflict_reload">"Reload"</string>
 
+    <!-- QOwnNotes-style encrypted notes (see NoteCrypto.kt) -->
+    <string name="editor_encrypted_indicator_desc">"This note is encrypted"</string>
+    <string name="editor_encrypt_note">"Encrypt note"</string>
+    <string name="editor_decrypt_note">"Decrypt note"</string>
+    <string name="editor_password_label">"Password"</string>
+    <string name="editor_password_confirm_label">"Confirm password"</string>
+    <string name="editor_password_mismatch">"Passwords don\'t match."</string>
+    <string name="editor_password_hide_toggle">"Hide password"</string>
+    <string name="editor_encrypted_password_title">"Encrypted note"</string>
+    <string name="editor_encrypted_password_text">"This note is encrypted. Enter the password to open it."</string>
+    <string name="editor_encrypted_password_error">"Wrong password."</string>
+    <string name="editor_encrypted_unlock_action">"Unlock"</string>
+    <string name="editor_encrypt_note_title">"Encrypt note"</string>
+    <string name="editor_encrypt_note_text">"The note's body will be encrypted (QOwnNotes-compatible). Without this password, the note won\'t be readable anymore — don\'t lose it."</string>
+    <string name="editor_encrypt_note_confirm">"Encrypt"</string>
+    <string name="editor_decrypt_note_title">"Decrypt note"</string>
+    <string name="editor_decrypt_note_text">"The note will be saved in plain text — it won\'t be encrypted on disk anymore."</string>
+    <string name="editor_decrypt_note_confirm">"Decrypt"</string>
+
     <!-- Search -->
     <string name="search_title">"Search"</string>
     <string name="search_mode_name">"Name"</string>
     <string name="search_mode_content">"Content"</string>
+    <string name="search_mode_no_id">"No ID"</string>
     <string name="search_mode_tag">"#Tag"</string>
     <string name="search_label_filename">"File name"</string>
     <string name="search_label_content">"Content"</string>
@@ -132,9 +187,14 @@
     <string name="search_no_results">"No results."</string>
     <string name="search_scope_this_repository">"This repository"</string>
     <string name="search_scope_all_repositories">"All repositories"</string>
+    <string name="search_clear">"Clear"</string>
+    <string name="settings_search_header">"Search"</string>
+    <string name="settings_search_accent_sensitive">"Case and accent sensitive"</string>
+    <string name="settings_search_accent_sensitive_desc">"Off by default: \"depart\" finds \"départ\", \"Départ.txt\", etc. Turn on for exact matching."</string>
     <string name="search_browse_tags_desc">"Browse tags"</string>
     <string name="search_tags_title">"Tags"</string>
     <string name="search_tags_empty">"No tags in this repository."</string>
+    <string name="search_sort_favorites_desc">"Favorites only"</string>
 
     <!-- Settings -->
     <string name="settings_title">"Settings"</string>
@@ -148,6 +208,14 @@
     <string name="settings_keep_screen_on">"Keep screen on"</string>
     <string name="settings_keep_screen_on_desc">"Prevents the screen from automatically turning off while the app is open."</string>
     <string name="settings_editor_header">"Editor"</string>
+    <string name="settings_preview_header">"Preview"</string>
+    <string name="settings_font_import">"Import a font…"</string>
+    <string name="settings_font_import_failed">"Invalid font (.ttf, .otf or .ttc files expected)"</string>
+    <string name="settings_font_delete_desc">"Delete this font"</string>
+    <string name="settings_preview_font_default">"Default"</string>
+    <string name="settings_preview_heading_scale">"Heading size"</string>
+    <string name="settings_preview_text_indent">"Text left margin"</string>
+    <string name="settings_preview_heading_spacing">"Heading / text spacing"</string>
     <string name="settings_font">"Font"</string>
     <string name="settings_font_size">"Font size"</string>
     <string name="settings_font_size_decrease_desc">"Decrease"</string>
@@ -164,6 +232,10 @@
     <string name="settings_note_extensions_filter_disabled">"Disable all filters"</string>
     <string name="settings_note_extensions_filter_disabled_desc">"Shows every file in each repository regardless of extension, and ignores the list above."</string>
     <string name="settings_zettelkasten_header">"Zettelkasten"</string>
+    <string name="settings_plugins_header">"Plugins"</string>
+    <string name="settings_plugins_global_repo_label">"Shared plugins repository"</string>
+    <string name="settings_plugins_global_repo_help">"Plugins from that repository's plugins/ subfolder are offered in every repository, in addition to its own."</string>
+    <string name="settings_plugins_global_repo_none">"None"</string>
 
     <!-- Editor themes (EditorThemesScreen, ColorPickerDialog) -->
     <string name="scheme_color_label_background">"Background"</string>

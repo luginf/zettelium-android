@@ -1,6 +1,7 @@
 package com.zettelium.app.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class EditorFormattingTest {
@@ -128,5 +129,108 @@ class EditorFormattingTest {
         val text = "line one\n\nline two"
         val (result, _, _) = EditorFormatting.toggleLinePrefix(text, 0, text.length, "% ")
         assertEquals("% line one\n\n% line two", result)
+    }
+
+    @Test
+    fun `continueListOnNewline repeats the same unordered marker on a non-empty item`() {
+        val text = "- first\n"
+        val result = EditorFormatting.continueListOnNewline(text, text.length)
+        assertEquals("- first\n- " to (text.length + 2), result)
+    }
+
+    @Test
+    fun `continueListOnNewline preserves indentation and ordered marker`() {
+        val text = "  + first\n"
+        val result = EditorFormatting.continueListOnNewline(text, text.length)
+        assertEquals("  + first\n  + " to (text.length + 4), result)
+    }
+
+    @Test
+    fun `continueListOnNewline continues a definition list item`() {
+        val text = ": term\n"
+        val result = EditorFormatting.continueListOnNewline(text, text.length)
+        assertEquals(": term\n: " to (text.length + 2), result)
+    }
+
+    @Test
+    fun `continueListOnNewline removes the marker instead of repeating it on an empty item`() {
+        val text = "- first\n- \n"
+        val cursor = text.length
+        val result = EditorFormatting.continueListOnNewline(text, cursor)
+        assertEquals("- first\n" to "- first\n".length, result)
+    }
+
+    @Test
+    fun `continueListOnNewline does nothing when the previous line is not a list item`() {
+        assertNull(EditorFormatting.continueListOnNewline("plain paragraph\n", "plain paragraph\n".length))
+    }
+
+    @Test
+    fun `continueListOnNewline does nothing without a freshly inserted newline right before the cursor`() {
+        assertNull(EditorFormatting.continueListOnNewline("- item", 3))
+    }
+
+    @Test
+    fun `continueListOnNewline inserts a fresh unchecked checkbox after a checkbox item`() {
+        val text = "- [ ] first\n"
+        val result = EditorFormatting.continueListOnNewline(text, text.length)
+        assertEquals("- [ ] first\n- [ ] " to (text.length + 6), result)
+    }
+
+    @Test
+    fun `continueListOnNewline inserts a fresh unchecked checkbox even after a checked item`() {
+        val text = "- [x] done\n"
+        val result = EditorFormatting.continueListOnNewline(text, text.length)
+        assertEquals("- [x] done\n- [ ] " to (text.length + 6), result)
+    }
+
+    @Test
+    fun `continueListOnNewline recognizes the empty-bracket checkbox form too`() {
+        val text = "- [] first\n"
+        val result = EditorFormatting.continueListOnNewline(text, text.length)
+        assertEquals("- [] first\n- [ ] " to (text.length + 6), result)
+    }
+
+    @Test
+    fun `continueListOnNewline exits the list on a label-less checkbox item`() {
+        val text = "- [ ] first\n- [ ] \n"
+        val result = EditorFormatting.continueListOnNewline(text, text.length)
+        assertEquals("- [ ] first\n" to "- [ ] first\n".length, result)
+    }
+
+    @Test
+    fun `continueListOnNewline does not treat an ordered item's bracket text as a checkbox`() {
+        val text = "+ [ ] first\n"
+        val result = EditorFormatting.continueListOnNewline(text, text.length)
+        assertEquals("+ [ ] first\n+ " to (text.length + 2), result)
+    }
+
+    @Test
+    fun `indentListLines adds two spaces before list markers only`() {
+        val text = "- item\nnot a list line"
+        val (result, _, _) = EditorFormatting.indentListLines(text, 0, text.length)
+        assertEquals("  - item\nnot a list line", result)
+    }
+
+    @Test
+    fun `dedentListLines removes up to two leading spaces from list markers only`() {
+        val text = "    - item\nnot a list line"
+        val (result, _, _) = EditorFormatting.dedentListLines(text, 0, text.length)
+        assertEquals("  - item\nnot a list line", result)
+    }
+
+    @Test
+    fun `dedentListLines does not go below zero indentation`() {
+        val text = "- item"
+        val (result, _, _) = EditorFormatting.dedentListLines(text, 0, text.length)
+        assertEquals("- item", result)
+    }
+
+    @Test
+    fun `indentListLines and dedentListLines round-trip on a single list line`() {
+        val text = "- item"
+        val (indented, _, _) = EditorFormatting.indentListLines(text, 0, text.length)
+        val (roundTripped, _, _) = EditorFormatting.dedentListLines(indented, 0, indented.length)
+        assertEquals(text, roundTripped)
     }
 }

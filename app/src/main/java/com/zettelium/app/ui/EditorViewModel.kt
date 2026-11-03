@@ -17,8 +17,12 @@ import com.zettelium.app.data.storage.DurableConfigSync
 import com.zettelium.app.data.storage.Indexer
 import com.zettelium.app.data.storage.LinkRepair
 import com.zettelium.app.data.storage.NoteCursorStore
+import com.zettelium.app.data.storage.NoteFavoritesStore
 import com.zettelium.app.data.storage.NoteFile
+import com.zettelium.app.data.storage.NoteShortcuts
 import com.zettelium.app.data.storage.SafRepositoryAccess
+import com.zettelium.app.crypto.NoteCrypto
+import com.zettelium.app.parser.Txt2TagsChecklist
 import com.zettelium.app.parser.ZettelkastenLinks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,8 +36,31 @@ sealed interface EditorState {
     data object Loading : EditorState
     data object Unavailable : EditorState
 
-    /** [baselineMtime] : mtime SAF du fichier tel que nous l'avons lu/écrit en dernier — voir [ExternalConflict]. */
-    data class Loaded(val content: String, val dirty: Boolean, val saving: Boolean, val baselineMtime: Long) : EditorState
+    /**
+     * Un bloc chiffré façon QOwnNotes (`qon-crypto: 2`, voir `NoteCrypto`) a été détecté
+     * dans le fichier — le contenu déchiffré n'est pas encore disponible, l'UI doit
+     * demander le mot de passe (voir `EditorViewModel.unlock`). [attemptFailed] : la
+     * dernière tentative a échoué (mauvais mot de passe ou MAC invalide), pour afficher
+     * un message d'erreur sans perdre le mot de passe déjà tapé côté UI.
+     */
+    data class PasswordRequired(val attemptFailed: Boolean = false) : EditorState
+
+    /**
+     * [baselineMtime] : mtime SAF du fichier tel que nous l'avons lu/écrit en dernier —
+     * voir [ExternalConflict]. [isEncrypted] : la note a été déchiffrée à l'ouverture (ou
+     * vient d'être chiffrée via `EditorViewModel.encryptNote`) — [content] reste TOUJOURS
+     * le texte en clair (édition/undo/recherche/TOC portent tous sur ce texte), c'est
+     * seulement l'écriture sur disque (voir `EditorViewModel.toDiskContent`) qui le
+     * rechiffre à la volée avec le mot de passe mémorisé en session (`cryptoPassword`,
+     * jamais dans cet état — évite qu'il apparaisse dans un `toString()`/log accidentel).
+     */
+    data class Loaded(
+        val content: String,
+        val dirty: Boolean,
+        val saving: Boolean,
+        val baselineMtime: Long,
+        val isEncrypted: Boolean = false,
+    ) : EditorState
 }
 
 /**
@@ -55,6 +82,19 @@ class EditorViewModel(
 ) : AndroidViewModel(application) {
     var state: EditorState by mutableStateOf(EditorState.Loading)
         private set
+
+    // Favori de la note ouverte (menu "Plus d'actions") - même store que `BrowserViewModel`.
+    private val favoritesStore = NoteFavoritesStore.getInstance(application)
+    var isFavorite by mutableStateOf(favoritesStore.isFavorite(documentUri.toString()))
+        private set
+
+    fun toggleFavorite() {
+        val app = getApplication<Application>()
+        favoritesStore.toggle(documentUri.toString())
+        isFavorite = favoritesStore.isFavorite(documentUri.toString())
+        DurableConfigSync.scheduleStateExport(app)
+        viewModelScope.launch(Dispatchers.IO) { NoteShortcuts.refreshFavoriteShortcuts(app) }
+    }
     private val indexer = Indexer(application)
     private val linkRepair = LinkRepair(application)
 
@@ -97,6 +137,17 @@ class EditorViewModel(
     val canUndo: Boolean get() = undoStack?.canUndo == true
     val canRedo: Boolean get() = undoStack?.canRedo == true
 
+    // --- Notes chiffrées façon QOwnNotes (`qon-crypto: 2`, voir `NoteCrypto`) -------------
+    // Le mot de passe n'est JAMAIS persisté (SharedPreferences/Room) — retour utilisateur
+    // explicite, redemandé à chaque ouverture de note, gardé seulement en RAM pour la durée
+    // de vie de ce ViewModel (perdu au kill du process ou en quittant la note). Ces champs
+    // vivent hors de `EditorState` (pas dans `Loaded`) pour ne jamais apparaître dans un
+    // `toString()`/log accidentel de l'état Compose.
+    private var cryptoPassword: String? = null
+    private var pendingEncryptedBlock: NoteCrypto.EncryptedBlockMatch? = null
+    private var pendingRawContent: String = ""
+    private var pendingMtime: Long = 0L
+
     init {
         val app = getApplication<Application>()
         initialCursorOffset = cursorStore.getCursor(documentUri.toString())
@@ -108,14 +159,126 @@ class EditorViewModel(
                 runCatching { SafRepositoryAccess.readDocument(app, documentUri) }.getOrNull()
             }
             val mtime = withContext(Dispatchers.IO) { SafRepositoryAccess.lastModified(app, documentUri) }
-            state = if (content == null) {
-                EditorState.Unavailable
+            if (content == null) {
+                state = EditorState.Unavailable
             } else {
-                undoStack = EditorUndoStack(content)
-                EditorState.Loaded(content, dirty = false, saving = false, baselineMtime = mtime)
+                applyLoadedContent(content, mtime)
             }
-            if (content != null) refreshZettelkasten(content)
         }
+    }
+
+    /**
+     * Point d'entrée commun à [init] et [reloadFromDisk] : détecte un bloc chiffré
+     * (`NoteCrypto.findEncryptedBlock`) dans le contenu brut du disque — s'il y en a un,
+     * demande le mot de passe (sauf si un mot de passe de session est déjà connu ET
+     * fonctionne encore, cas d'un rechargement après conflit externe pendant que la note
+     * est déjà déverrouillée) plutôt que d'afficher directement le texte chiffré comme si
+     * c'était du contenu normal.
+     */
+    private suspend fun applyLoadedContent(content: String, mtime: Long) {
+        val block = NoteCrypto.findEncryptedBlock(content)
+        val envelope = block?.envelope
+        if (block == null || envelope == null) {
+            undoStack = EditorUndoStack(content)
+            state = EditorState.Loaded(content, dirty = false, saving = false, baselineMtime = mtime, isEncrypted = false)
+            refreshZettelkasten(content)
+            return
+        }
+        val cachedPassword = cryptoPassword
+        val plaintext = cachedPassword?.let { pw -> withContext(Dispatchers.Default) { NoteCrypto.decrypt(envelope, pw) } }
+        if (cachedPassword != null && plaintext != null) {
+            val decryptedFull = NoteCrypto.buildDecryptedText(content, block, plaintext)
+            undoStack = EditorUndoStack(decryptedFull)
+            state = EditorState.Loaded(decryptedFull, dirty = false, saving = false, baselineMtime = mtime, isEncrypted = true)
+            refreshZettelkasten(decryptedFull)
+            return
+        }
+        cryptoPassword = null
+        pendingRawContent = content
+        pendingEncryptedBlock = block
+        pendingMtime = mtime
+        state = EditorState.PasswordRequired()
+    }
+
+    /**
+     * Tentative de déverrouillage d'une note chiffrée (voir [EditorState.PasswordRequired]) —
+     * [onResult] reçoit `true` si le mot de passe était correct (l'état passe à [EditorState.Loaded]
+     * avec le texte déchiffré), `false` sinon (le mot de passe reste à saisir, l'UI affiche
+     * une erreur).
+     */
+    fun unlock(password: String, onResult: (Boolean) -> Unit) {
+        val block = pendingEncryptedBlock
+        val envelope = block?.envelope
+        if (block == null || envelope == null) return onResult(false)
+        viewModelScope.launch {
+            val plaintext = withContext(Dispatchers.Default) { NoteCrypto.decrypt(envelope, password) }
+            if (plaintext == null) {
+                state = EditorState.PasswordRequired(attemptFailed = true)
+                onResult(false)
+                return@launch
+            }
+            cryptoPassword = password
+            val decryptedFull = NoteCrypto.buildDecryptedText(pendingRawContent, block, plaintext)
+            undoStack = EditorUndoStack(decryptedFull)
+            state = EditorState.Loaded(decryptedFull, dirty = false, saving = false, baselineMtime = pendingMtime, isEncrypted = true)
+            pendingEncryptedBlock = null
+            refreshZettelkasten(decryptedFull)
+            onResult(true)
+        }
+    }
+
+    /**
+     * Annuler la demande de mot de passe (voir [EditorState.PasswordRequired]) — au lieu de
+     * fermer la note (ancien comportement), affiche le contenu BRUT du fichier tel quel
+     * (titre en clair + bloc chiffré jamais déchiffré) : on peut éditer le texte autour du
+     * bloc chiffré (ex. ajouter des lignes avant/après), mais pas voir ni modifier son
+     * contenu réel. `cryptoPassword` reste `null` — [toDiskContent] réécrira alors ce texte
+     * tel quel (aucune tentative de rechiffrement sans mot de passe connu), donc le bloc
+     * chiffré traverse intact tant que l'utilisateur ne le modifie pas lui-même à la main.
+     */
+    fun viewEncryptedWithoutPassword() {
+        if (state !is EditorState.PasswordRequired) return
+        undoStack = EditorUndoStack(pendingRawContent)
+        state = EditorState.Loaded(pendingRawContent, dirty = false, saving = false, baselineMtime = pendingMtime, isEncrypted = true)
+        pendingEncryptedBlock = null
+        viewModelScope.launch { refreshZettelkasten(pendingRawContent) }
+    }
+
+    /**
+     * "Chiffrer la note" (menu "Plus d'actions") — une note en clair. Le CONTENU affiché/
+     * édité ne change pas (il reste le texte en clair, [EditorState.Loaded.content]) : seul
+     * le drapeau [EditorState.Loaded.isEncrypted] bascule, la note sera réellement rechiffrée
+     * au prochain enregistrement (voir [toDiskContent]).
+     */
+    fun encryptNote(password: String) {
+        val current = state as? EditorState.Loaded ?: return
+        if (current.isEncrypted) return
+        cryptoPassword = password
+        state = current.copy(isEncrypted = true, dirty = true)
+        scheduleAutosave()
+    }
+
+    /**
+     * "Déchiffrer la note" (retrait définitif du chiffrement, menu "Plus d'actions") — le
+     * fichier sera enregistré en clair au prochain enregistrement. Ne change pas non plus le
+     * contenu affiché (déjà en clair pendant l'édition), seulement le drapeau et l'oubli du
+     * mot de passe de session (plus la note n'est plus considérée chiffrée).
+     */
+    fun decryptNotePermanently() {
+        val current = state as? EditorState.Loaded ?: return
+        if (!current.isEncrypted) return
+        cryptoPassword = null
+        state = current.copy(isEncrypted = false, dirty = true)
+        scheduleAutosave()
+    }
+
+    /** Le contenu tel qu'il doit être écrit sur le disque — rechiffré à la volée (nouveaux
+     *  salt/nonce à chaque appel, jamais réutilisés, comme QOwnNotes) si la note est
+     *  actuellement chiffrée ; identique à [EditorState.Loaded.content] sinon. */
+    private suspend fun toDiskContent(current: EditorState.Loaded): String {
+        if (!current.isEncrypted) return current.content
+        val password = cryptoPassword ?: return current.content
+        return withContext(Dispatchers.Default) { NoteCrypto.encryptNoteText(current.content, password) }
     }
 
     /**
@@ -205,12 +368,14 @@ class EditorViewModel(
         }
     }
 
-    /** Sauvegarde manuelle (PLAN.md phase 6) : copie horodatée du contenu actuel de l'éditeur, y compris non enregistré. */
+    /** Sauvegarde manuelle (PLAN.md phase 6) : copie horodatée du contenu actuel de l'éditeur, y
+     *  compris non enregistré. Passe par [toDiskContent] (comme `performSave`) — sinon une note
+     *  chiffrée écrirait son corps EN CLAIR dans `backups/`, contournant le chiffrement. */
     fun createBackup(onResult: (String?) -> Unit) {
         val current = state as? EditorState.Loaded ?: return onResult(null)
         val app = getApplication<Application>()
-        val snapshot = current.content
         viewModelScope.launch {
+            val snapshot = toDiskContent(current)
             val name = withContext(Dispatchers.IO) {
                 val repository = AppDatabase.getInstance(app).repositoryDao().getById(repositoryId) ?: return@withContext null
                 BackupManager(app).backup(Uri.parse(repository.treeUri), fileName, snapshot)
@@ -238,18 +403,23 @@ class EditorViewModel(
         autosaveJob?.cancel()
         val app = getApplication<Application>()
         viewModelScope.launch {
+            val repository = withContext(Dispatchers.IO) {
+                AppDatabase.getInstance(app).repositoryDao().getById(repositoryId)
+            } ?: return@launch
             if (current.dirty) {
+                val diskContent = toDiskContent(current)
                 val written = withContext(Dispatchers.IO) {
-                    runCatching { SafRepositoryAccess.writeDocument(app, documentUri, current.content) }.isSuccess
+                    runCatching {
+                        SafRepositoryAccess.writeDocumentSafely(
+                            app, Uri.parse(repository.treeUri), documentUri, fileName, diskContent,
+                        )
+                    }.getOrDefault(false)
                 }
                 if (written) {
                     val mtime = withContext(Dispatchers.IO) { SafRepositoryAccess.lastModified(app, documentUri) }
                     state = current.copy(dirty = false, saving = false, baselineMtime = mtime)
                 }
             }
-            val repository = withContext(Dispatchers.IO) {
-                AppDatabase.getInstance(app).repositoryDao().getById(repositoryId)
-            } ?: return@launch
             val newUri = withContext(Dispatchers.IO) {
                 SafRepositoryAccess(app, Uri.parse(repository.treeUri)).renameNoteFile(documentUri, trimmed)
             } ?: return@launch
@@ -257,6 +427,15 @@ class EditorViewModel(
                 androidx.documentfile.provider.DocumentFile.fromSingleUri(app, newUri)?.name
             } ?: trimmed
             withContext(Dispatchers.IO) { runCatching { indexer.indexRepository(repository, forceFull = true) } }
+            // Le favori (clé = URI, voir `NoteFavoritesStore`) suit la note à travers ce
+            // second chemin de renommage (menu "Plus d'actions" de l'éditeur, distinct du
+            // clic long dans `BrowserScreen`) — sinon il "disparaîtrait" silencieusement.
+            val favoritesStore = NoteFavoritesStore.getInstance(app)
+            if (favoritesStore.isFavorite(documentUri.toString())) {
+                favoritesStore.rekey(documentUri.toString(), newUri.toString())
+                DurableConfigSync.scheduleStateExport(app)
+                withContext(Dispatchers.IO) { NoteShortcuts.refreshFavoriteShortcuts(app) }
+            }
             onRenamed(newUri, resolvedName)
         }
     }
@@ -285,11 +464,116 @@ class EditorViewModel(
     fun restoreBackup(backupUri: Uri, onRestored: () -> Unit) {
         val app = getApplication<Application>()
         viewModelScope.launch {
-            val content = withContext(Dispatchers.IO) {
+            val raw = withContext(Dispatchers.IO) {
                 runCatching { SafRepositoryAccess.readDocument(app, backupUri) }.getOrNull()
             } ?: return@launch
+            // Une sauvegarde d'une note chiffrée est elle-même chiffrée (voir [toDiskContent]) :
+            // déchiffrer avec le mot de passe de session avant de charger, sinon le bloc
+            // `qon-crypto` brut apparaîtrait tel quel comme "contenu" de la note.
+            val password = cryptoPassword
+            val block = if (password != null) NoteCrypto.findEncryptedBlock(raw) else null
+            val envelope = block?.envelope
+            val content = if (envelope != null) {
+                val plaintext = withContext(Dispatchers.Default) { NoteCrypto.decrypt(envelope, password!!) }
+                if (plaintext != null) NoteCrypto.buildDecryptedText(raw, block, plaintext) else raw
+            } else {
+                raw
+            }
             updateContent(content)
             onRestored()
+        }
+    }
+
+    /**
+     * Greffons JS disponibles dans le sous-dossier `plugins/` du dépôt (menu "Plus
+     * d'actions" — voir `~/src/zettelium/zettelium-plugins/CLAUDE.md` et [runPlugin]), plus
+     * ceux du dépôt "source partagée" désigné dans les réglages
+     * ([AppSettings.globalPluginsRepositoryId]), s'il y en a un — évite de dupliquer un
+     * greffon dans chaque dépôt. En cas de nom identique dans les deux, le dépôt courant
+     * l'emporte (même précédence custom-sur-défaut que les cartes hors ligne).
+     * [PluginEntry.displayName] est `Plugin.name` (lu en évaluant chaque script — voir
+     * `PluginHost.readName`), pas le nom de fichier, sinon celui-ci en repli.
+     */
+    fun loadPlugins(onResult: (List<com.zettelium.app.plugin.PluginEntry>) -> Unit) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val dao = AppDatabase.getInstance(app).repositoryDao()
+            val repository = withContext(Dispatchers.IO) { dao.getById(repositoryId) }
+                ?: return@launch onResult(emptyList())
+            val globalRepositoryId = AppSettings.getInstance(app).globalPluginsRepositoryId.value
+            val entries = withContext(Dispatchers.IO) {
+                val local = SafRepositoryAccess(app, Uri.parse(repository.treeUri)).listPluginFiles()
+                val files = if (globalRepositoryId == null || globalRepositoryId == repositoryId) {
+                    local
+                } else {
+                    val global = dao.getById(globalRepositoryId)
+                        ?.let { SafRepositoryAccess(app, Uri.parse(it.treeUri)).listPluginFiles() }
+                        .orEmpty()
+                    val localNames = local.map { it.name }.toSet()
+                    (local + global.filter { it.name !in localNames }).sortedBy { it.name }
+                }
+                files.map { file ->
+                    val source = runCatching { SafRepositoryAccess.readDocument(app, file.uri) }.getOrNull()
+                    val displayName = source?.let { com.zettelium.app.plugin.PluginHost.readName(it, java.util.Locale.getDefault().language) } ?: file.name
+                    com.zettelium.app.plugin.PluginEntry(file.uri, file.name, displayName)
+                }
+            }
+            onResult(entries)
+        }
+    }
+
+    /**
+     * Choix déclarés par un greffon (`Plugin.choices`), à proposer à l'utilisateur avant
+     * [runPlugin] ; liste vide si le greffon n'en déclare pas (ou illisible).
+     */
+    fun readPluginChoices(pluginUri: Uri, onResult: (List<com.zettelium.app.plugin.PluginChoice>) -> Unit) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val choices = withContext(Dispatchers.IO) {
+                val source = runCatching { SafRepositoryAccess.readDocument(app, pluginUri) }.getOrNull()
+                source?.let { com.zettelium.app.plugin.PluginHost.readChoices(it, java.util.Locale.getDefault().language) }.orEmpty()
+            }
+            onResult(choices)
+        }
+    }
+
+    /**
+     * Exécute un greffon (voir [com.zettelium.app.plugin.PluginHost]) sur le contenu actuel
+     * de la note, à partir de [cursor] (position du curseur au moment de l'appel), avec
+     * [selection] (texte sélectionné, `""` si aucun) et [choice] (id choisi parmi
+     * `Plugin.choices`, `""` sinon). Renvoie via [onResult] le résultat du greffon - texte de
+     * remplacement (potentiellement porteur de [PLUGIN_CURSOR_MARKER]), message ou image à
+     * afficher, voir [com.zettelium.app.plugin.PluginOutcome] - ou `null` en cas d'échec
+     * (exception JS, `Plugin`/`Plugin.action` absent) ; la note n'est alors pas modifiée.
+     * N'appelle PAS [updateContent] elle-même : c'est à l'appelant (`EditorScreen`) de retirer
+     * le marqueur de curseur et de muter l'`Editable` directement (comme pour
+     * `insertAtCursor`/`applyFormatting`) - le `TextWatcher` existant propage ensuite le
+     * changement vers `updateContent` (dirty, autosave, pile annuler/rétablir), avec un
+     * positionnement de curseur précis plutôt que le clamp générique de la reconciliation
+     * `AndroidView.update`.
+     */
+    fun runPlugin(
+        pluginUri: Uri,
+        cursor: Int,
+        selection: String,
+        choice: String,
+        onResult: (com.zettelium.app.plugin.PluginOutcome?) -> Unit,
+    ) {
+        val app = getApplication<Application>()
+        val current = state as? EditorState.Loaded ?: return onResult(null)
+        viewModelScope.launch {
+            val source = withContext(Dispatchers.IO) {
+                runCatching { SafRepositoryAccess.readDocument(app, pluginUri) }.getOrNull()
+            } ?: return@launch onResult(null)
+            val result = withContext(Dispatchers.Default) {
+                var effectiveSelection = selection
+                if (effectiveSelection.isEmpty() && com.zettelium.app.plugin.PluginHost.usesClipboard(source)) {
+                    val clipboard = app.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    effectiveSelection = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(app)?.toString().orEmpty()
+                }
+                com.zettelium.app.plugin.PluginHost.runAction(source, current.content, cursor, effectiveSelection, choice, java.util.Locale.getDefault().language)
+            }
+            onResult(result)
         }
     }
 
@@ -315,6 +599,51 @@ class EditorViewModel(
             }
             onResult(resolved)
         }
+    }
+
+    /**
+     * "Insérer une image" (menu "Plus d'actions") : copie le fichier choisi via le
+     * sélecteur système ([sourceUri], voir `EditorScreen`) dans le MÊME dossier que la note
+     * ouverte ([SafRepositoryAccess.copyFileInto], suffixé par SAF en cas de collision de
+     * nom), puis renvoie la syntaxe txt2tags `[nom]` à insérer au curseur ([Image], voir
+     * `PreviewScreen`/`resolveImagePaths` pour le rendu). `null` en cas d'échec (dépôt/
+     * dossier introuvable, copie impossible) — l'appelant affiche alors un message
+     * d'erreur sans rien insérer.
+     */
+    fun insertImage(sourceUri: Uri, displayName: String, mimeType: String, onResult: (String?) -> Unit) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val repository = withContext(Dispatchers.IO) {
+                AppDatabase.getInstance(app).repositoryDao().getById(repositoryId)
+            } ?: return@launch onResult(null)
+            val folderPath = withContext(Dispatchers.IO) {
+                AppDatabase.getInstance(app).noteDao().getByUri(repositoryId, documentUri.toString())?.folderPath ?: ""
+            }
+            val savedName = withContext(Dispatchers.IO) {
+                runCatching {
+                    app.contentResolver.openInputStream(sourceUri)?.use { input ->
+                        SafRepositoryAccess(app, Uri.parse(repository.treeUri))
+                            .copyFileInto(folderPath, displayName, mimeType, input)
+                    }
+                }.getOrNull()
+            }
+            onResult(savedName?.let { "[$it]" })
+        }
+    }
+
+    /**
+     * Bascule une case à cocher (round "listes") depuis l'aperçu — traitée comme une frappe
+     * normale ([updateContent] : marque `dirty`, planifie l'autosave, alimente la pile
+     * annuler/rétablir), même raisonnement que [restoreBackup] : l'utilisateur garde la main
+     * (bouton "Enregistrer", garde-fous de sortie/conflit externe existants) plutôt qu'une
+     * écriture directe du fichier au tap. [index] : indice fourni par `EditorScreen`
+     * (`Txt2TagsChecklist.assignIndices`, résolu à partir de l'item de liste cliqué) — pas de
+     * mutation si la case n'existe plus (contenu déjà modifié entre-temps).
+     */
+    fun toggleChecklistItem(index: Int) {
+        val current = state as? EditorState.Loaded ?: return
+        val newContent = Txt2TagsChecklist.toggle(current.content, index) ?: return
+        updateContent(newContent)
     }
 
     private var autosaveJob: Job? = null
@@ -399,13 +728,24 @@ class EditorViewModel(
         val app = getApplication<Application>()
         val snapshot = current.content
         state = current.copy(saving = true)
+        // `diskContent` : rechiffré à la volée si la note est chiffrée (voir [toDiskContent])
+        // — `snapshot` (texte en clair) reste ce qui alimente `refreshZettelkasten` et la
+        // comparaison de fin de fonction, seule l'écriture SAF/l'indexation portent sur les
+        // octets réellement écrits sur le disque.
+        val diskContent = toDiskContent(current)
         val writeSucceeded = withContext(Dispatchers.IO) {
-            val result = runCatching { SafRepositoryAccess.writeDocument(app, documentUri, snapshot) }
+            val treeUri = AppDatabase.getInstance(app).repositoryDao().getById(repositoryId)?.treeUri?.let { Uri.parse(it) }
+            // writeDocumentSafely (round 42, CLAUDE.md) : passe par un fichier de secours
+            // dans backups/ avant d'écraser le fichier existant, pour ne pas perdre la note
+            // si l'écriture principale est interrompue en cours de route.
+            val succeeded = runCatching {
+                SafRepositoryAccess.writeDocumentSafely(app, treeUri, documentUri, fileName, diskContent)
+            }.getOrDefault(false)
             // Réindexation incrémentale "au save" (PLAN.md phase 4) : pas besoin de
             // rescanner tout le dépôt, on connaît déjà le contenu écrit. Ne doit
             // jamais faire échouer la sauvegarde elle-même si l'indexation plante.
-            runCatching { indexer.indexNote(repositoryId, documentUri, fileName, snapshot) }
-            result.isSuccess
+            runCatching { indexer.indexNote(repositoryId, documentUri, fileName, diskContent) }
+            succeeded
         }
         val newMtime = withContext(Dispatchers.IO) { SafRepositoryAccess.lastModified(app, documentUri) }
         if (writeSucceeded) runCatching { refreshZettelkasten(snapshot) }
@@ -480,9 +820,12 @@ class EditorViewModel(
             runCatching { SafRepositoryAccess.readDocument(app, documentUri) }.getOrNull()
         } ?: return
         val mtime = withContext(Dispatchers.IO) { SafRepositoryAccess.lastModified(app, documentUri) }
-        undoStack = EditorUndoStack(content)
-        state = EditorState.Loaded(content, dirty = false, saving = false, baselineMtime = mtime)
-        refreshZettelkasten(content)
+        // Même détection chiffrement qu'à l'ouverture (voir [applyLoadedContent]) : si un
+        // mot de passe de session est déjà connu et fonctionne encore, redéchiffre
+        // silencieusement (ce n'est pas une "nouvelle ouverture" — la note était déjà
+        // déverrouillée avant ce rechargement, déclenché par un conflit externe) ; sinon
+        // re-demande le mot de passe plutôt que d'afficher le texte chiffré brut.
+        applyLoadedContent(content, mtime)
     }
 
     class Factory(

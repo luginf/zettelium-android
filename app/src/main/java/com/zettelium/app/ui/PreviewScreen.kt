@@ -9,20 +9,30 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.text.ClickableText
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,19 +54,23 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import com.zettelium.app.R
+import com.zettelium.app.parser.BlankLines
 import com.zettelium.app.parser.Block
 import com.zettelium.app.parser.Bold
 import com.zettelium.app.parser.CodeBlock
 import com.zettelium.app.parser.Comment
 import com.zettelium.app.parser.DefinitionList
+import com.zettelium.app.parser.HashTag
 import com.zettelium.app.parser.Heading
 import com.zettelium.app.parser.HorizontalRule
 import com.zettelium.app.parser.Image
 import com.zettelium.app.parser.Inline
 import com.zettelium.app.parser.Italic
 import com.zettelium.app.parser.Link
+import com.zettelium.app.parser.ListItem
 import com.zettelium.app.parser.ListNode
 import com.zettelium.app.parser.Mono
 import com.zettelium.app.parser.Paragraph
@@ -65,6 +79,7 @@ import com.zettelium.app.parser.Strike
 import com.zettelium.app.parser.Table
 import com.zettelium.app.parser.TaggedInline
 import com.zettelium.app.parser.Text as T2tText
+import com.zettelium.app.parser.Txt2TagsChecklist
 import com.zettelium.app.parser.Underline
 import com.zettelium.app.parser.ZkLink
 import kotlinx.coroutines.Dispatchers
@@ -87,8 +102,12 @@ import kotlinx.coroutines.withContext
  *    soulignement) mais pas cliquables — seuls les liens Zettelkasten
  *    `[[cible|zkId]]` le sont ([onOpenZkLink]), la résolution de note par nom
  *    (sans ID) n'est pas dans le périmètre du plan.
+ *  - les `#tag` sont cliquables ([onOpenTag], demande explicite) : ouvre la recherche en
+ *    mode #Tag pré-remplie avec ce tag, listant toutes les autres notes qui le portent —
+ *    voir `EditorScreen`/`AppNavigation`.
  */
 private const val ZK_LINK_TAG = "zk-link"
+private const val HASH_TAG_TAG = "hash-tag"
 
 private data class PreviewColors(
     val heading: Color,
@@ -117,19 +136,59 @@ data class PreviewTheme(
     val tableBorder: Color,
 )
 
+/**
+ * Réglages de rendu de l'aperçu (Réglages > Aperçu). Les défauts reproduisent le rendu d'origine
+ * ([fontFamilyName] vide = police système, [lineSpacing] 1,0 = interligne natif).
+ */
+data class PreviewStyle(
+    val fontFamilyName: String = "",
+    val fontSizeSp: Int = 14,
+    val headingScale: Float = 1.0f,
+    val lineSpacing: Float = 1.0f,
+    val marginHorizontalDp: Int = 16,
+    /** Retrait gauche ajouté aux blocs hors titres. */
+    val textIndentDp: Int = 0,
+    /** Espace sous un titre, avant le texte qui suit. */
+    val headingSpacingDp: Int = 8,
+)
+
+private val LocalPreviewStyle = staticCompositionLocalOf { PreviewStyle() }
+/** Appui long sur un lien Zettelkasten (id) ; nul = seul le clic simple est géré. */
+private val LocalZkLinkLongPress = staticCompositionLocalOf<((String) -> Unit)?> { null }
+
+/** Alias générique Android -> `FontFamily` Compose ; `null` = police par défaut. */
+private fun previewFontFamily(context: android.content.Context, name: String): FontFamily? = when (name) {
+    "" -> null
+    "monospace" -> FontFamily.Monospace
+    "serif" -> FontFamily.Serif
+    "sans-serif" -> FontFamily.SansSerif
+    "casual" -> FontFamily.Cursive
+    else -> (CustomFonts.customTypeface(context, name) ?: if (name.startsWith(CustomFonts.PREFIX)) null
+        else android.graphics.Typeface.create(name, android.graphics.Typeface.NORMAL))?.let { FontFamily(it) }
+}
+
 @Composable
 fun PreviewContent(
     blocks: List<Block>,
     onOpenZkLink: (String) -> Unit,
+    onOpenTag: (String) -> Unit,
     modifier: Modifier = Modifier,
     // Hissé par l'appelant (pas `remember` interne) : `EditorScreen` en a besoin pour faire
     // défiler la preview jusqu'à un titre choisi dans la table des matières (`TocPanel`).
     listState: LazyListState = rememberLazyListState(),
     theme: PreviewTheme? = null,
+    style: PreviewStyle = PreviewStyle(),
     // Chemin d'image (tel qu'écrit dans le texte) -> URI SAF résolue, calculé par
     // l'appelant (`EditorViewModel.resolveImagePaths`, hors thread principal) — un chemin
     // absent de cette map retombe sur l'espace réservé textuel.
     resolvedImages: Map<String, Uri> = emptyMap(),
+    // Cases à cocher (`- [ ] tâche`, convention Zettelium — voir `Txt2TagsChecklist`) :
+    // indice de chaque `ListItem`-case, calculé une fois par l'appelant sur l'AST complet
+    // (`Txt2TagsChecklist.assignIndices`), PAS pendant la composition de cette `LazyColumn`
+    // (items hors-écran non composés, un compteur incrémenté ici donnerait des indices faux).
+    checklistIndices: Map<ListItem, Int> = emptyMap(),
+    onToggleChecklistItem: (Int) -> Unit = {},
+    onLongPressZkLink: ((String) -> Unit)? = null,
 ) {
     val colors = PreviewColors(
         heading = theme?.heading ?: MaterialTheme.colorScheme.primary,
@@ -145,13 +204,25 @@ fun PreviewContent(
     // que l'éditeur peint le sien (voir `surfaceColor` dans `EditorScreen.kt`).
     val background = theme?.background ?: MaterialTheme.colorScheme.background
     val contentColor = theme?.text ?: MaterialTheme.colorScheme.onSurface
-    CompositionLocalProvider(LocalContentColor provides contentColor) {
-        LazyColumn(
-            modifier = modifier.background(background),
-            state = listState,
-            contentPadding = PaddingValues(16.dp),
-        ) {
-            items(blocks) { block -> BlockView(block, colors, depth = 0, onOpenZkLink, resolvedImages) }
+    val context = LocalContext.current
+    val baseFontFamily = remember(style.fontFamilyName) { previewFontFamily(context, style.fontFamilyName) }
+    CompositionLocalProvider(LocalContentColor provides contentColor, LocalPreviewStyle provides style, LocalZkLinkLongPress provides onLongPressZkLink) {
+        ProvideTextStyle(TextStyle(fontSize = style.fontSizeSp.sp, fontFamily = baseFontFamily)) {
+            // `SelectionContainer` : sans lui, l'aperçu n'offrait ni sélection ni copie de texte.
+            SelectionContainer(modifier = modifier) {
+                LazyColumn(
+                    modifier = Modifier.background(background),
+                    state = listState,
+                    contentPadding = PaddingValues(horizontal = style.marginHorizontalDp.dp, vertical = 16.dp),
+                ) {
+                    items(blocks) { block ->
+                        BlockView(
+                            block, colors, depth = 0, onOpenZkLink, onOpenTag, resolvedImages, checklistIndices, onToggleChecklistItem,
+                            modifier = if (block is Heading || style.textIndentDp == 0) Modifier else Modifier.padding(start = style.textIndentDp.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -231,16 +302,53 @@ private fun PreviewImageView(uri: Uri, modifier: Modifier = Modifier) {
 private fun InlineText(
     text: AnnotatedString,
     onOpenZkLink: (String) -> Unit,
+    onOpenTag: (String) -> Unit,
     modifier: Modifier = Modifier,
     style: TextStyle = TextStyle.Default,
 ) {
-    val resolvedStyle = if (style.color.isSpecified) style else style.copy(color = LocalContentColor.current)
-    ClickableText(
+    val preview = LocalPreviewStyle.current
+    val context = LocalContext.current
+    val baseFontFamily = remember(preview.fontFamilyName) { previewFontFamily(context, preview.fontFamilyName) }
+    val fontSize = if (style.fontSize.isSpecified) style.fontSize else preview.fontSizeSp.sp
+    val resolvedStyle = style.copy(
+        color = if (style.color.isSpecified) style.color else LocalContentColor.current,
+        fontSize = fontSize,
+        fontFamily = style.fontFamily ?: baseFontFamily,
+        // 1,0 = interligne natif inchangé ; sinon multiplicateur de la hauteur de ligne par défaut (~1,2 x la taille).
+        lineHeight = if (preview.lineSpacing == 1.0f) style.lineHeight else fontSize * 1.2f * preview.lineSpacing,
+    )
+    val onLongPress = LocalZkLinkLongPress.current
+    val hasZkLink = onLongPress != null && text.getStringAnnotations(ZK_LINK_TAG, 0, text.length).isNotEmpty()
+    if (!hasZkLink) {
+        ClickableText(
+            text = text,
+            modifier = modifier,
+            style = resolvedStyle,
+            onClick = { offset ->
+                text.getStringAnnotations(ZK_LINK_TAG, offset, offset).firstOrNull()?.let { onOpenZkLink(it.item) }
+                    ?: text.getStringAnnotations(HASH_TAG_TAG, offset, offset).firstOrNull()?.let { onOpenTag(it.item) }
+            },
+        )
+        return
+    }
+    // Même comportement que `ClickableText`, plus l'appui long sur un lien (onglet courant / nouvel onglet).
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
         text = text,
-        modifier = modifier,
         style = resolvedStyle,
-        onClick = { offset ->
-            text.getStringAnnotations(ZK_LINK_TAG, offset, offset).firstOrNull()?.let { onOpenZkLink(it.item) }
+        onTextLayout = { layout = it },
+        modifier = modifier.pointerInput(text) {
+            detectTapGestures(
+                onTap = { pos ->
+                    val offset = layout?.getOffsetForPosition(pos) ?: return@detectTapGestures
+                    text.getStringAnnotations(ZK_LINK_TAG, offset, offset).firstOrNull()?.let { onOpenZkLink(it.item) }
+                        ?: text.getStringAnnotations(HASH_TAG_TAG, offset, offset).firstOrNull()?.let { onOpenTag(it.item) }
+                },
+                onLongPress = { pos ->
+                    val offset = layout?.getOffsetForPosition(pos) ?: return@detectTapGestures
+                    text.getStringAnnotations(ZK_LINK_TAG, offset, offset).firstOrNull()?.let { onLongPress?.invoke(it.item) }
+                },
+            )
         },
     )
 }
@@ -251,18 +359,32 @@ private fun BlockView(
     colors: PreviewColors,
     depth: Int,
     onOpenZkLink: (String) -> Unit,
+    onOpenTag: (String) -> Unit,
     resolvedImages: Map<String, Uri>,
+    checklistIndices: Map<ListItem, Int>,
+    onToggleChecklistItem: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    if (block is BlankLines) {
+        val preview = LocalPreviewStyle.current
+        Spacer(Modifier.height((preview.fontSizeSp * 1.2f * preview.lineSpacing * block.count).dp))
+        return
+    }
+    if (modifier != Modifier) {
+        Box(modifier) { BlockView(block, colors, depth, onOpenZkLink, onOpenTag, resolvedImages, checklistIndices, onToggleChecklistItem) }
+        return
+    }
     when (block) {
         is Heading -> InlineText(
             text = buildInlineAnnotatedString(block.inlines, colors),
             onOpenZkLink = onOpenZkLink,
+            onOpenTag = onOpenTag,
             style = TextStyle(
-                fontSize = headingSizeSp(block.level),
+                fontSize = headingSizeSp(block.level) * (LocalPreviewStyle.current.headingScale * LocalPreviewStyle.current.fontSizeSp / 14f),
                 fontWeight = FontWeight.Bold,
                 color = colors.heading,
             ),
-            modifier = Modifier.padding(vertical = 8.dp),
+            modifier = Modifier.padding(top = 8.dp, bottom = LocalPreviewStyle.current.headingSpacingDp.dp),
         )
         // Paragraphe réduit à une seule image : rendu comme un vrai bitmap si résolu (voir
         // doc de classe), sinon espace réservé textuel comme le reste des cas.
@@ -275,16 +397,18 @@ private fun BlockView(
                 InlineText(
                     text = buildInlineAnnotatedString(block.inlines, colors),
                     onOpenZkLink = onOpenZkLink,
+                    onOpenTag = onOpenTag,
                     modifier = Modifier.padding(vertical = 4.dp),
                 )
             }
         }
         is Comment -> Unit // jamais rendu
+        is BlankLines -> Unit // traité plus haut
         is HorizontalRule -> HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
         is CodeBlock -> CodeBlockView(block, colors)
-        is ListNode -> ListNodeView(block, colors, depth, onOpenZkLink, resolvedImages)
-        is DefinitionList -> DefinitionListView(block, colors, onOpenZkLink)
-        is Table -> TableView(block, colors, onOpenZkLink)
+        is ListNode -> ListNodeView(block, colors, depth, onOpenZkLink, onOpenTag, resolvedImages, checklistIndices, onToggleChecklistItem)
+        is DefinitionList -> DefinitionListView(block, colors, onOpenZkLink, onOpenTag)
+        is Table -> TableView(block, colors, onOpenZkLink, onOpenTag)
     }
 }
 
@@ -296,22 +420,65 @@ private fun headingSizeSp(level: Int) = when (level) {
     else -> 15.sp
 }
 
+/** `first` = coché, `second` = les `inlines` de l'item débarrassés du marqueur `[ ]`/`[x]` —
+ *  `null` si [item] n'est pas une case à cocher (liste ordonnée, ou contenu ne commençant pas
+ *  par ce marqueur). Dérivé directement de l'AST, PAS du texte source : contrairement à
+ *  l'indice [Txt2TagsChecklist.assignIndices] (nécessaire pour écrire dans le fichier), l'état
+ *  coché/décoché affiché n'a besoin d'aucune position, il est déjà porté par le texte parsé. */
+private fun checkboxOf(list: ListNode, item: ListItem): Pair<Boolean, List<Inline>>? {
+    if (list.ordered) return null
+    val first = item.inlines.firstOrNull() as? T2tText ?: return null
+    val (checked, label) = Txt2TagsChecklist.parseCheckbox(first.text) ?: return null
+    val remaining = if (label.isEmpty()) item.inlines.drop(1) else listOf(T2tText(label)) + item.inlines.drop(1)
+    return checked to remaining
+}
+
 @Composable
 private fun ListNodeView(
     list: ListNode,
     colors: PreviewColors,
     depth: Int,
     onOpenZkLink: (String) -> Unit,
+    onOpenTag: (String) -> Unit,
     resolvedImages: Map<String, Uri>,
+    checklistIndices: Map<ListItem, Int>,
+    onToggleChecklistItem: (Int) -> Unit,
 ) {
     Column(modifier = Modifier.padding(start = (depth * 16).dp)) {
         list.items.forEachIndexed { index, item ->
             Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 2.dp)) {
-                val marker = if (list.ordered) "${index + 1}." else "•"
-                Text(marker, modifier = Modifier.padding(end = 8.dp))
-                Column {
-                    InlineText(buildInlineAnnotatedString(item.inlines, colors), onOpenZkLink)
-                    item.children.forEach { child -> BlockView(child, colors, depth + 1, onOpenZkLink, resolvedImages) }
+                val checklistIndex = checklistIndices[item]
+                val checkbox = checklistIndex?.let { checkboxOf(list, item) }
+                if (checkbox != null) {
+                    val (checked, labelInlines) = checkbox
+                    // `Checkbox` réserve par défaut une cible tactile ~48dp, centrée sur son
+                    // glyphe ~20dp — sans contrainte de taille, ce padding interne pousse le
+                    // glyphe visible sensiblement plus bas que le sommet du texte de l'item
+                    // (`Row(verticalAlignment = Alignment.Top)`), retour utilisateur ("la coche
+                    // est décalée, trop basse"). `Modifier.size(24.dp)` force les contraintes de
+                    // mise en page à cette taille (le glyphe ne peut alors plus être centré dans
+                    // une cible tactile plus grande que ce qui lui est réellement alloué), ce qui
+                    // aligne son sommet avec le sommet du texte.
+                    Checkbox(
+                        checked = checked,
+                        onCheckedChange = { onToggleChecklistItem(checklistIndex) },
+                        modifier = Modifier.padding(end = 4.dp).size(24.dp),
+                    )
+                    Column {
+                        InlineText(buildInlineAnnotatedString(labelInlines, colors), onOpenZkLink, onOpenTag)
+                        item.children.forEach { child ->
+                            BlockView(child, colors, depth + 1, onOpenZkLink, onOpenTag, resolvedImages, checklistIndices, onToggleChecklistItem)
+                        }
+                    }
+                } else {
+                    val marker = if (list.ordered) "${index + 1}." else "•"
+                    Text(marker, modifier = Modifier.padding(end = 8.dp))
+                    Column {
+                        InlineText(buildInlineAnnotatedString(item.inlines, colors), onOpenZkLink, onOpenTag)
+                        item.children.forEach { child ->
+                            BlockView(child, colors, depth + 1, onOpenZkLink, onOpenTag, resolvedImages, checklistIndices, onToggleChecklistItem)
+                        }
+                    }
                 }
             }
         }
@@ -319,18 +486,25 @@ private fun ListNodeView(
 }
 
 @Composable
-private fun DefinitionListView(list: DefinitionList, colors: PreviewColors, onOpenZkLink: (String) -> Unit) {
+private fun DefinitionListView(
+    list: DefinitionList,
+    colors: PreviewColors,
+    onOpenZkLink: (String) -> Unit,
+    onOpenTag: (String) -> Unit,
+) {
     Column {
         list.items.forEach { item ->
             InlineText(
                 buildInlineAnnotatedString(item.term, colors),
                 onOpenZkLink,
+                onOpenTag,
                 style = TextStyle(fontWeight = FontWeight.Bold),
             )
             if (item.description.isNotEmpty()) {
                 InlineText(
                     buildInlineAnnotatedString(item.description, colors),
                     onOpenZkLink,
+                    onOpenTag,
                     modifier = Modifier.padding(start = 16.dp),
                 )
             }
@@ -339,7 +513,12 @@ private fun DefinitionListView(list: DefinitionList, colors: PreviewColors, onOp
 }
 
 @Composable
-private fun TableView(table: Table, colors: PreviewColors, onOpenZkLink: (String) -> Unit) {
+private fun TableView(
+    table: Table,
+    colors: PreviewColors,
+    onOpenZkLink: (String) -> Unit,
+    onOpenTag: (String) -> Unit,
+) {
     Column(modifier = Modifier.fillMaxWidth().border(1.dp, colors.tableBorder).padding(vertical = 4.dp)) {
         table.rows.forEach { row ->
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -348,6 +527,7 @@ private fun TableView(table: Table, colors: PreviewColors, onOpenZkLink: (String
                         InlineText(
                             buildInlineAnnotatedString(cell.inlines, colors),
                             onOpenZkLink,
+                            onOpenTag,
                             style = TextStyle(fontWeight = if (row.isHeader) FontWeight.Bold else FontWeight.Normal),
                         )
                     }
@@ -366,7 +546,7 @@ private fun CodeBlockView(code: CodeBlock, colors: PreviewColors) {
             .padding(8.dp),
     ) {
         code.lines.forEach { line ->
-            Text(line.ifEmpty { " " }, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+            Text(line.ifEmpty { " " }, fontFamily = FontFamily.Monospace, fontSize = (13f * LocalPreviewStyle.current.fontSizeSp / 14f).sp)
         }
     }
 }
@@ -417,6 +597,13 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendInlines(
                 pushStringAnnotation(ZK_LINK_TAG, inline.zkId)
                 pushStyle(SpanStyle(color = colors.link, textDecoration = TextDecoration.Underline))
                 append(inline.target)
+                pop()
+                pop()
+            }
+            is HashTag -> {
+                pushStringAnnotation(HASH_TAG_TAG, inline.name)
+                pushStyle(SpanStyle(color = colors.link, textDecoration = TextDecoration.Underline))
+                append("#" + inline.name)
                 pop()
                 pop()
             }

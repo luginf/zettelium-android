@@ -1,0 +1,156 @@
+package com.zettelium.app.plugin
+
+import android.net.Uri
+import app.cash.quickjs.QuickJs
+
+/** Un greffon listé (menu "Greffons") — [displayName] est `Plugin.name` si lisible, sinon [fileName]. */
+data class PluginEntry(val uri: Uri, val fileName: String, val displayName: String)
+
+/*
+ * Contrat d'un greffon Zettelium (voir `~/src/zettelium/zettelium-plugins/CLAUDE.md`) —
+ * un script JS assigne un objet global `Plugin` exposant au moins `action`, ex. :
+ * ```js
+ * var Plugin = {
+ *     name: "Majuscules",
+ *     description: "Met le texte de la note en majuscules.",
+ *     action: function(text) { return text.toUpperCase(); }
+ * };
+ * ```
+ * `action` reçoit aussi la position du curseur (second paramètre, un décalage de caractère
+ * dans `text`) — un greffon qui n'en a pas besoin peut l'ignorer (paramètre JS surnuméraire,
+ * sans effet). Pour repositionner le curseur après application, le greffon peut inclure UNE
+ * FOIS [PLUGIN_CURSOR_MARKER] dans le texte renvoyé, ex. :
+ * ```js
+ * action: function(text, cursor) {
+ *     return text.slice(0, cursor) + "== 2026-08-04 ==\n" + "{{cursor}}" + text.slice(cursor);
+ * }
+ * ```
+ * Contrat v2 : `Plugin.choices` ([{id, label}]) fait demander un choix à l'utilisateur avant
+ * l'exécution ; `action(text, cursor, selection, choice)` reçoit le texte sélectionné et l'id
+ * choisi, et peut renvoyer `{message: "..."}` ou `{display: {kind: "matrix"|"bars", title,
+ * caption, modules: ["0101", ...]}}` au lieu d'un texte de remplacement (voir [PluginOutcome]).
+ */
+
+/**
+ * Enveloppe appelée avec (text, cursor, selection, choice) : normalise le retour de
+ * `Plugin.action` en lignes lisibles par [parsePluginOutput]. Dupliquée côté desktop/web.
+ */
+private const val RUN_SCRIPT = """
+(function (text, cursor, selection, choice, lang) {
+  var r = Plugin.action(text, cursor, selection, choice, lang);
+  var flat = function (s) { return String(s == null ? '' : s).replace(/[\r\n]+/g, ' '); };
+  if (typeof r === 'string') return 'T\n' + r;
+  if (r && typeof r === 'object') {
+    if (typeof r.message === 'string') return 'M\n' + r.message;
+    var d = r.display;
+    if (d && d.kind === 'html' && typeof d.html === 'string') return 'H\n' + flat(d.title) + '\n' + d.html;
+    if (d && d.modules && d.modules.length) {
+      return 'D\n' + (d.kind === 'bars' ? 'bars' : 'matrix') + '\n' + flat(d.title) + '\n' + flat(d.caption) + '\n' + d.modules.join('\n');
+    }
+  }
+  return null;
+})
+"""
+
+/** `Plugin.choices` sérialisé en "id<TAB>libellé" par ligne, lu par [parsePluginChoices]. */
+private const val CHOICES_SCRIPT = """
+(function (lang) {
+  var __loc = function (v, l) { if (v && typeof v === 'object') { var r = v[l] != null ? v[l] : v.en; if (r == null) { for (var k in v) { r = v[k]; break; } } return r; } return v; };
+  var c = (typeof Plugin !== 'undefined' && Plugin.choices) || [];
+  var flat = function (s) { return String(s).replace(/[\t\r\n]+/g, ' '); };
+  var out = [];
+  for (var i = 0; i < c.length; i++) {
+    if (c[i] && c[i].id != null) out.push(flat(c[i].id) + '\t' + flat(__loc(c[i].label, lang) == null ? c[i].id : __loc(c[i].label, lang)));
+  }
+  return out.join('\n');
+})
+"""
+
+/** `Plugin.name` (chaîne ou `{en, fr}`) dans la langue demandée. */
+private const val NAME_SCRIPT = """
+(function (lang) {
+  var __loc = function (v, l) { if (v && typeof v === 'object') { var r = v[l] != null ? v[l] : v.en; if (r == null) { for (var k in v) { r = v[k]; break; } } return r; } return v; };
+  var n = typeof Plugin !== 'undefined' ? __loc(Plugin.name, lang) : null;
+  return typeof n === 'string' ? n : null;
+})
+"""
+
+/** Point d'entrée JS (`__zHost.run`, voir [RUN_SCRIPT]) vu comme une interface Kotlin. */
+private interface PluginRunner {
+    fun run(text: String, cursor: Int, selection: String, choice: String, lang: String): String?
+}
+
+/**
+ * Exécute un greffon JS dans un moteur QuickJS isolé — une instance neuve par appel, jamais
+ * réutilisée entre deux exécutions (v1 : pas de mémoire persistante d'un appel à l'autre, pas
+ * de bibliothèque hôte exposée au script au-delà de ce que QuickJS fournit nativement — donc
+ * sans `document`/réseau/accès fichier, contrairement à un greffon web qui tournerait dans un
+ * Worker avec `fetch()` disponible par défaut, voir la note de portée dans le CLAUDE.md des
+ * greffons).
+ *
+ * `app.cash.quickjs:quickjs-android:0.9.2` (pas `io.github.dokar3:quickjs-kt`, plus récent
+ * mais exige `compileSdk 36` — ce projet est encore sur 35 ; à reconsidérer si ce bump est
+ * fait pour d'autres raisons) : bibliothèque figée (le dépôt d'origine a évolué vers Zipline,
+ * un système différent orienté Kotlin/JS compilé), mais l'API simple `evaluate`/`get` suffit
+ * exactement au besoin ici (exécuter un court script JS écrit à la main, pas du Kotlin/JS
+ * compilé).
+ */
+object PluginHost {
+    /**
+     * `null` si le greffon a levé une exception JS, si `Plugin`/`Plugin.action` est absent, si son
+     * résultat est inexploitable ou si le moteur QuickJS n'a pas pu être créé - jamais d'exception
+     * propagée à l'appelant. [selection] = texte sélectionné (`""` si aucun), [choice] = id choisi
+     * parmi `Plugin.choices` (`""` si le greffon n'en déclare pas).
+     */
+    fun runAction(source: String, text: String, cursor: Int, selection: String = "", choice: String = "", lang: String = "en"): PluginOutcome? {
+        return try {
+            QuickJs.create().use { engine ->
+                engine.evaluate(source)
+                engine.evaluate("var __zHost = { run: $RUN_SCRIPT };")
+                val runner = engine.get("__zHost", PluginRunner::class.java)
+                parsePluginOutput(runner.run(text, cursor, selection, choice, lang))
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** `Plugin.choices` (vide si absent ou invalide), lu sans exécuter `action`. */
+    fun readChoices(source: String, lang: String = "en"): List<PluginChoice> {
+        return try {
+            QuickJs.create().use { engine ->
+                engine.evaluate(source)
+                parsePluginChoices(engine.evaluate("($CHOICES_SCRIPT)(\"${safeLang(lang)}\")") as? String)
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /** `Plugin.name`, pour l'afficher dans le menu "Greffons" à la place du nom de fichier — `null` si absent/invalide. */
+    fun readName(source: String, lang: String = "en"): String? {
+        return try {
+            QuickJs.create().use { engine ->
+                engine.evaluate(source)
+                (engine.evaluate("($NAME_SCRIPT)(\"${safeLang(lang)}\")") as? String)?.trim()?.ifBlank { null }
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** `Plugin.clipboardFallback === true` : l'hôte remplace une sélection vide par le presse-papiers. */
+    fun usesClipboard(source: String): Boolean {
+        return try {
+            QuickJs.create().use { engine ->
+                engine.evaluate(source)
+                engine.evaluate("(typeof Plugin !== 'undefined' && Plugin.clipboardFallback === true) ? 'y' : 'n'") as? String == "y"
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Code de langue réduit à des lettres, avant interpolation dans un script JS. */
+    private fun safeLang(lang: String): String = lang.filter { it in 'a'..'z' }.ifEmpty { "en" }
+}

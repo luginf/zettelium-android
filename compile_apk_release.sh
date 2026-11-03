@@ -14,6 +14,8 @@
 #   ./gradlew assembleDebug   # → app/build/outputs/apk/debug/zettelium-debug.apk
 #   ./gradlew installDebug    # compile + installe via adb (appareil connecté)
 #   ./gradlew bundleRelease   # génère un .aab (Play Store) au lieu d'un .apk
+#   ./install_apk.sh          # installe l'APK déjà compilé (release signé si présent,
+#                             # sinon debug) sur un appareil branché en USB
 
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"

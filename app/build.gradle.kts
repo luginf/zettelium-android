@@ -63,10 +63,31 @@ android {
         targetSdk = 35
         versionCode = computedVersionCode
         versionName = computedVersionName
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // Même keystore de dev que `compile_apk_release.sh` (`zettelium.jks`, identifiants non
+    // secrets, explicitement "pas une clé de production" — voir ce script). Appliqué
+    // UNIQUEMENT au build type `debug`, jamais à `release` : ce dernier reste signé
+    // exclusivement par `compile_apk_release.sh` (zipalign + apksigner en externe) — lui
+    // ajouter une signature ici referait signer deux fois, avec un risque réel de casser ce
+    // script déjà en place. But recherché : un `./gradlew connectedDebugAndroidTest` (pilote
+    // d'inventaire d'UI, round X) produit alors un APK de test avec la MÊME signature que
+    // `zettelium-release-signed.apk` déjà installé sur un appareil réel — évite
+    // `INSTALL_FAILED_UPDATE_INCOMPATIBLE` sans jamais avoir à désinstaller l'appli de
+    // l'utilisateur (qui effacerait ses dépôts enregistrés).
+    signingConfigs {
+        create("dev") {
+            storeFile = rootProject.file("zettelium.jks")
+            storePassword = "zettelium123"
+            keyAlias = "zettelium"
+            keyPassword = "zettelium123"
+        }
     }
 
     buildTypes {
         debug {
+            signingConfig = signingConfigs.getByName("dev")
             applicationVariants.all {
                 outputs.all {
                     (this as? com.android.build.gradle.internal.api.BaseVariantOutputImpl)
@@ -113,6 +134,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.navigation:navigation-compose:2.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("app.cash.quickjs:quickjs-android:0.9.2")
 
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
@@ -122,4 +144,19 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 
     testImplementation("junit:junit:4.13.2")
+
+    // Pilote d'inventaire d'UI comparable Android/desktop/web (dump `SemanticsNode`) — voir
+    // `EditorScreenSemanticsTest`, premier test instrumenté de ce projet (jusqu'ici jamais
+    // vérifié fonctionnellement sur un appareil réel, voir CLAUDE.md). Versions `androidx
+    // .test`/espresso forcées aux dernières disponibles (pas celles par défaut de la BOM
+    // Compose 2024.09.03, trop anciennes) — nécessaire pour Android 16 (API 36, l'appareil
+    // de test) : `espresso-core` ancien plante avec `NoSuchMethodException:
+    // InputManager.getInstance` (réflexion interne cassée par un changement d'API récent),
+    // corrigé dans une version plus récente qu'Espresso publie après coup pour ce genre de
+    // rupture — problème d'écosystème, pas une erreur de configuration de ce projet.
+    androidTestImplementation(composeBom)
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 }

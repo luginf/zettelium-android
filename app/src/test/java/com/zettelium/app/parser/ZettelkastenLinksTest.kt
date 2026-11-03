@@ -9,11 +9,11 @@ import org.junit.Test
 class ZettelkastenLinksTest {
 
     @Test
-    fun `generateId formats a 14-digit timestamp with the default format`() {
+    fun `generateId default format is the id-prefixed timestamp`() {
         val cal = Calendar.getInstance()
         cal.set(2026, Calendar.JULY, 3, 14, 30, 5)
         val id = ZettelkastenLinks.generateId(Date(cal.timeInMillis))
-        assertEquals("20260703143005", id)
+        assertEquals("id20260703x143005", id)
     }
 
     @Test
@@ -174,5 +174,18 @@ class ZettelkastenLinksTest {
             "note",
             ZettelkastenLinks.linkTarget("note.text", includeExtension = false, extensions = listOf(".text")),
         )
+    }
+
+    @Test
+    fun `extractId in content ignores digits inside urls and longer digit runs`() {
+        val content = "voir https://fr.aliexpress.com/item/1005002708065030.html et 1005002708065030 puis id20261003x142706 ici"
+        assertEquals("id20261003x142706", ZettelkastenLinks.extractId("note.txt", content))
+        assertEquals(null, ZettelkastenLinks.extractId("note.txt", "https://x.com/item/10050027080650.html 1005002708065030"))
+    }
+
+    @Test
+    fun `default pattern accepts both id formats in a filename`() {
+        assertEquals("id20261003x142706", ZettelkastenLinks.extractId("id20261003x142706 note.txt", ""))
+        assertEquals("20260702143012", ZettelkastenLinks.extractId("20260702143012 note.txt", ""))
     }
 }

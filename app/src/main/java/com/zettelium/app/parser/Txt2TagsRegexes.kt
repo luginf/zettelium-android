@@ -13,8 +13,14 @@ package com.zettelium.app.parser
  */
 object Txt2TagsRegexes {
     // --- Délimiteurs de blocs ---------------------------------------------
-    val blockVerbOpen = Regex("""^```\s*$""")
-    val blockVerbClose = blockVerbOpen
+    // Ouverture tolère un identifiant de langage collé aux ``` (ex. "```kotlin", convention
+    // Markdown/GitHub) en plus de la forme nue txt2tags "```" — [blockVerbOpen] n'est donc
+    // plus un simple alias de [blockVerbClose] comme pour les deux autres délimiteurs
+    // (`"""`/`'''`, qui n'ont pas cette convention de langage) : la FERMETURE doit rester
+    // stricte (nue), sinon une ligne de fermeture avec du texte parasite ne serait jamais
+    // reconnue comme fermant le bloc.
+    val blockVerbOpen = Regex("""^```(\S*)\s*$""")
+    val blockVerbClose = Regex("""^```\s*$""")
     val blockRawOpen = Regex("^\"\"\"\\s*\$")
     val blockRawClose = blockRawOpen
     val blockTaggedOpen = Regex("""^'''\s*$""")
@@ -71,9 +77,19 @@ object Txt2TagsRegexes {
     private const val URL_ANCHOR = """A-Za-z0-9%._-"""
     private const val URL_FORM = """A-Za-z0-9/%&=+:;.,$@*_-"""
 
+    // Extensions d'image reconnues, factorisées pour être partagées entre la syntaxe
+    // txt2tags d'origine ([PATT_IMG]) et la syntaxe markdown ([PATT_MARKDOWN_IMG]) ci-dessous.
+    private const val IMG_EXTENSIONS = """png|jpe?g|gif|eps|bmp|svg"""
+
     // [image.ext] — groupe nommé "path" pour extraire le chemin sans compter les indices
     // à la main (alternative d'extension volontairement non capturante).
-    private const val PATT_IMG = """\[(?<path>[\w_,.+%$#@!?+~/-]+\.(?:png|jpe?g|gif|eps|bmp|svg))\]"""
+    private val PATT_IMG = """\[(?<path>[\w_,.+%$#@!?+~/-]+\.(?:$IMG_EXTENSIONS))\]"""
+
+    // Extension Zettelium (pas dans txt2tags d'origine) : image markdown `![alt](chemin)`, en
+    // plus du `[chemin]` txt2tags natif ci-dessus — demande explicite (voir CLAUDE.md,
+    // "Décisions structurantes"). Le texte alternatif est ignoré : l'AST `Image` ne porte
+    // qu'un chemin, comme pour [PATT_IMG].
+    private val PATT_MARKDOWN_IMG = """!\[[^\]]*\]\((?<path>[\w_,.+%$#@!?+~/-]+\.(?:$IMG_EXTENSIONS))\)"""
 
     // nom[:mot_de_passe] @
     private val urlLoginPatt = """([$URL_LOGIN]+(:$URL_PASS)?@)?"""
@@ -99,9 +115,20 @@ object Txt2TagsRegexes {
         RegexOption.IGNORE_CASE,
     )
     val img = Regex(PATT_IMG, RegexOption.IGNORE_CASE)
+    val markdownImg = Regex(PATT_MARKDOWN_IMG, RegexOption.IGNORE_CASE)
 
     // [[ cible | zkId ]] — convention Zettelium (pas de la syntaxe txt2tags d'origine),
     // voir `ZettelkastenLinks`. Double crochets + `|`, jamais confondu avec `linkmark`
     // (qui exige un espace, pas de `|`) ni `img` (crochets simples).
     val zkLink = Regex("""\[\[(?<target>[^\]|]*)\|(?<zkId>[^\]]*)\]\]""")
+
+    // #tag — convention Zettelium (pas la syntaxe txt2tags d'origine), voir
+    // `data/storage/TagExtractor.kt` (indexation) et `parser/Txt2TagsInline.kt` (rendu
+    // cliquable en aperçu) : les deux partagent CETTE regex plutôt que d'en maintenir
+    // deux copies qui pourraient diverger silencieusement (un tag cliquable en aperçu
+    // devant montrer exactement les mêmes notes que celles indexées avec ce tag).
+    // `#` ne doit être précédé ni d'un caractère de mot ni d'un autre `#` — exclut les
+    // ancres d'URL (`page#section`) et les titres markdown (`## Titre`, qui ont de toute
+    // façon un espace juste après le `#`, hors du groupe nommé).
+    val hashTag = Regex("""(?<![\w#])#(?<name>[\p{L}0-9_-]+)""")
 }

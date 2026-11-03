@@ -16,10 +16,10 @@ import java.util.Date
  */
 object ZettelkastenLinks {
     /** Format d'ID par défaut : horodatage à 14 chiffres, ex. `20260702143012`. */
-    val DEFAULT_ID_REGEX = Regex("\\d{14}")
+    val DEFAULT_ID_REGEX = Regex("id\\d{8}x\\d{6}|\\d{14}")
 
     /** Format de génération par défaut (voir [generateId]) — correspond exactement à [DEFAULT_ID_REGEX]. */
-    const val DEFAULT_ID_FORMAT = "%Y%M%D%h%m%s"
+    const val DEFAULT_ID_FORMAT = "id%Y%M%Dx%h%m%s"
 
     /**
      * Extensions de note par défaut, utilisées ici seulement si l'appelant n'en fournit
@@ -71,7 +71,21 @@ object ZettelkastenLinks {
      */
     fun extractId(fileName: String, content: String, idRegex: Regex = DEFAULT_ID_REGEX): String? {
         idRegex.find(fileName)?.let { return it.value }
-        return idRegex.find(stripLinks(content))?.value
+        val body = stripLinks(content)
+        val urls = URL_REGEX.findAll(body).map { it.range }.toList()
+        return idRegex.findAll(body).firstOrNull { isIsolatedMatch(body, it.range, urls) }?.value
+    }
+
+    private val URL_REGEX = Regex("""https?://\S+|www\.\S+""")
+
+    /** Un ID trouvé dans le TEXTE doit être isolé (ni lettre ni chiffre collé de chaque côté) et
+     *  hors d'une URL : sinon `\d{14}` prenait 14 chiffres d'un lien ou d'un numéro plus long. */
+    private fun isIsolatedMatch(text: String, range: IntRange, urls: List<IntRange>): Boolean {
+        val before = text.getOrNull(range.first - 1)
+        val after = text.getOrNull(range.last + 1)
+        return (before == null || !before.isLetterOrDigit()) &&
+            (after == null || !after.isLetterOrDigit()) &&
+            urls.none { range.first in it }
     }
 
     /** Trouve tous les liens `[[cible|id]]` d'un texte, dans l'ordre d'apparition. */
@@ -107,8 +121,10 @@ object ZettelkastenLinks {
      */
     fun findBodyIdOccurrence(content: String, idRegex: Regex): IntRange? {
         val linkRanges = findLinks(content).map { it.range }
+        val urls = URL_REGEX.findAll(content).map { it.range }.toList()
         return idRegex.findAll(content).firstOrNull { match ->
-            linkRanges.none { link -> match.range.first <= link.last && match.range.last >= link.first }
+            linkRanges.none { link -> match.range.first <= link.last && match.range.last >= link.first } &&
+                isIsolatedMatch(content, match.range, urls)
         }?.range
     }
 

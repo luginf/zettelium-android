@@ -44,9 +44,10 @@ class LinkRepair(private val context: Context) {
                 Log.e(TAG, "Échec de lecture des backlinks pour $zkId", it)
                 return
             }
+        val treeUri = runCatching { database.repositoryDao().getById(repositoryId) }.getOrNull()?.treeUri?.let { Uri.parse(it) }
         for (note in candidates) {
             if (note.documentUri == excludeDocumentUri) continue
-            repairNote(repositoryId, note.documentUri, note.fileName) { content ->
+            repairNote(repositoryId, treeUri, note.documentUri, note.fileName) { content ->
                 ZettelkastenLinks.repairLinks(content, zkId, currentTarget)
             }
         }
@@ -54,8 +55,9 @@ class LinkRepair(private val context: Context) {
 
     /** Scan complet d'un dépôt : reconstruit la table id -> nom courant, réécrit tous les liens obsolètes. Retourne le nombre de notes modifiées. */
     suspend fun repairAllLinks(repositoryId: Long): Int {
-        val includeExtension = runCatching { database.repositoryDao().getById(repositoryId) }
-            .getOrNull()?.includeExtensionInLinks ?: false
+        val repository = runCatching { database.repositoryDao().getById(repositoryId) }.getOrNull()
+        val includeExtension = repository?.includeExtensionInLinks ?: false
+        val treeUri = repository?.treeUri?.let { Uri.parse(it) }
         val extensions = AppSettings.getInstance(context).noteExtensionsList()
         val notes = runCatching { database.noteDao().getAllForRepository(repositoryId) }
             .getOrElse {
@@ -67,7 +69,7 @@ class LinkRepair(private val context: Context) {
         }.toMap()
         var repairedCount = 0
         for (note in notes) {
-            val repaired = repairNote(repositoryId, note.documentUri, note.fileName) { content ->
+            val repaired = repairNote(repositoryId, treeUri, note.documentUri, note.fileName) { content ->
                 // Un seul scan générique du contenu (au lieu d'une compilation de regex +
                 // un scan complet par zkId connu du dépôt, soit O(notes × zkId) au total) :
                 // ne tente de réparer que les zkId réellement référencés dans CETTE note.
@@ -87,6 +89,7 @@ class LinkRepair(private val context: Context) {
     /** Lit, transforme, et — si le contenu a changé — réécrit + réindexe une note. Retourne `true` si modifiée. */
     private suspend fun repairNote(
         repositoryId: Long,
+        repositoryTreeUri: Uri?,
         documentUri: String,
         fileName: String,
         transform: (String) -> String,
@@ -95,7 +98,9 @@ class LinkRepair(private val context: Context) {
         val content = SafRepositoryAccess.readDocument(context, uri)
         val repaired = transform(content)
         if (repaired == content) return@runCatching false
-        SafRepositoryAccess.writeDocument(context, uri, repaired)
+        // writeDocumentSafely (round 42, CLAUDE.md) : fichier de secours dans backups/ avant
+        // d'écraser une note existante — repairAllLinks peut réécrire beaucoup de notes d'affilée.
+        SafRepositoryAccess.writeDocumentSafely(context, repositoryTreeUri, uri, fileName, repaired)
         indexer.indexNote(repositoryId, uri, fileName, repaired)
         Log.i(TAG, "Lien(s) réparé(s) dans \"$fileName\"")
         true

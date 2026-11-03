@@ -1,7 +1,10 @@
 package com.zettelium.app.ui
 
 import android.app.Application
+import android.content.Context
+import android.content.res.Configuration
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.ActionMode
@@ -9,12 +12,18 @@ import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
 import android.view.inputmethod.EditorInfo
+import android.webkit.MimeTypeMap
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -22,18 +31,29 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Toc
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Numbers
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Tab
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.derivedStateOf
+import com.zettelium.app.data.storage.OpenTabsStore
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Badge
@@ -42,9 +62,11 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -56,10 +78,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
@@ -76,18 +100,44 @@ import com.zettelium.app.data.Note
 import com.zettelium.app.data.storage.AppSettings
 import com.zettelium.app.data.storage.NoteFile
 import com.zettelium.app.parser.Heading
+import com.zettelium.app.parser.Txt2TagsChecklist
 import com.zettelium.app.parser.Txt2TagsParser
 import com.zettelium.app.parser.Txt2TagsToc
 import com.zettelium.app.parser.ZettelkastenLinks
 import com.zettelium.app.ui.theme.resolveDarkTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val BASE_EDITOR_INPUT_TYPE = android.text.InputType.TYPE_CLASS_TEXT or
     android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
     android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+
+// Porté de writhdeck-android : un clavier physique connecté peut quand même laisser
+// l'EditText réclamer le clavier virtuel au focus, ce qui lui réserve de la place
+// (adjustResize) même sans rien afficher — décale/rétrécit le viewport de DynamicLayout
+// et fait "disparaître" le texte tant que "retour" (qui referme ce clavier fantôme) n'a
+// pas été pressé. Désactiver `showSoftInputOnFocus` tant qu'un clavier physique est
+// réellement présent (pas seulement replié) évite de jamais le réclamer.
+internal fun hasPhysicalKeyboard(context: Context): Boolean {
+    val cfg = context.resources.configuration
+    return cfg.keyboard != Configuration.KEYBOARD_NOKEYS &&
+        cfg.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
+}
+
+// Champs dont la réapplication native (`setTextColor`/`typeface`/`setLineSpacing`/...) force
+// un relayout de l'EditText - regroupés pour n'être réappliqués qu'aux VRAIS changements,
+// pas à chaque recomposition du bloc `update` de l'AndroidView (qui se relance à chaque
+// frappe, voir plus bas). Porté de writhdeck-android (`EditorStyle`/`lastStyle`). La padding
+// IME (`extraBottomPx`) reste trackée séparément (`lastImeBottomPx`, déjà existant) : elle
+// doit rester réactive à l'animation du clavier sans dépendre du reste du style.
+private data class EditorNativeStyle(
+    val textColor: Int, val backgroundColor: Int, val highlightColor: Int,
+    val padHorizontal: Int, val padVertical: Int,
+    val lineSpacing: Float, val fontFamily: String, val fontSizeSp: Float
+)
 
 // Identifiants du menu contextuel du long appui (voir `AndroidView` de `EditorScreen`) —
 // `Menu.NONE`/valeurs arbitraires distinctes, pas de signification au-delà de l'unicité.
@@ -104,6 +154,13 @@ private val MENU_ID_STRIKE = Menu.FIRST + 8
 private val MENU_ID_COMMENT = Menu.FIRST + 9
 private val MENU_ID_DATE = Menu.FIRST + 10
 private val MENU_ID_FOLLOW_LINK = Menu.FIRST + 11
+private val MENU_ID_EVAL_SEXPR = Menu.FIRST + 12
+private val MENU_ID_LIST = Menu.FIRST + 13
+private val MENU_ID_CHECKLIST = Menu.FIRST + 14
+private val MENU_ID_INDENT = Menu.FIRST + 15
+private val MENU_ID_DEDENT = Menu.FIRST + 16
+private val MENU_ID_FOLLOW_LINK_TAB = Menu.FIRST + 17
+private const val SYNC_SPANS_MAX_CHARS = 200_000
 
 /**
  * Écran éditeur : chargement/sauvegarde SAF d'une note et coloration
@@ -114,7 +171,7 @@ private val MENU_ID_FOLLOW_LINK = Menu.FIRST + 11
  * vivent dans [EditorViewModel] (EditorViewModel.kt) ; les dialogues dans
  * EditorDialogs.kt.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, kotlinx.coroutines.FlowPreview::class)
 @Composable
 fun EditorScreen(
     repositoryId: Long,
@@ -123,7 +180,13 @@ fun EditorScreen(
     application: Application,
     onBack: () -> Unit,
     onOpenNote: (Uri, String) -> Unit,
+    // Onglets : ouverture dans un NOUVEL onglet (appui long sur un lien), bascule, fermeture.
+    onOpenNoteInNewTab: (Uri, String) -> Unit,
+    onSwitchTab: (OpenTabsStore.Tab) -> Unit,
+    onCloseTab: (OpenTabsStore.Tab) -> Unit,
     onOpenSettings: () -> Unit,
+    // `#tag` cliqué dans l'aperçu (demande explicite) — voir `PreviewContent.onOpenTag`.
+    onOpenTagSearch: (String) -> Unit,
     // Non nul quand on arrive ici depuis un résultat de recherche de CONTENU
     // (SearchScreen) : la barre de recherche s'ouvre déjà pré-remplie et
     // saute directement à la première occurrence, plutôt que de laisser
@@ -134,11 +197,33 @@ fun EditorScreen(
     ),
 ) {
     val state = viewModel.state
-    var previewMode by remember { mutableStateOf(false) }
+    // Réglage global (pas un état par note, voir `AppSettings.previewModeEnabled`) - retour
+    // utilisateur : "le mode prévisualisation devrait rester fixe même lorsqu'on change de
+    // page ou de note, il faut la décocher explicitement". Déclaré ici (avant d'être utilisé
+    // plus bas) plutôt qu'avec le reste du bloc `appSettings.*` : c'est le seul réglage lu
+    // dès le haut de ce composable.
+    val appSettings = AppSettings.getInstance(application)
+    val previewMode by appSettings.previewModeEnabled
     var showBacklinks by remember { mutableStateOf(false) }
+    val tabsStore = remember { OpenTabsStore.getInstance(application) }
+    var showTabList by remember { mutableStateOf(false) }
+    // Id Zettelkasten d'un lien long-pressé dans l'aperçu : attend le choix onglet courant / nouvel onglet.
+    var pendingLinkChoice by remember { mutableStateOf<String?>(null) }
+    // Bande d'onglets masquée clavier ouvert (le compteur de la barre du haut prend le relais) ;
+    // `derivedStateOf` : ne recompose qu'au changement du booléen, pas à chaque frame d'animation de l'IME.
+    val imeInsetsForTabs = WindowInsets.ime
+    val densityForTabs = LocalDensity.current
+    val imeVisible by remember { derivedStateOf { imeInsetsForTabs.getBottom(densityForTabs) > 0 } }
     var showLinkPicker by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
+
+    // Notes chiffrées façon QOwnNotes (voir `NoteCrypto`/`EditorViewModel.unlock`/
+    // `encryptNote`/`decryptNotePermanently`) — `passwordChecking` évite un double clic sur
+    // "Déverrouiller" pendant la vérification (PBKDF2 à 300 000 itérations, pas instantané).
+    var showEncryptDialog by remember { mutableStateOf(false) }
+    var showDecryptConfirm by remember { mutableStateOf(false) }
+    var passwordChecking by remember { mutableStateOf(false) }
 
     // Recherche dans le texte en cours d'édition (menu "Plus d'actions" ->
     // "Rechercher", ou pré-remplie via [initialSearchQuery]) — voir plus bas
@@ -168,6 +253,11 @@ fun EditorScreen(
     var showToc by remember { mutableStateOf(false) }
     var showBackupRestore by remember { mutableStateOf(false) }
     var availableBackups by remember { mutableStateOf<List<NoteFile>>(emptyList()) }
+    var showPluginRun by remember { mutableStateOf(false) }
+    var availablePlugins by remember { mutableStateOf<List<com.zettelium.app.plugin.PluginEntry>>(emptyList()) }
+    var pluginChoicePending by remember { mutableStateOf<Pair<com.zettelium.app.plugin.PluginEntry, List<com.zettelium.app.plugin.PluginChoice>>?>(null) }
+    var pluginDisplay by remember { mutableStateOf<com.zettelium.app.plugin.PluginOutcome.Display?>(null) }
+    var pluginHtml by remember { mutableStateOf<com.zettelium.app.plugin.PluginOutcome.Html?>(null) }
     var linkPickerNotes by remember { mutableStateOf<List<Note>>(emptyList()) }
     val snackbarHostState = remember { SnackbarHostState() }
     val previewListState = rememberLazyListState()
@@ -179,9 +269,13 @@ fun EditorScreen(
     // (même ordre garanti par construction : même détection, même document), pour faire
     // défiler la preview jusqu'au bon bloc.
     val loadedContent = (state as? EditorState.Loaded)?.content
-    val blocks = remember(loadedContent) { loadedContent?.let { Txt2TagsParser.parse(it) } ?: emptyList() }
+    val blocks = remember(loadedContent) { loadedContent?.let { Txt2TagsParser.parse(it, keepBlankLines = true) } ?: emptyList() }
     val tocEntries = remember(loadedContent) { loadedContent?.let { Txt2TagsToc.build(it) } ?: emptyList() }
     val headingBlockIndices = remember(blocks) { blocks.withIndex().filter { it.value is Heading }.map { it.index } }
+    // Cases à cocher (round "listes") : indice de chaque item-case dans l'ordre du texte
+    // source, voir la doc de `Txt2TagsChecklist.assignIndices` (calculé une fois sur l'AST
+    // complet, pas pendant la composition paresseuse de la `LazyColumn` de l'aperçu).
+    val checklistIndices = remember(blocks) { Txt2TagsChecklist.assignIndices(blocks) }
     // Rendu réel des images dans l'aperçu (voir `PreviewScreen`, doc de `PreviewContent`) :
     // résolution des chemins relatifs en URI SAF hors thread principal, mémoïsée par
     // contenu — pas recalculée à chaque recomposition (bascule aperçu/édition incluse).
@@ -200,19 +294,36 @@ fun EditorScreen(
     val backupFailedText = stringResource(R.string.editor_backup_failed)
     val saveFailedText = stringResource(R.string.editor_save_failed)
     val backupRestoredText = stringResource(R.string.editor_restore_backup_loaded)
+    val pluginRanText = stringResource(R.string.editor_plugin_ran)
+    val pluginFailedText = stringResource(R.string.editor_plugin_failed)
     val noNoteForIdTemplate = stringResource(R.string.editor_no_note_for_id)
     val goToIdNotInBodyText = stringResource(R.string.editor_goto_id_not_in_body)
     val goToIdNoneText = stringResource(R.string.editor_goto_id_none)
+    val imageInsertFailedText = stringResource(R.string.editor_insert_image_failed)
     val coroutineScope = rememberCoroutineScope()
 
     // Référence à la vue native — déclarée ici (avant `handleBack`, qui la lit) plutôt que
     // plus bas avec le reste du câblage `AndroidView`, Kotlin n'autorisant pas la référence
     // anticipée à un `val` local pas encore déclaré dans la même fonction.
     val editorRef = remember { arrayOfNulls<FlingEditText>(1) }
+    // Dernière position de sélection connue, mise à jour à chaque déplacement du curseur
+    // (`selectionChangeListener` de `FlingEditText`, câblé dans le `factory` plus bas) —
+    // PAS relue directement sur `editorRef[0]` au moment de sauvegarder (voir
+    // `DisposableEffect` de sauvegarde du curseur plus bas) : `onRelease` de l'`AndroidView`
+    // (ajouté round 44 pour un tout autre bug) met `editorRef[0]` à `null` AVANT que cet
+    // effet ne s'exécute — l'ordre de composition place l'`AndroidView` après ce
+    // `DisposableEffect`, et Compose désenregistre les effets dans l'ordre inverse de leur
+    // composition. Bug réel confirmé par log (round 54bis) : chaque sortie de l'éditeur
+    // enregistrait la position 0, quel que soit l'endroit réel du curseur. Suivre la valeur
+    // en continu ici évite de dépendre de la vue native encore vivante au moment de quitter.
+    val lastKnownSelection = remember { intArrayOf(0) }
     // Dernier inset IME appliqué au padding de l'éditeur — pour ne déclencher la remontée
     // du curseur (voir le bloc `update` de l'AndroidView) qu'aux variations réelles du
     // clavier, pas à chaque recomposition.
     val lastImeBottomPx = remember { intArrayOf(-1) }
+    // Dernier style natif effectivement appliqué (voir `EditorNativeStyle` plus haut) —
+    // évite de refaire setTextColor/typeface/setLineSpacing à chaque frappe.
+    val lastNativeStyle = remember { arrayOf(EditorNativeStyle(0, 0, 0, -1, -1, 0f, "", 0f)) }
 
     // Toute sortie de la note (retour, suivi de lien, backlink) passe par ici : demande
     // confirmation s'il y a des modifications non enregistrées plutôt que de sauvegarder
@@ -238,6 +349,16 @@ fun EditorScreen(
     }
     fun handleBack() = requestLeave(onBack)
     BackHandler(onBack = ::handleBack)
+    fun openZkLink(zkId: String, newTab: Boolean) {
+        viewModel.resolveZkLink(zkId) { note ->
+            if (note != null) {
+                val target = Uri.parse(note.documentUri)
+                requestLeave { if (newTab) onOpenNoteInNewTab(target, note.fileName) else onOpenNote(target, note.fileName) }
+            } else {
+                coroutineScope.launch { snackbarHostState.showSnackbar(String.format(noNoteForIdTemplate, zkId)) }
+            }
+        }
+    }
 
     // Détecte un fichier modifié par un processus externe (pas Zettelium) à la reprise de
     // l'activité — ex. l'utilisateur bascule vers un autre outil (synchronisation, éditeur
@@ -248,8 +369,14 @@ fun EditorScreen(
         viewModel.checkForExternalChanges()
     }
 
-    val appSettings = AppSettings.getInstance(application)
     val editorFontFamily by appSettings.editorFontFamily
+    val previewFontFamily by appSettings.previewFontFamily
+    val previewFontSizeSp by appSettings.previewFontSizeSp
+    val previewHeadingScale by appSettings.previewHeadingScale
+    val previewLineSpacing by appSettings.previewLineSpacing
+    val previewMarginHorizontalDp by appSettings.previewMarginHorizontalDp
+    val previewTextIndentDp by appSettings.previewTextIndentDp
+    val previewHeadingSpacingDp by appSettings.previewHeadingSpacingDp
     val editorFontSizeSp by appSettings.editorFontSizeSp
     val editorMarginHorizontalDp by appSettings.editorMarginHorizontalDp
     val editorMarginVerticalDp by appSettings.editorMarginVerticalDp
@@ -317,6 +444,13 @@ fun EditorScreen(
     val ctxCommentLabel = stringResource(R.string.editor_ctx_comment)
     val ctxDateLabel = stringResource(R.string.editor_ctx_date)
     val ctxFollowLinkLabel = stringResource(R.string.editor_ctx_follow_link)
+    val ctxFollowLinkTabLabel = stringResource(R.string.editor_ctx_follow_link_tab)
+    val ctxEvalSexprLabel = stringResource(R.string.editor_ctx_eval_sexpr)
+    val ctxListLabel = stringResource(R.string.editor_ctx_list)
+    val ctxChecklistLabel = stringResource(R.string.editor_ctx_checklist)
+    val ctxIndentLabel = stringResource(R.string.editor_ctx_indent)
+    val ctxDedentLabel = stringResource(R.string.editor_ctx_dedent)
+    val evalSexprErrorTemplate = stringResource(R.string.editor_eval_sexpr_error)
     val ctxSpellCheckEnableLabel = stringResource(R.string.editor_ctx_spellcheck_enable)
     val ctxSpellCheckDisableLabel = stringResource(R.string.editor_ctx_spellcheck_disable)
 
@@ -325,7 +459,19 @@ fun EditorScreen(
     // autre note, changement de config) : porté de `DisposableEffect(Unit) { onDispose
     // { vm.saveCursor(...) } }` dans writhdeck-android/EditorScreen.kt.
     DisposableEffect(Unit) {
-        onDispose { viewModel.saveCursorPosition(editorRef[0]?.selectionStart ?: 0) }
+        onDispose { viewModel.saveCursorPosition(editorRef[0]?.selectionStart ?: lastKnownSelection[0]) }
+    }
+    // Rouvrir cette note (au même endroit) au prochain lancement. La position est aussi
+    // enregistrée à la mise en pause : l'appli fermée depuis les récentes est tuée sans que
+    // `onDispose` ne s'exécute.
+    LaunchedEffect(documentUri) {
+        tabsStore.open(OpenTabsStore.Tab(repositoryId, documentUri.toString(), documentName))
+        appSettings.setLastOpenedNote(repositoryId, documentUri.toString(), documentName)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        if (viewModel.state is EditorState.Loaded) {
+            viewModel.saveCursorPosition(editorRef[0]?.selectionStart ?: lastKnownSelection[0])
+        }
     }
 
     // Insère [text] à la position du curseur (ou à la place de la sélection) dans
@@ -340,6 +486,48 @@ fun EditorScreen(
         val to = maxOf(start, end)
         editable.replace(from, to, text)
         editor.setSelection(from + text.length)
+    }
+
+    // Sélecteur d'image système (menu "Plus d'actions", "Insérer une image") : Photo Picker
+    // (`ActivityResultContracts.PickVisualMedia`), pas d'`ACTION_GET_CONTENT`/`ACTION_PICK` —
+    // aucune permission de stockage nécessaire. Le fichier choisi est COPIÉ dans le dossier
+    // de la note (voir `EditorViewModel.insertImage`/`SafRepositoryAccess.copyFileInto`),
+    // jamais référencé par son URI `content://` d'origine (éphémère, sans permission
+    // persistante) — la note ne référence ensuite qu'un chemin relatif local, comme pour
+    // toute image `[chemin]` déjà présente dans le dépôt.
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val resolver = application.contentResolver
+        var displayName: String? = null
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) displayName = cursor.getString(index)
+            }
+        }
+        val mimeType = resolver.getType(uri) ?: "image/jpeg"
+        // Extensions reconnues par le parseur (voir `Txt2TagsRegexes.IMG_EXTENSIONS`) : un
+        // nom fourni par le Photo Picker sans une de ces extensions ne serait pas reconnu
+        // comme image une fois inséré dans le texte — on en génère alors un nouveau à partir
+        // du mimetype plutôt que de garder un nom inutilisable.
+        val hasRecognizedExtension = displayName?.let {
+            Regex(""".*\.(?:png|jpe?g|gif|eps|bmp|svg)$""", RegexOption.IGNORE_CASE).matches(it)
+        } ?: false
+        val name = if (hasRecognizedExtension) {
+            displayName!!
+        } else {
+            val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType) ?: "jpg"
+            "image_${System.currentTimeMillis()}.$ext"
+        }
+        viewModel.insertImage(uri, name, mimeType) { syntax ->
+            if (syntax != null) {
+                insertAtCursor(syntax)
+            } else {
+                coroutineScope.launch { snackbarHostState.showSnackbar(imageInsertFailedText) }
+            }
+        }
     }
 
     // Applique le résultat d'une fonction de `EditorFormatting` (menu contextuel du long
@@ -369,6 +557,13 @@ fun EditorScreen(
             val target = entry.charOffset.coerceIn(0, editor.text?.length ?: 0)
             editor.requestFocus()
             editor.setSelection(target)
+            // `setSelection` seul ne fait PAS défiler la vue jusqu'à la rendre visible :
+            // `FlingEditText` gère son propre scrollY (pas de `ScrollView` englobant, voir
+            // CLAUDE.md), et rien n'appelait `bringPointIntoView` ici — retour utilisateur
+            // réel : cliquer une entrée de la table des matières ne bougeait rien à l'écran
+            // tant qu'on n'avait pas retouché l'écran une seconde fois. `post` : après que la
+            // nouvelle sélection a été prise en compte par la disposition.
+            editor.post { editor.bringPointIntoView(target) }
         }
     }
 
@@ -383,6 +578,8 @@ fun EditorScreen(
                     val editor = editorRef[0] ?: return@goToId
                     editor.requestFocus()
                     editor.setSelection(result.start, result.end)
+                    // Voir le même correctif/la même explication dans `navigateToToc`.
+                    editor.post { editor.bringPointIntoView(result.start) }
                 }
                 EditorViewModel.GoToIdResult.NotInBody -> {
                     coroutineScope.launch { snackbarHostState.showSnackbar(goToIdNotInBodyText) }
@@ -399,9 +596,10 @@ fun EditorScreen(
     // correspondances surlignées via des spans `hl-search`), le
     // `FlingEditText` natif affiche déjà sa propre sélection en surbrillance
     // (`setHighlightColor`) — `jumpToMatch` se contente donc de déplacer la
-    // sélection sur la correspondance courante ; `EditText.setSelection`
-    // fait défiler tout seul jusqu'à la rendre visible (même raisonnement
-    // que `navigateToToc` ci-dessus).
+    // sélection sur la correspondance courante. Correction : `EditText.setSelection`
+    // ne fait PAS défiler tout seul jusqu'à la rendre visible (affirmation erronée
+    // de ce commentaire jusqu'ici — bug réel rapporté, voir `navigateToToc`) ; un
+    // `bringPointIntoView` explicite est nécessaire.
 
     fun currentEditorText(): String =
         editorRef[0]?.text?.toString() ?: (viewModel.state as? EditorState.Loaded)?.content ?: ""
@@ -426,6 +624,7 @@ fun EditorScreen(
         val start = matches[index]
         if (focusEditor) editor.requestFocus()
         editor.setSelection(start, (start + searchQuery.length).coerceAtMost(editor.text?.length ?: start))
+        editor.post { editor.bringPointIntoView(start) }
     }
 
     fun runSearch(query: String, focusEditor: Boolean = false) {
@@ -489,6 +688,18 @@ fun EditorScreen(
                 },
                 actions = {
                     val loaded = state as? EditorState.Loaded
+                    if (tabsStore.tabs.isNotEmpty()) {
+                        IconButton(onClick = { editorRef[0]?.suppressIme(); showTabList = true }) {
+                            BadgedBox(badge = {
+                                Badge(
+                                    containerColor = LocalContentColor.current,
+                                    contentColor = if (customColorScheme != null) Color(surfaceColor) else MaterialTheme.colorScheme.surface,
+                                ) { Text(tabsStore.tabs.size.toString()) }
+                            }) {
+                                Icon(Icons.Filled.Tab, contentDescription = stringResource(R.string.editor_tabs_desc))
+                            }
+                        }
+                    }
                     if (loaded != null) {
                         IconButton(
                             enabled = tocEntries.isNotEmpty(),
@@ -511,13 +722,23 @@ fun EditorScreen(
                             // en aperçu (voir plus bas) — la fermer plutôt que de la laisser
                             // ouverte sans texte auquel s'appliquer.
                             if (!previewMode) closeSearch()
-                            previewMode = !previewMode
+                            appSettings.setPreviewModeEnabled(!previewMode)
                         }) {
                             Icon(
                                 if (previewMode) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
                                 contentDescription = stringResource(if (previewMode) R.string.editor_edit_desc else R.string.editor_preview_desc),
                             )
                         }
+                    }
+                    // Simple indicateur (pas un bouton) : la note actuellement ouverte est
+                    // chiffrée façon QOwnNotes — voir `NoteCrypto`. Les actions
+                    // chiffrer/déchiffrer vivent dans le menu "Plus d'actions" plus bas.
+                    if (loaded?.isEncrypted == true) {
+                        Icon(
+                            Icons.Filled.Lock,
+                            contentDescription = stringResource(R.string.editor_encrypted_indicator_desc),
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
                     }
                     IconButton(
                         enabled = loaded?.dirty == true && loaded.saving.not(),
@@ -532,7 +753,12 @@ fun EditorScreen(
                         Icon(Icons.Filled.Save, contentDescription = stringResource(R.string.editor_save_desc))
                     }
                     if (loaded != null) {
-                        IconButton(onClick = { showOverflowMenu = true }) {
+                        IconButton(onClick = {
+                            // Pas de clavier dans le menu (ni dans les feuilles qui en sortent) :
+                            // il ne revient qu'à un nouveau toucher dans l'éditeur.
+                            editorRef[0]?.suppressIme()
+                            showOverflowMenu = true
+                        }) {
                             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.editor_more_actions_desc))
                         }
                         // Insertion d'ID/lien Zettelkasten déplacées ici (au lieu d'icônes dédiées) pour
@@ -562,14 +788,19 @@ fun EditorScreen(
                                         viewModel.redo()
                                     },
                                 )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_search_desc)) },
-                                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        openSearch()
-                                    },
-                                )
+                            }
+                            // Recherche disponible aussi en aperçu : repasse alors en édition (la
+                            // recherche opère sur l'éditeur natif) puis ouvre la barre.
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.editor_search_desc)) },
+                                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    if (previewMode) appSettings.setPreviewModeEnabled(false)
+                                    openSearch()
+                                },
+                            )
+                            if (!previewMode) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.editor_insert_id_desc)) },
                                     leadingIcon = { Icon(Icons.Filled.Numbers, contentDescription = null) },
@@ -597,7 +828,29 @@ fun EditorScreen(
                                         goToId()
                                     },
                                 )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.editor_insert_image_desc)) },
+                                    leadingIcon = { Icon(Icons.Filled.Image, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        imagePickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                        )
+                                    },
+                                )
                             }
+                            // Sépare les actions d'édition (haut) de celles de la note (favori, renommer...).
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text(stringResource(if (viewModel.isFavorite) R.string.browser_unfavorite_note else R.string.browser_favorite_note)) },
+                                leadingIcon = {
+                                    Icon(if (viewModel.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder, contentDescription = null)
+                                },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    viewModel.toggleFavorite()
+                                },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.browser_rename_note)) },
                                 leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
@@ -606,6 +859,43 @@ fun EditorScreen(
                                     showRenameDialog = true
                                 },
                             )
+                            // Greffons JS (voir ~/src/zettelium/zettelium-plugins/CLAUDE.md,
+                            // première version) — exécute un script du sous-dossier
+                            // "plugins" du dépôt sur le contenu actuel de la note.
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.editor_plugins)) },
+                                leadingIcon = { Icon(Icons.Filled.Build, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    viewModel.loadPlugins { plugins ->
+                                        availablePlugins = plugins
+                                        showPluginRun = true
+                                    }
+                                },
+                            )
+                            // Chiffrement façon QOwnNotes (voir `NoteCrypto`) — l'action
+                            // proposée dépend de l'état courant de la note (jamais les deux
+                            // en même temps).
+                            if (loaded?.isEncrypted == false) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.editor_encrypt_note)) },
+                                    leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        showEncryptDialog = true
+                                    },
+                                )
+                            }
+                            if (loaded?.isEncrypted == true) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.editor_decrypt_note)) },
+                                    leadingIcon = { Icon(Icons.Filled.LockOpen, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        showDecryptConfirm = true
+                                    },
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.editor_create_backup)) },
                                 leadingIcon = { Icon(Icons.Filled.History, contentDescription = null) },
@@ -680,6 +970,19 @@ fun EditorScreen(
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            if (tabsStore.tabs.isNotEmpty() && !imeVisible) {
+                EditorTabBar(
+                    tabs = tabsStore.tabs,
+                    activeUri = documentUri.toString(),
+                    onSelect = { tab -> requestLeave { onSwitchTab(tab) } },
+                    onNew = { requestLeave { onBack() } },
+                    onClose = { tab ->
+                        if (tab.documentUri == documentUri.toString()) requestLeave { onCloseTab(tab) } else onCloseTab(tab)
+                    },
+                )
+            }
+        },
     ) { padding ->
         when (state) {
             is EditorState.Loading -> {
@@ -698,6 +1001,13 @@ fun EditorScreen(
                 ) {
                     Text(stringResource(R.string.editor_unavailable))
                 }
+            }
+
+            // Note chiffrée façon QOwnNotes détectée à l'ouverture (voir `NoteCrypto`) : le
+            // contenu n'est pas encore déchiffré, `NotePasswordDialog` (plus bas) demande le
+            // mot de passe par-dessus cet écran vide.
+            is EditorState.PasswordRequired -> {
+                Column(modifier = Modifier.fillMaxSize().padding(padding)) {}
             }
 
             is EditorState.Loaded -> {
@@ -750,6 +1060,7 @@ fun EditorScreen(
                     PreviewContent(
                         blocks,
                         theme = previewTheme,
+                        style = PreviewStyle(previewFontFamily, previewFontSizeSp, previewHeadingScale, previewLineSpacing, previewMarginHorizontalDp, previewTextIndentDp, previewHeadingSpacingDp),
                         onOpenZkLink = { zkId ->
                             viewModel.resolveZkLink(zkId) { note ->
                                 if (note != null) {
@@ -761,9 +1072,25 @@ fun EditorScreen(
                                 }
                             }
                         },
-                        modifier = Modifier.fillMaxSize().padding(padding),
+                        // `#tag` cliqué (demande explicite) : liste toutes les autres notes
+                        // portant ce même tag, via l'écran de recherche existant en mode #Tag
+                        // (pas un écran dédié) — `requestLeave` comme pour un lien Zettelkasten,
+                        // on quitte réellement cette note.
+                        onOpenTag = { tag -> requestLeave { onOpenTagSearch(tag) } },
+                        onLongPressZkLink = { zkId -> pendingLinkChoice = zkId },
+                        // `imePadding()` : contrairement à l'éditeur (`AndroidView` natif, calcul
+                        // manuel de l'inset IME, voir plus bas), l'aperçu est du Compose pur — le
+                        // modifier dédié suffit (même technique que `SettingsScreen`, round 10bis).
+                        // Nécessaire car le clavier virtuel peut rester ouvert en basculant de
+                        // l'édition vers l'aperçu (le focus du champ précédent n'est pas
+                        // explicitement retiré) et cachait alors le bas du texte sans qu'aucun
+                        // padding ne compense, contrairement au Scaffold qui ne redimensionne que
+                        // pour les barres système, jamais pour l'IME.
+                        modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
                         listState = previewListState,
                         resolvedImages = resolvedImages,
+                        checklistIndices = checklistIndices,
+                        onToggleChecklistItem = { index -> viewModel.toggleChecklistItem(index) },
                     )
                     return@Scaffold
                 }
@@ -775,29 +1102,69 @@ fun EditorScreen(
                 // la différence entre la hauteur réelle du clavier et l'inset déjà appliqué par
                 // Scaffold est ajoutée en padding bas sur l'EditText. Lu ici (contexte
                 // composable) et capturé par la lambda `update`, qui elle ne l'est pas.
-                val imeBottomPx = WindowInsets.ime.getBottom(density)
+                //
+                // `WindowInsets.ime` anime à chaque frame pendant l'ouverture/la fermeture du
+                // clavier. Le lire directement ici (`.getBottom()`, comme avant) recompose tout
+                // ce composable — et redéclenche le bloc `update` de l'AndroidView plus bas, qui
+                // réapplique alors ses `setPadding`/couleurs/police natifs — à CHAQUE frame de
+                // cette animation (~20-30 fois par transition), d'où le clavier virtuel ressenti
+                // comme saccadé, surtout sur un gros fichier. `snapshotFlow` lit la valeur depuis
+                // une coroutine plutôt que la composition ; seule l'émission finale du
+                // `.debounce(120)` (une fois l'animation stabilisée 120 ms) met à jour
+                // `settledImeBottomPx` — une seule recomposition/`setPadding` par transition au
+                // lieu d'une par frame. Porté de writhdeck-android (EditorScreen.kt).
+                val imeInsets = WindowInsets.ime
+                var settledImeBottomPx by remember { mutableIntStateOf(imeInsets.getBottom(density)) }
+                LaunchedEffect(imeInsets, density) {
+                    snapshotFlow { imeInsets.getBottom(density) }
+                        .debounce(120)
+                        .collect { settledImeBottomPx = it }
+                }
                 val scaffoldBottomPx = with(density) { padding.calculateBottomPadding().roundToPx() }
-                val extraBottomPx = (imeBottomPx - scaffoldBottomPx).coerceAtLeast(0)
+                val extraBottomPx = (settledImeBottomPx - scaffoldBottomPx).coerceAtLeast(0)
 
                 AndroidView(
                     modifier = Modifier.fillMaxSize().padding(padding),
                     factory = { ctx ->
+                        // Nouvelle vue (ex. retour d'aperçu à l'édition) : `lastNativeStyle`/
+                        // `lastImeBottomPx` survivent à la vue précédente, donc `update` croirait
+                        // le style déjà appliqué et laisserait la couleur de texte par défaut.
+                        lastNativeStyle[0] = EditorNativeStyle(0, 0, 0, -1, -1, 0f, "", 0f)
+                        lastImeBottomPx[0] = -1
                         FlingEditText(ctx).apply {
                             inputType = BASE_EDITOR_INPUT_TYPE
                             imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN
+                            showSoftInputOnFocus = !hasPhysicalKeyboard(ctx)
                             gravity = Gravity.TOP or Gravity.START
                             setBackgroundColor(android.graphics.Color.TRANSPARENT)
                             isSingleLine = false
                             setHorizontallyScrolling(false)
                             setPadding(marginHorizontalPx, marginVerticalPx, marginHorizontalPx, marginVerticalPx)
-                            typeface = android.graphics.Typeface.create(editorFontFamily, android.graphics.Typeface.NORMAL)
+                            typeface = CustomFonts.typeface(ctx, editorFontFamily)
                             textSize = editorFontSizeSp.toFloat()
                             setBlockCursor(false, textColor, surfaceColor)
                             setText(state.content)
+                            // Styles tout de suite (pas après le debounce de 300 ms de la frappe) : sinon le
+                            // texte s'affiche brut un instant à chaque ouverture/changement d'onglet. Limité
+                            // aux notes de taille raisonnable pour ne pas bloquer le fil principal.
+                            if (state.content.length <= SYNC_SPANS_MAX_CHARS) {
+                                editableText?.let { applySyntaxSpansToEditable(it, computeSyntaxSpans(state.content, headingColor, commentColor, markupColor)) }
+                            }
                             // Restaure la position du curseur connue pour cette note (round 11),
                             // sinon retombe sur la fin du contenu (comportement historique).
                             val restoredCursor = viewModel.initialCursorOffset?.coerceIn(0, state.content.length)
                             setSelection(restoredCursor ?: state.content.length)
+                            lastKnownSelection[0] = restoredCursor ?: state.content.length
+                            // Tient `lastKnownSelection` à jour à chaque déplacement — voir sa
+                            // déclaration plus haut pour pourquoi `editorRef[0]?.selectionStart`
+                            // seul n'est pas fiable à la fermeture de l'éditeur.
+                            selectionChangeListener = { lastKnownSelection[0] = selectionStart }
+                            pluginShortcutListener = {
+                                viewModel.loadPlugins { plugins ->
+                                    availablePlugins = plugins
+                                    showPluginRun = true
+                                }
+                            }
                             tag = documentUri.toString()
 
                             // Menu contextuel du long appui / sélection (PLAN.md phase 6quinquies,
@@ -822,11 +1189,46 @@ fun EditorScreen(
                             customSelectionActionModeCallback = menuCallback
                             customInsertionActionModeCallback = menuCallback
 
+                            // Continuation auto de liste (round "listes") : position du curseur
+                            // juste après un "\n" fraîchement inséré, capturée dans
+                            // `onTextChanged` (seul point qui distingue une frappe Entrée
+                            // ISOLÉE — `before == 0 && count == 1` sur un simple "\n" — d'un
+                            // collage multi-lignes ou de toute autre modification) et consommée
+                            // dans `afterTextChanged`. Local à cette fermeture (durée de vie de
+                            // la vue, pas de la composition) : pas besoin de `remember`.
+                            var pendingNewlineCursor: Int? = null
                             addTextChangedListener(object : TextWatcher {
                                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                                    pendingNewlineCursor = if (before == 0 && count == 1 && s?.getOrNull(start) == '\n') {
+                                        start + 1
+                                    } else {
+                                        null
+                                    }
+                                }
                                 override fun afterTextChanged(s: Editable?) {
-                                    viewModel.updateContent(s?.toString() ?: return)
+                                    if (s == null) return
+                                    val continuationCursor = pendingNewlineCursor
+                                    pendingNewlineCursor = null
+                                    if (continuationCursor != null) {
+                                        val result = EditorFormatting.continueListOnNewline(s.toString(), continuationCursor)
+                                        if (result != null) {
+                                            val (newText, newCursor) = result
+                                            // Remplace tout le texte (pas un simple `insert` : la
+                                            // continuation peut aussi RETIRER le marqueur de la
+                                            // ligne précédente, sortie de liste sur item vide).
+                                            // Redéclenche ce `TextWatcher` en réentrance, mais sans
+                                            // "\n" isolé détecté cette fois (`pendingNewlineCursor`
+                                            // déjà remis à `null` juste au-dessus) — l'appel
+                                            // réentrant fait donc le `updateContent` normal pour
+                                            // nous, pas de boucle ni de double entrée.
+                                            s.replace(0, s.length, newText)
+                                            setSelection(newCursor.coerceIn(0, newText.length))
+                                            post { bringPointIntoView(selectionStart.coerceAtLeast(0)) }
+                                            return
+                                        }
+                                    }
+                                    viewModel.updateContent(s.toString())
                                     // Remonte le curseur au-dessus du clavier après CHAQUE frappe
                                     // (pas seulement à l'apparition/variation du clavier, voir le
                                     // bloc `update` plus bas) — retour utilisateur : aller à la
@@ -843,10 +1245,39 @@ fun EditorScreen(
                         }.also { editorRef[0] = it }
                     },
                     update = { editText ->
-                        editText.setTextColor(textColor)
-                        editText.setBackgroundColor(surfaceColor)
-                        editText.setHighlightColor(selectionColor)
-                        editText.setPadding(marginHorizontalPx, marginVerticalPx, marginHorizontalPx, marginVerticalPx + extraBottomPx)
+                        editText.showSoftInputOnFocus = !editText.imeSuppressed && !hasPhysicalKeyboard(editText.context)
+                        // Style natif (couleurs/police/interligne) : `setTextColor`/`typeface =`/
+                        // `setLineSpacing` forcent un relayout de l'EditText — les réappliquer
+                        // sans condition à CHAQUE recomposition de ce bloc (qui se relance à
+                        // CHAQUE frappe, `state` étant réassigné par `updateContent`, voir plus
+                        // haut) ralentissait visiblement la frappe sur un gros fichier. Comparés
+                        // à `lastNativeStyle` (voir sa définition) pour ne les réappliquer qu'aux
+                        // vrais changements — porté de writhdeck-android (`EditorStyle`/
+                        // `lastStyle`). Réglages police : PLAN.md phase 6bis, suivent un
+                        // changement fait dans Réglages pendant que l'éditeur reste en
+                        // arrière-plan (retour sur l'écran après modification).
+                        val newNativeStyle = EditorNativeStyle(
+                            textColor, surfaceColor, selectionColor,
+                            marginHorizontalPx, marginVerticalPx, editorLineSpacing, editorFontFamily, editorFontSizeSp.toFloat()
+                        )
+                        val nativeStyleChanged = lastNativeStyle[0] != newNativeStyle
+                        if (nativeStyleChanged) {
+                            editText.setTextColor(textColor)
+                            editText.setBackgroundColor(surfaceColor)
+                            editText.setHighlightColor(selectionColor)
+                            if (newNativeStyle.fontFamily != lastNativeStyle[0].fontFamily) {
+                                editText.typeface = CustomFonts.typeface(editText.context, editorFontFamily)
+                            }
+                            editText.textSize = editorFontSizeSp.toFloat()
+                            editText.setLineSpacing(0f, editorLineSpacing)
+                            lastNativeStyle[0] = newNativeStyle
+                        }
+                        // `setPadding` : réappliqué si le style de base a changé (marges) OU si
+                        // l'inset clavier stabilisé (`extraBottomPx`, voir `settledImeBottomPx`
+                        // plus haut) a changé — jamais à chaque frappe.
+                        if (nativeStyleChanged || lastImeBottomPx[0] != extraBottomPx) {
+                            editText.setPadding(marginHorizontalPx, marginVerticalPx, marginHorizontalPx, marginVerticalPx + extraBottomPx)
+                        }
                         // Remonte le curseur au-dessus du clavier quand celui-ci surgit (retour
                         // utilisateur : taper dans la partie basse de l'écran laissait le curseur
                         // caché sous le clavier, il fallait faire défiler à la main). Le padding
@@ -857,8 +1288,9 @@ fun EditorScreen(
                         // `bringPointIntoView` calcule la zone visible hors padding (donc
                         // au-dessus du clavier) et ne fait rien si l'offset y est déjà — appelé
                         // à chaque variation de l'inset IME (l'animation d'apparition du clavier
-                        // en produit plusieurs, la dernière avec la hauteur finale). `post` :
-                        // après que le nouveau padding a été pris en compte par la vue.
+                        // en produit plusieurs, la dernière avec la hauteur finale, désormais
+                        // débounçée — voir `settledImeBottomPx`). `post` : après que le nouveau
+                        // padding a été pris en compte par la vue.
                         if (lastImeBottomPx[0] != extraBottomPx) {
                             lastImeBottomPx[0] = extraBottomPx
                             if (extraBottomPx > 0 && editText.isFocused) {
@@ -867,12 +1299,6 @@ fun EditorScreen(
                                 }
                             }
                         }
-                        editText.setLineSpacing(0f, editorLineSpacing)
-                        // Réglages police (PLAN.md phase 6bis) : réappliqués à chaque recomposition
-                        // pour suivre un changement fait dans Réglages pendant que l'éditeur reste
-                        // en arrière-plan (retour sur l'écran après modification).
-                        editText.typeface = android.graphics.Typeface.create(editorFontFamily, android.graphics.Typeface.NORMAL)
-                        editText.textSize = editorFontSizeSp.toFloat()
                         // Correcteur orthographique (bascule depuis le menu contextuel) : simple
                         // drapeau `inputType`, pas la session `SpellCheckerSession` custom scopée au
                         // viewport de writhdeck-android — non demandé ici, et le correcteur natif
@@ -905,6 +1331,7 @@ fun EditorScreen(
                             val editorText = editText.text?.toString() ?: ""
                             if (ZettelkastenLinks.linkAt(editorText, editText.selectionStart, editText.selectionEnd) != null) {
                                 menu.add(Menu.NONE, MENU_ID_FOLLOW_LINK, 0, ctxFollowLinkLabel)
+                                menu.add(Menu.NONE, MENU_ID_FOLLOW_LINK_TAB, 0, ctxFollowLinkTabLabel)
                             }
                             menu.add(Menu.NONE, MENU_ID_SPELLCHECK, 1, if (spellCheckEnabled) ctxSpellCheckDisableLabel else ctxSpellCheckEnableLabel)
                             menu.add(Menu.NONE, MENU_ID_H1, 2, ctxH1Label)
@@ -915,7 +1342,23 @@ fun EditorScreen(
                             menu.add(Menu.NONE, MENU_ID_UNDERLINE, 7, ctxUnderlineLabel)
                             menu.add(Menu.NONE, MENU_ID_STRIKE, 8, ctxStrikeLabel)
                             menu.add(Menu.NONE, MENU_ID_COMMENT, 9, ctxCommentLabel)
-                            menu.add(Menu.NONE, MENU_ID_DATE, 10, ctxDateLabel)
+                            // Liste / case à cocher / indentation (round "listes") : comme
+                            // Titre/Gras/.../Commentaire, toujours proposées (agissent sur la
+                            // ligne du curseur sans sélection nécessaire) — sans effet si la
+                            // ligne n'est pas/plus un item de liste (Indenter/Désindenter),
+                            // pas besoin de condition d'affichage supplémentaire.
+                            menu.add(Menu.NONE, MENU_ID_LIST, 10, ctxListLabel)
+                            menu.add(Menu.NONE, MENU_ID_CHECKLIST, 11, ctxChecklistLabel)
+                            menu.add(Menu.NONE, MENU_ID_INDENT, 12, ctxIndentLabel)
+                            menu.add(Menu.NONE, MENU_ID_DEDENT, 13, ctxDedentLabel)
+                            menu.add(Menu.NONE, MENU_ID_DATE, 14, ctxDateLabel)
+                            // "Évaluer" (préfixe Lisp / RPN Forth / infixe calculatrice, voir
+                            // MathExprEval.kt) : seulement une vraie sélection non vide a un
+                            // sens à évaluer, contrairement aux autres actions de ce menu qui
+                            // basculent/insèrent sur la ligne ou au curseur.
+                            if (editText.selectionStart != editText.selectionEnd) {
+                                menu.add(Menu.NONE, MENU_ID_EVAL_SEXPR, 15, ctxEvalSexprLabel)
+                            }
                         }
                         contextMenuClickRef[0] = { item ->
                             val text = editText.text?.toString() ?: ""
@@ -930,6 +1373,10 @@ fun EditorScreen(
                                 MENU_ID_UNDERLINE -> { applyFormatting(EditorFormatting.wrapInline(text, selStart, selEnd, "__")); true }
                                 MENU_ID_STRIKE -> { applyFormatting(EditorFormatting.wrapInline(text, selStart, selEnd, "--")); true }
                                 MENU_ID_COMMENT -> { applyFormatting(EditorFormatting.toggleLinePrefix(text, selStart, selEnd, "% ")); true }
+                                MENU_ID_LIST -> { applyFormatting(EditorFormatting.toggleLinePrefix(text, selStart, selEnd, "- ")); true }
+                                MENU_ID_CHECKLIST -> { applyFormatting(EditorFormatting.toggleLinePrefix(text, selStart, selEnd, "- [ ] ")); true }
+                                MENU_ID_INDENT -> { applyFormatting(EditorFormatting.indentListLines(text, selStart, selEnd)); true }
+                                MENU_ID_DEDENT -> { applyFormatting(EditorFormatting.dedentListLines(text, selStart, selEnd)); true }
                                 // Insertion simple (pas un wrap/toggle sur tout le texte) : réutilise
                                 // `insertAtCursor`, déjà utilisé pour l'ID/le lien Zettelkasten.
                                 MENU_ID_DATE -> { insertAtCursor(java.time.LocalDate.now().toString()); true }
@@ -950,7 +1397,32 @@ fun EditorScreen(
                                     }
                                     true
                                 }
+                                MENU_ID_FOLLOW_LINK_TAB -> {
+                                    ZettelkastenLinks.linkAt(text, selStart, selEnd)?.let { openZkLink(it.zkId, newTab = true) }
+                                    true
+                                }
                                 MENU_ID_SPELLCHECK -> { appSettings.setSpellCheckEnabled(!spellCheckEnabled); true }
+                                // Remplace la sélection par le résultat via `insertAtCursor` (qui
+                                // opère déjà sur la sélection courante de l'EditText) — mise en
+                                // forme du remplacement selon la notation, voir
+                                // `MathExprEval.formatResult` (préfixe Lisp : "expr = résultat"
+                                // sur la même ligne, comme le script SciTE d'origine ; infixe :
+                                // juste le résultat après le "=" déjà présent ; RPN : résultat
+                                // sur une nouvelle ligne, sans "="). Erreur de parsing/évaluation
+                                // -> message dans un snackbar plutôt qu'une modification
+                                // silencieuse du texte.
+                                MENU_ID_EVAL_SEXPR -> {
+                                    if (selStart != selEnd) {
+                                        val expression = text.substring(minOf(selStart, selEnd), maxOf(selStart, selEnd))
+                                        when (val result = MathExprEval.evaluate(expression)) {
+                                            is SExprEval.Result.Success -> insertAtCursor(MathExprEval.formatResult(expression, result))
+                                            is SExprEval.Result.Failure -> coroutineScope.launch {
+                                                snackbarHostState.showSnackbar(String.format(evalSexprErrorTemplate, result.message))
+                                            }
+                                        }
+                                    }
+                                    true
+                                }
                                 else -> false
                             }
                         }
@@ -962,9 +1434,61 @@ fun EditorScreen(
                             editText.setSelection(selection)
                         }
                     },
+                    // Bascule en aperçu (`return@Scaffold` plus haut) retire cet `AndroidView` de
+                    // la composition - sans ce callback, `editorRef[0]` restait figé sur ce
+                    // `FlingEditText` maintenant hors composition, dont `.text` ne reflète plus
+                    // les changements faits pendant l'aperçu (ex. `toggleChecklistItem`, qui mute
+                    // `state.content` directement, jamais ce widget). `requestLeave` relit alors
+                    // ce texte PÉRIMÉ et l'écrase dans le ViewModel en quittant/suivant un lien
+                    // depuis l'aperçu - bug réel rapporté : une case cochée en aperçu puis
+                    // enregistrée demandait quand même "Enregistrer les modifications ?" en
+                    // quittant, et la case redevenait décochée. `onRelease` (pas seulement
+                    // laisser `editorRef[0]` pendre) rend vraie l'hypothèse déjà documentée plus
+                    // haut ("en mode aperçu, `editorRef[0]` est nul").
+                    onRelease = { editorRef[0] = null },
                 )
             }
         }
+    }
+
+    if (showTabList) {
+        ModalBottomSheet(onDismissRequest = { showTabList = false }) {
+            EditorTabList(
+                tabs = tabsStore.tabs,
+                activeUri = documentUri.toString(),
+                onSelect = { tab ->
+                    showTabList = false
+                    if (tab.documentUri != documentUri.toString()) requestLeave { onSwitchTab(tab) }
+                },
+                onNew = {
+                    showTabList = false
+                    requestLeave { onBack() }
+                },
+                onClose = { tab ->
+                    if (tabsStore.tabs.size <= 2) showTabList = false
+                    if (tab.documentUri == documentUri.toString()) requestLeave { onCloseTab(tab) } else onCloseTab(tab)
+                },
+            )
+        }
+    }
+
+    pendingLinkChoice?.let { zkId ->
+        AlertDialog(
+            onDismissRequest = { pendingLinkChoice = null },
+            title = { Text(stringResource(R.string.editor_link_open_title)) },
+            text = {
+                Column {
+                    TextButton(onClick = { pendingLinkChoice = null; openZkLink(zkId, newTab = false) }) {
+                        Text(stringResource(R.string.editor_link_open_current))
+                    }
+                    TextButton(onClick = { pendingLinkChoice = null; openZkLink(zkId, newTab = true) }) {
+                        Text(stringResource(R.string.editor_link_open_new_tab))
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { pendingLinkChoice = null }) { Text(stringResource(R.string.action_cancel)) } },
+        )
     }
 
     if (showBacklinks) {
@@ -997,6 +1521,77 @@ fun EditorScreen(
                 },
             )
         }
+    }
+
+    // Exécute le greffon : un texte de remplacement est appliqué comme une frappe normale, un
+    // message passe par le snackbar, une image s'affiche dans PluginDisplayDialog (la note
+    // n'est modifiée que dans le premier cas).
+    fun runPlugin(plugin: com.zettelium.app.plugin.PluginEntry, choice: String) {
+        val editor = editorRef[0]
+        val cursor = editor?.selectionStart ?: 0
+        val selected = editor?.text?.let {
+            val start = editor.selectionStart.coerceIn(0, it.length)
+            val end = editor.selectionEnd.coerceIn(0, it.length)
+            it.substring(minOf(start, end), maxOf(start, end))
+        }.orEmpty()
+        viewModel.runPlugin(plugin.uri, cursor, selected, choice) { outcome ->
+            when (outcome) {
+                is com.zettelium.app.plugin.PluginOutcome.Replace -> {
+                    val (text, rawCursor) = stripPluginCursorMarker(outcome.text, cursor)
+                    val clamped = rawCursor.coerceIn(0, text.length)
+                    applyFormatting(Triple(text, clamped, clamped))
+                    coroutineScope.launch { snackbarHostState.showSnackbar(pluginRanText) }
+                }
+                is com.zettelium.app.plugin.PluginOutcome.Message ->
+                    coroutineScope.launch { snackbarHostState.showSnackbar(outcome.text) }
+                is com.zettelium.app.plugin.PluginOutcome.Display -> pluginDisplay = outcome
+                is com.zettelium.app.plugin.PluginOutcome.Html -> pluginHtml = outcome
+                null -> coroutineScope.launch { snackbarHostState.showSnackbar(pluginFailedText) }
+            }
+        }
+    }
+
+    if (showPluginRun) {
+        ModalBottomSheet(onDismissRequest = { showPluginRun = false }) {
+            PluginRunSheet(
+                plugins = availablePlugins,
+                disabled = appSettings.disabledPlugins.value,
+                onToggleDisabled = { plugin, disabled -> appSettings.setPluginDisabled(plugin.fileName, disabled) },
+                order = appSettings.pluginOrder.value,
+                onReorder = { appSettings.setPluginOrder(it) },
+                colors = appSettings.pluginColors.value,
+                onColorChange = { plugin, hex -> appSettings.setPluginColor(plugin.fileName, hex) },
+                onSelect = { pluginUri ->
+                    showPluginRun = false
+                    val plugin = availablePlugins.first { it.uri == pluginUri }
+                    // Un greffon qui déclare Plugin.choices demande d'abord le choix.
+                    viewModel.readPluginChoices(pluginUri) { choices ->
+                        if (choices.isEmpty()) runPlugin(plugin, "") else pluginChoicePending = plugin to choices
+                    }
+                },
+            )
+        }
+    }
+
+    pluginChoicePending?.let { (plugin, choices) ->
+        ModalBottomSheet(onDismissRequest = { pluginChoicePending = null }) {
+            PluginChoiceSheet(
+                title = plugin.displayName,
+                choices = choices,
+                onSelect = { choice ->
+                    pluginChoicePending = null
+                    runPlugin(plugin, choice.id)
+                },
+            )
+        }
+    }
+
+    pluginHtml?.let { page ->
+        PluginHtmlOverlay(title = page.title, html = page.html, onDismiss = { pluginHtml = null })
+    }
+
+    pluginDisplay?.let { display ->
+        PluginDisplayDialog(display = display, onDismiss = { pluginDisplay = null })
     }
 
     if (showLinkPicker) {
@@ -1051,6 +1646,42 @@ fun EditorScreen(
             onOverwrite = { viewModel.resolveConflictOverwrite() },
             onReload = { viewModel.resolveConflictReload() },
             onDismiss = { viewModel.dismissConflict() },
+        )
+    }
+
+    // Note chiffrée façon QOwnNotes détectée à l'ouverture — demande le mot de passe avant
+    // de pouvoir déchiffrer quoi que ce soit. Annuler ne quitte plus la note (round 38) :
+    // affiche le contenu brut (titre en clair + bloc chiffré intact), éditable autour du
+    // bloc chiffré sans jamais le déchiffrer.
+    if (state is EditorState.PasswordRequired) {
+        NotePasswordDialog(
+            error = state.attemptFailed,
+            busy = passwordChecking,
+            onSubmit = { password ->
+                passwordChecking = true
+                viewModel.unlock(password) { passwordChecking = false }
+            },
+            onDismiss = { viewModel.viewEncryptedWithoutPassword() },
+        )
+    }
+
+    if (showEncryptDialog) {
+        EncryptNoteDialog(
+            onConfirm = { password ->
+                showEncryptDialog = false
+                viewModel.encryptNote(password)
+            },
+            onDismiss = { showEncryptDialog = false },
+        )
+    }
+
+    if (showDecryptConfirm) {
+        DecryptNoteConfirmDialog(
+            onConfirm = {
+                showDecryptConfirm = false
+                viewModel.decryptNotePermanently()
+            },
+            onDismiss = { showDecryptConfirm = false },
         )
     }
 }

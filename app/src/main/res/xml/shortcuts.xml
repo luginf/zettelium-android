@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Raccourci STATIQUE (appui long sur l'icône de l'appli) — un seul, "Nouvelle note",
+    demande utilisateur explicite. Les raccourcis DYNAMIQUES (une note favorite chacun,
+    voir NoteFavoritesStore) sont gérés à part, en code, par NoteShortcuts.kt — pas
+    déclarables statiquement puisqu'ils dépendent des favoris de l'utilisateur.
+    L'action `com.zettelium.app.shortcut.NEW_NOTE` est interprétée par MainActivity
+    (voir MainActivity.resolveDeepLink) pour ouvrir directement le dialogue "Nouvelle
+    note" dans le dépôt primaire, sans extra à fournir ici (contrairement aux raccourcis
+    dynamiques, dont le dépôt cible est connu au moment de leur création).
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_note"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_new_note"
+        android:shortcutShortLabel="@string/browser_new_note_desc"
+        android:shortcutLongLabel="@string/browser_new_note_title">
+        <intent
+            android:action="com.zettelium.app.shortcut.NEW_NOTE"
+            android:targetPackage="com.zettelium.app"
+            android:targetClass="com.zettelium.app.MainActivity" />
+    </shortcut>
+</shortcuts>

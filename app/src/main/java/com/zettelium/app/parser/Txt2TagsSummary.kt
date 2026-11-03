@@ -18,6 +18,7 @@ fun plainText(inlines: List<Inline>): String = buildString {
             is TaggedInline -> append(inline.text)
             is Link -> append(plainText(inline.label))
             is ZkLink -> append(inline.target)
+            is HashTag -> append("#" + inline.name)
             is Image -> append(inline.path)
         }
     }

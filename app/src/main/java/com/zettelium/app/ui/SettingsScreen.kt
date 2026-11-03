@@ -2,6 +2,9 @@ package com.zettelium.app.ui
 
 import android.app.Application
 import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,7 +14,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -40,6 +51,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +65,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.zettelium.app.R
+import com.zettelium.app.data.AppDatabase
 import com.zettelium.app.data.storage.AppLanguage
 import com.zettelium.app.data.storage.AppSettings
 import com.zettelium.app.data.storage.ThemeMode
@@ -99,19 +112,59 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
     val idGenerationFormat by settings.idGenerationFormat
     val noteExtensions by settings.noteExtensions
     val noteExtensionsFilterDisabled by settings.noteExtensionsFilterDisabled
+    val searchAccentSensitive by settings.searchAccentSensitive
     val editorFontFamily by settings.editorFontFamily
     val editorFontSizeSp by settings.editorFontSizeSp
     val editorMarginHorizontalDp by settings.editorMarginHorizontalDp
     val editorMarginVerticalDp by settings.editorMarginVerticalDp
     val editorLineSpacing by settings.editorLineSpacing
+    val previewFontFamily by settings.previewFontFamily
+    val previewFontSizeSp by settings.previewFontSizeSp
+    val previewHeadingScale by settings.previewHeadingScale
+    val previewLineSpacing by settings.previewLineSpacing
+    val previewMarginHorizontalDp by settings.previewMarginHorizontalDp
+    val previewTextIndentDp by settings.previewTextIndentDp
+    val previewHeadingSpacingDp by settings.previewHeadingSpacingDp
     val editorColorScheme by settings.editorColorScheme
     val customEditorSchemes by settings.customEditorSchemes
     val appLanguage by settings.appLanguage
+    val globalPluginsRepositoryId by settings.globalPluginsRepositoryId
+    val repositories by remember { AppDatabase.getInstance(application).repositoryDao().observeAll() }
+        .collectAsState(initial = emptyList())
     var showFontMenu by remember { mutableStateOf(false) }
+    var showPreviewFontMenu by remember { mutableStateOf(false) }
+    var customFonts by remember { mutableStateOf(CustomFonts.list(application)) }
+    var importTargetIsPreview by remember { mutableStateOf(false) }
+    val importFontLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val name = CustomFonts.import(application, uri)
+        if (name == null) {
+            Toast.makeText(application, R.string.settings_font_import_failed, Toast.LENGTH_LONG).show()
+        } else {
+            customFonts = CustomFonts.list(application)
+            if (importTargetIsPreview) settings.setPreviewFontFamily(CustomFonts.familyName(name))
+            else settings.setEditorFontFamily(CustomFonts.familyName(name))
+        }
+    }
+    fun deleteCustomFont(fileName: String) {
+        CustomFonts.delete(application, fileName)
+        customFonts = CustomFonts.list(application)
+        if (settings.editorFontFamily.value == CustomFonts.familyName(fileName)) settings.setEditorFontFamily("monospace")
+        if (settings.previewFontFamily.value == CustomFonts.familyName(fileName)) settings.setPreviewFontFamily("")
+    }
+    @Composable
+    fun fontLabel(family: String): String = when {
+        family.isEmpty() -> stringResource(R.string.settings_preview_font_default)
+        family.startsWith(CustomFonts.PREFIX) -> CustomFonts.label(family.removePrefix(CustomFonts.PREFIX))
+        else -> EDITOR_FONTS.find { it.familyName == family }?.let { stringResource(it.labelRes) } ?: family
+    }
     var showThemeMenu by remember { mutableStateOf(false) }
     var showLanguageMenu by remember { mutableStateOf(false) }
+    var showGlobalPluginsMenu by remember { mutableStateOf(false) }
 
+    // Insets du bas gérés par le contenu défilant (padding de fin, voir `windowInsetsPadding`).
     Scaffold(
+        contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal),
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
@@ -139,7 +192,9 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 8.dp)
-                .imePadding(),
+                // Fin du contenu défilant : hauteur du clavier s'il est ouvert (il englobe la barre
+                // de navigation), sinon celle de la barre de navigation - jamais les deux.
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
         ) {
             // --- Thème : mode (système/clair/sombre), couleur dynamique, palette de
             // l'éditeur + modification des couleurs — tout ce qui touche à
@@ -274,26 +329,18 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 Box {
                     TextButton(onClick = { showFontMenu = true }) {
                         Text(
-                            EDITOR_FONTS.find { it.familyName == editorFontFamily }
-                                ?.let { stringResource(it.labelRes) }
-                                ?: editorFontFamily,
+                            fontLabel(editorFontFamily),
                         )
                     }
                     DropdownMenu(expanded = showFontMenu, onDismissRequest = { showFontMenu = false }) {
-                        EDITOR_FONTS.forEach { font ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(font.labelRes)) },
-                                leadingIcon = {
-                                    if (font.familyName == editorFontFamily) {
-                                        Icon(Icons.Filled.Check, contentDescription = null)
-                                    }
-                                },
-                                onClick = {
-                                    settings.setEditorFontFamily(font.familyName)
-                                    showFontMenu = false
-                                },
-                            )
-                        }
+                        FontMenuItems(
+                            selected = editorFontFamily,
+                            includeDefault = false,
+                            customFonts = customFonts,
+                            onSelect = { settings.setEditorFontFamily(it); showFontMenu = false },
+                            onImport = { showFontMenu = false; importTargetIsPreview = false; importFontLauncher.launch(arrayOf("*/*")) },
+                            onDelete = { deleteCustomFont(it) },
+                        )
                     }
                 }
             }
@@ -302,7 +349,6 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 value = editorFontSizeSp,
                 min = MIN_FONT_SIZE_SP,
                 max = MAX_FONT_SIZE_SP,
-                unit = "sp",
                 onChange = { settings.setEditorFontSizeSp(it) },
             )
             IntStepperRow(
@@ -311,7 +357,6 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 min = MIN_MARGIN_DP,
                 max = MAX_MARGIN_DP,
                 step = MARGIN_STEP_DP,
-                unit = "dp",
                 onChange = { settings.setEditorMarginHorizontalDp(it) },
             )
             IntStepperRow(
@@ -320,7 +365,6 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 min = MIN_MARGIN_DP,
                 max = MAX_MARGIN_DP,
                 step = MARGIN_STEP_DP,
-                unit = "dp",
                 onChange = { settings.setEditorMarginVerticalDp(it) },
             )
             FloatStepperRow(
@@ -359,6 +403,85 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 }
                 Switch(checked = keepScreenOnEnabled, onCheckedChange = { settings.setKeepScreenOnEnabled(it) })
             }
+
+            // --- Aperçu : rendu de la prévisualisation, indépendant de l'éditeur.
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            Text(
+                stringResource(R.string.settings_preview_header),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                Text(stringResource(R.string.settings_font), style = MaterialTheme.typography.bodyLarge)
+                Box {
+                    TextButton(onClick = { showPreviewFontMenu = true }) {
+                        Text(
+                            fontLabel(previewFontFamily),
+                        )
+                    }
+                    DropdownMenu(expanded = showPreviewFontMenu, onDismissRequest = { showPreviewFontMenu = false }) {
+                        FontMenuItems(
+                            selected = previewFontFamily,
+                            includeDefault = true,
+                            customFonts = customFonts,
+                            onSelect = { settings.setPreviewFontFamily(it); showPreviewFontMenu = false },
+                            onImport = { showPreviewFontMenu = false; importTargetIsPreview = true; importFontLauncher.launch(arrayOf("*/*")) },
+                            onDelete = { deleteCustomFont(it) },
+                        )
+                    }
+                }
+            }
+            IntStepperRow(
+                label = stringResource(R.string.settings_font_size),
+                value = previewFontSizeSp,
+                min = MIN_FONT_SIZE_SP,
+                max = MAX_FONT_SIZE_SP,
+                onChange = { settings.setPreviewFontSizeSp(it) },
+            )
+            FloatStepperRow(
+                label = stringResource(R.string.settings_preview_heading_scale),
+                value = previewHeadingScale,
+                min = MIN_HEADING_SCALE,
+                max = MAX_HEADING_SCALE,
+                step = LINE_SPACING_STEP,
+                onChange = { settings.setPreviewHeadingScale(it) },
+            )
+            FloatStepperRow(
+                label = stringResource(R.string.settings_line_spacing),
+                value = previewLineSpacing,
+                min = MIN_LINE_SPACING,
+                max = MAX_LINE_SPACING,
+                step = LINE_SPACING_STEP,
+                onChange = { settings.setPreviewLineSpacing(it) },
+            )
+            IntStepperRow(
+                label = stringResource(R.string.settings_margin_horizontal),
+                value = previewMarginHorizontalDp,
+                min = MIN_MARGIN_DP,
+                max = MAX_MARGIN_DP,
+                step = MARGIN_STEP_DP,
+                onChange = { settings.setPreviewMarginHorizontalDp(it) },
+            )
+            IntStepperRow(
+                label = stringResource(R.string.settings_preview_text_indent),
+                value = previewTextIndentDp,
+                min = MIN_MARGIN_DP,
+                max = MAX_MARGIN_DP,
+                step = MARGIN_STEP_DP,
+                onChange = { settings.setPreviewTextIndentDp(it) },
+            )
+            IntStepperRow(
+                label = stringResource(R.string.settings_preview_heading_spacing),
+                value = previewHeadingSpacingDp,
+                min = 0,
+                max = 64,
+                step = 2,
+                onChange = { settings.setPreviewHeadingSpacingDp(it) },
+            )
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             Row(
@@ -430,6 +553,30 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             Text(
+                stringResource(R.string.settings_search_header),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settings_search_accent_sensitive), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.settings_search_accent_sensitive_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Switch(
+                    checked = searchAccentSensitive,
+                    onCheckedChange = { settings.setSearchAccentSensitive(it) },
+                )
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            Text(
                 stringResource(R.string.settings_zettelkasten_header),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -485,6 +632,52 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                     )
                 }
             }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            Text(
+                stringResource(R.string.settings_plugins_header),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settings_plugins_global_repo_label), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.settings_plugins_global_repo_help),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                val noneLabel = stringResource(R.string.settings_plugins_global_repo_none)
+                Box {
+                    TextButton(onClick = { showGlobalPluginsMenu = true }) {
+                        Text(repositories.find { it.id == globalPluginsRepositoryId }?.displayName ?: noneLabel)
+                    }
+                    DropdownMenu(expanded = showGlobalPluginsMenu, onDismissRequest = { showGlobalPluginsMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(noneLabel) },
+                            leadingIcon = { if (globalPluginsRepositoryId == null) Icon(Icons.Filled.Check, contentDescription = null) },
+                            onClick = {
+                                settings.setGlobalPluginsRepositoryId(null)
+                                showGlobalPluginsMenu = false
+                            },
+                        )
+                        repositories.forEach { repo ->
+                            DropdownMenuItem(
+                                text = { Text(repo.displayName) },
+                                leadingIcon = { if (globalPluginsRepositoryId == repo.id) Icon(Icons.Filled.Check, contentDescription = null) },
+                                onClick = {
+                                    settings.setGlobalPluginsRepositoryId(repo.id)
+                                    showGlobalPluginsMenu = false
+                                },
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -514,7 +707,7 @@ private fun IntStepperRow(label: String, value: Int, min: Int, max: Int, step: I
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(end = 8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(enabled = value > min, onClick = { onChange((value - step).coerceAtLeast(min)) }) {
                 Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.action_decrease))
@@ -550,7 +743,7 @@ private fun FloatStepperRow(label: String, value: Float, min: Float, max: Float,
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(end = 8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(
                 enabled = value > min,
@@ -572,6 +765,42 @@ private fun FloatStepperRow(label: String, value: Float, min: Float, max: Float,
     }
 }
 
+/** Entrées du menu de police : [Par défaut], polices génériques, polices importées (avec suppression), import. */
+@Composable
+private fun FontMenuItems(
+    selected: String,
+    includeDefault: Boolean,
+    customFonts: List<String>,
+    onSelect: (String) -> Unit,
+    onImport: () -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    @Composable
+    fun entry(label: String, family: String, trailing: (@Composable () -> Unit)? = null) {
+        DropdownMenuItem(
+            text = { Text(label) },
+            leadingIcon = { if (family == selected) Icon(Icons.Filled.Check, contentDescription = null) },
+            trailingIcon = trailing,
+            onClick = { onSelect(family) },
+        )
+    }
+    if (includeDefault) entry(stringResource(R.string.settings_preview_font_default), "")
+    EDITOR_FONTS.forEach { entry(stringResource(it.labelRes), it.familyName) }
+    customFonts.forEach { fileName ->
+        entry(CustomFonts.label(fileName), CustomFonts.familyName(fileName)) {
+            IconButton(onClick = { onDelete(fileName) }) {
+                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.settings_font_delete_desc))
+            }
+        }
+    }
+    HorizontalDivider()
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.settings_font_import)) },
+        leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
+        onClick = onImport,
+    )
+}
+
 /** Pastille de couleur pour l'aperçu sombre/clair du thème d'éditeur sélectionné — porté de `SchemePreviewSwatch` (writhdeck-android/SettingsScreen.kt). */
 @Composable
 private fun SchemePreviewSwatch(hex: String) {
@@ -586,7 +815,7 @@ private fun SchemePreviewSwatch(hex: String) {
     Box(Modifier.size(18.dp).background(color).border(0.5.dp, Color.Gray.copy(alpha = 0.4f)))
 }
 
-private const val DEFAULT_ID_PATTERN_HINT = "\\d{14}"
+private const val DEFAULT_ID_PATTERN_HINT = "id\\d{8}x\\d{6}|\\d{14}"
 private const val MIN_FONT_SIZE_SP = 10
 private const val MAX_FONT_SIZE_SP = 32
 private const val MIN_MARGIN_DP = 0
@@ -595,3 +824,5 @@ private const val MARGIN_STEP_DP = 4
 private const val MIN_LINE_SPACING = 0.8f
 private const val MAX_LINE_SPACING = 3.0f
 private const val LINE_SPACING_STEP = 0.1f
+private const val MIN_HEADING_SCALE = 0.5f
+private const val MAX_HEADING_SCALE = 3.0f

@@ -1,5 +1,6 @@
 package com.zettelium.app.ui
 
+import com.zettelium.app.parser.Txt2TagsChecklist
 import com.zettelium.app.parser.Txt2TagsRegexes
 
 /**
@@ -97,4 +98,109 @@ object EditorFormatting {
         val cursor = lineStart + newLine.length
         return Triple(newText, cursor, cursor)
     }
+
+    private data class ListMarker(val prefix: String, val content: String)
+
+    /** Reconnaît une ligne de liste txt2tags (`-`/`+`/`:`) et sépare son marqueur (indent
+     *  compris) de son contenu — réutilisé par [continueListOnNewline]. `null` si [line]
+     *  n'est pas un item de liste. Essaie d'abord la grammaire d'OUVERTURE du parseur
+     *  ([Txt2TagsRegexes.list]/`numlist`/`deflist`, qui exige un contenu non vide après le
+     *  marqueur), puis [Txt2TagsRegexes.listClose] (marqueur seul, sans contenu — la même
+     *  regex que le parseur utilise pour repérer la fin d'une liste) : sans ce second essai,
+     *  une ligne "- " vide ne serait reconnue comme item de liste par aucune des trois
+     *  premières regex (leur lookahead exige un caractère non-espace après le marqueur), donc
+     *  jamais comme un item à la fois "liste" ET "vide" — cassant la sortie de liste sur item
+     *  vide de [continueListOnNewline]. */
+    private fun listMarkerOf(line: String): ListMarker? {
+        Txt2TagsRegexes.list.find(line)?.let { m ->
+            return ListMarker(line.substring(0, m.range.last + 1), line.substring(m.range.last + 1).trim())
+        }
+        Txt2TagsRegexes.numlist.find(line)?.let { m ->
+            return ListMarker(line.substring(0, m.range.last + 1), line.substring(m.range.last + 1).trim())
+        }
+        Txt2TagsRegexes.deflist.find(line)?.let { m ->
+            return ListMarker("${m.groupValues[1]}: ", m.groupValues[3].trim())
+        }
+        Txt2TagsRegexes.listClose.find(line)?.let { m ->
+            val marker = m.groupValues[2]
+            return ListMarker("${m.groupValues[1]}$marker ", "")
+        }
+        return null
+    }
+
+    /**
+     * Continuation automatique du marqueur de liste à l'Entrée : [text]/[cursor] = texte et
+     * position du curseur juste APRÈS l'insertion d'un unique "\n" par l'utilisateur (voir
+     * `EditorScreen`, `TextWatcher.onTextChanged` — ne doit être appelé que pour une frappe
+     * Entrée isolée, jamais un collage multi-lignes). Si la ligne qui vient de se terminer
+     * est un item de liste NON VIDE, reconduit le même marqueur (indent/type identiques) sur
+     * la nouvelle ligne ; si elle ne contenait QUE le marqueur (item vide), le retire au lieu
+     * de le reconduire — convention "ligne vide = sortir de la liste" (Notion, Markor, etc.),
+     * plutôt que d'empiler des marqueurs vides indéfiniment. `null` si la ligne précédente
+     * n'était pas un item de liste (rien à faire, laisser le "\n" tel quel).
+     *
+     * Cas particulier des cases à cocher (`- [ ] tâche`, [Txt2TagsChecklist]) — demande
+     * utilisateur explicite : continuer un item non ordonné qui EST une case à cocher insère
+     * une case FRAÎCHE (toujours décochée, `"[ ] "`) sur la ligne suivante plutôt que de
+     * répéter juste `"- "` (qui perdrait la convention case à cocher dès le deuxième item) ;
+     * un item "vide" au sens de la sortie de liste devient alors "case sans libellé" plutôt
+     * que "rien après le marqueur". Restreint aux listes non ordonnées (marqueur `-`) — même
+     * restriction que le rendu preview (`PreviewScreen.checkboxOf`), une liste numérotée/de
+     * définition n'a pas vocation à porter des cases.
+     */
+    fun continueListOnNewline(text: String, cursor: Int): Pair<String, Int>? {
+        if (cursor <= 0 || text.getOrNull(cursor - 1) != '\n') return null
+        val prevLineEnd = cursor - 1
+        val prevLineStart = text.lastIndexOf('\n', prevLineEnd - 1) + 1
+        val marker = listMarkerOf(text.substring(prevLineStart, prevLineEnd)) ?: return null
+        val isUnordered = marker.prefix.dropLast(1).lastOrNull() == '-'
+        val checkbox = if (isUnordered) Txt2TagsChecklist.parseCheckbox(marker.content) else null
+        val isEmpty = if (checkbox != null) checkbox.second.isEmpty() else marker.content.isEmpty()
+        return if (isEmpty) {
+            (text.substring(0, prevLineStart) + text.substring(cursor)) to prevLineStart
+        } else {
+            val insertion = if (checkbox != null) marker.prefix + "[ ] " else marker.prefix
+            (text.substring(0, cursor) + insertion + text.substring(cursor)) to (cursor + insertion.length)
+        }
+    }
+
+    private const val LIST_INDENT_UNIT = "  "
+    private val LIST_MARKER_LINE = Regex("""^( *)([-+:]) """)
+
+    private fun transformListLines(
+        text: String,
+        selStart: Int,
+        selEnd: Int,
+        transform: (line: String, indent: String) -> String,
+    ): Triple<String, Int, Int> {
+        val start = minOf(selStart, selEnd)
+        val end = maxOf(selStart, selEnd)
+        val lineStart = text.lastIndexOf('\n', start - 1) + 1
+        val lineEndSearch = text.indexOf('\n', end)
+        val lineEnd = if (lineEndSearch == -1) text.length else lineEndSearch
+        val block = text.substring(lineStart, lineEnd)
+        val newLines = block.split("\n").map { line ->
+            val match = LIST_MARKER_LINE.find(line)
+            if (match != null) transform(line, match.groupValues[1]) else line
+        }
+        val newBlock = newLines.joinToString("\n")
+        val newText = text.substring(0, lineStart) + newBlock + text.substring(lineEnd)
+        val delta = newBlock.length - block.length
+        return Triple(newText, lineStart, (lineEnd + delta).coerceAtLeast(lineStart))
+    }
+
+    /** Ajoute [LIST_INDENT_UNIT] avant le marqueur de chaque ligne de liste (`-`/`+`/`:`)
+     *  couverte par la sélection — fait descendre l'item d'un niveau d'imbrication sans
+     *  retaper les espaces à la main. Les lignes qui ne sont pas des items de liste sont
+     *  laissées telles quelles (pas d'indentation générique de paragraphe). */
+    fun indentListLines(text: String, selStart: Int, selEnd: Int): Triple<String, Int, Int> =
+        transformListLines(text, selStart, selEnd) { line, _ -> LIST_INDENT_UNIT + line }
+
+    /** Retire jusqu'à [LIST_INDENT_UNIT] d'espaces en tête de chaque ligne de liste
+     *  sélectionnée — fait remonter l'item d'un niveau ; sans effet sur une ligne déjà à la
+     *  racine (indent 0) ou qui n'est pas un item de liste. */
+    fun dedentListLines(text: String, selStart: Int, selEnd: Int): Triple<String, Int, Int> =
+        transformListLines(text, selStart, selEnd) { line, indent ->
+            line.substring(minOf(indent.length, LIST_INDENT_UNIT.length))
+        }
 }

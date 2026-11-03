@@ -46,6 +46,13 @@ zettelium/
             LinkRepair.kt             -- réparation des liens [[ancienNom|id]] obsolètes
             AppSettings.kt            -- réglages globaux (SharedPreferences) : thème, couleur dynamique, autosave, motif ID
             BackupManager.kt          -- copie horodatée manuelle d'une note dans <dépôt>/backups/ (SAF)
+            NoteCursorStore.kt / NoteFavoritesStore.kt -- état par-note (curseur/favori), clé = URI
+                                         SAF, SharedPreferences + miroir durable via DurableConfigSync
+            NoteShortcuts.kt           -- raccourcis d'application (statique "Nouvelle note" +
+                                         dynamiques par favori), résolution des Intent de lancement
+        crypto/
+          NoteCrypto.kt              -- notes chiffrées façon QOwnNotes (qon-crypto: 2) : détection,
+                                         (dé)chiffrement AES-256-CBC/PKCS7 + HMAC-SHA1, PBKDF2 maison
         parser/
           Txt2TagsRegexes.kt   -- port de regexes.py (txt2tags3_mod) : banque de regex,
                                    source de vérité unique de la syntaxe (parseur + éditeur)
@@ -99,7 +106,13 @@ zettelium/
 | Couleur d'identification par dépôt | `Repository.colorTag` (Room) + `ui/RepositoryColorTag.kt` (palette/parsing/contraste) + sélecteur dans `RepositoryPickerScreen.kt`, teinte la barre d'appli de `BrowserScreen.kt` |
 | Sauvegarde manuelle horodatée | `data/storage/BackupManager.kt` (SAF, `<dépôt>/backups/`) + action dans le menu de `EditorScreen.kt` |
 | Table des matières | `parser/Txt2TagsToc.kt` (scan, mêmes regex que le parseur) + `ui/TocPanel.kt` (feuille modale) — navigation via `FlingEditText.setSelection` (édition) ou `LazyListState.animateScrollToItem` (aperçu) |
+| Notes chiffrées (compatibilité QOwnNotes) | `crypto/NoteCrypto.kt` (pur, détection/format/(dé)chiffrement) + `ui/EditorViewModel.kt` (`EditorState.PasswordRequired`/`Loaded.isEncrypted`, mot de passe en RAM seulement) + `ui/EditorDialogs.kt` (`NotePasswordDialog`/`EncryptNoteDialog`/`DecryptNoteConfirmDialog`) |
+| Recherche depuis la page d'accueil | `ui/RepositoryPickerScreen.kt` (icône, sans dépôt ambiant) → `SearchScreen(repositoryId = null, ...)`, portée forcée "tous les dépôts" |
+| Favoris (clic long, comme renommer) | `data/storage/NoteFavoritesStore.kt` (clé = URI SAF) + `ui/BrowserScreen.kt` (étoile + menu du clic long) — rekey sur renommage/déplacement dans `BrowserViewModel`/`EditorViewModel` |
+| Raccourcis d'application | `data/storage/NoteShortcuts.kt` (statique "Nouvelle note" via `res/xml/shortcuts.xml` + dynamiques par favori via `ShortcutManagerCompat`) + `MainActivity` (`launchMode="singleTask"`, `onNewIntent`) + `AppNavigation` (`PendingDeepLink`, `LaunchedEffect`) |
+| Évaluation d'expressions (menu contextuel, 3 notations) | `ui/MathExprEval.kt` (dispatch par forme : `=` final → infixe, `(` en tête → préfixe, sinon RPN ; `formatResult` met en forme le résultat inséré selon la même classification — `expr = résultat` en préfixe, `expr résultat` en infixe (le `=` y est déjà), `expr\nrésultat` en RPN) → `ui/SExprEval.kt` (préfixe Lisp, pur, port de `~/src/scite/sexpr_eval.lua`) / `ui/RpnEval.kt` (pile, pur) / `ui/InfixEval.kt` (descendant récursif à précédence, pur, `=` final obligatoire) + `ui/EditorScreen.kt` (entrée "Évaluer", visible si sélection non vide) |
 | Langue de l'interface | `data/storage/AppSettings.kt` (`appLanguage`, `AppCompatDelegate.setApplicationLocales`) + `ui/SettingsScreen.kt` — chaînes dans `res/values/strings.xml` (FR, défaut) et `res/values-en/strings.xml` |
+| Listes : continuation auto/liste/case à cocher/indentation | `ui/EditorFormatting.kt` (`continueListOnNewline`/`indentListLines`/`dedentListLines`, pur) + `parser/Txt2TagsChecklist.kt` (`parseCheckbox`/`toggle`/`assignIndices`, pur — convention Zettelium, pas la syntaxe txt2tags) + `ui/PreviewScreen.kt` (`Checkbox` Material3, tap → `EditorViewModel.toggleChecklistItem`) |
 | Navigation, cycle de vie, UI | Kotlin + Jetpack Compose |
 
 ---
@@ -433,6 +446,14 @@ zettelium/
   réellement créé (`DocumentFile.name`) est quand même renvoyé à l'utilisateur
   (snackbar) plutôt que supposé identique au nom demandé, au cas où un
   provider particulier le modifierait quand même.
+- **`DocumentsContract.createDocument`/`DocumentFile.createFile` sur un nom déjà pris** :
+  ni erreur ni écrasement — le `DocumentsProvider` suffixe silencieusement
+  (`photo.jpg` → `photo (1).jpg`) et renvoie l'URI du NOUVEAU fichier créé sous ce nom
+  suffixé. À prendre en compte partout où le nom réellement créé compte (toujours relire
+  `DocumentFile.name`/le nom renvoyé, jamais supposer qu'il est identique au nom demandé) —
+  voir `SafRepositoryAccess.copyFileInto` (sélecteur d'image de l'éditeur, round 55,
+  HISTORY.md), qui s'appuie explicitement sur ce comportement (deux images homonymes
+  copiées dans le même dossier ne doivent jamais s'écraser l'une l'autre).
 - **Documentation continue** : toute décision non triviale prise en cours
   d'implémentation doit être ajoutée à `CLAUDE.md` (si structurante) ou à ce
   fichier (si c'est une convention/pattern de code). Ne pas laisser la
@@ -547,6 +568,35 @@ zettelium/
   --key-pass pass:android --ks-key-alias androiddebugkey <apk>` avant
   `adb install` (nécessite `adb uninstall` d'abord si un build debug est
   déjà installé — signatures différentes, incompatible avec `-r`).
+- **Notes chiffrées (`crypto/NoteCrypto.kt`, format `qon-crypto: 2`) : PBKDF2-
+  HMAC-SHA1 réimplémenté à la main, pas `SecretKeyFactory.getInstance(
+  "PBKDF2WithHmacSHA1")`** — ce dernier prend le mot de passe en `char[]`
+  (API `PBEKeySpec`), et la conversion char[]→octets qu'un provider JCE
+  applique en interne pour un mot de passe non-ASCII (accents) n'est pas
+  garantie identique à l'UTF-8 utilisé par Qt/Botan côté QOwnNotes
+  (`QString::toStdString()`). L'implémentation manuelle (RFC 8018, via
+  `javax.crypto.Mac` "HmacSHA1") encode le mot de passe en UTF-8
+  explicitement, éliminant cette ambiguïté — décision prise en traduisant
+  `botanwrapper.cpp` (`EncryptV2`/`DecryptV2`), pas vérifiée empiriquement
+  faute de note QOwnNotes réelle chiffrée avec un mot de passe accentué
+  disponible pour ce test. `AES/CBC/PKCS5Padding` (JCE) est en revanche
+  bien équivalent à `AES-256-CBC-PKCS7` (Botan) — PKCS5/PKCS7 ne diffèrent
+  que par nom pour un bloc de 16 octets.
+- **`NoteCrypto.buildDecryptedText` n'est PAS un aller-retour parfait sur les
+  espacements** : QOwnNotes insère toujours une ligne vide séparatrice avant
+  le commentaire d'avertissement à l'encryption (`encryptNoteText`), et son
+  retrait au déchiffrement n'en efface qu'une — une ligne vide
+  supplémentaire par rapport au texte original avant chiffrement subsiste
+  après un cycle chiffrer→déchiffrer. Vérifié fidèle à
+  `Note::getDecryptedNoteText` (note.cpp) telle qu'elle existe réellement
+  dans QOwnNotes (pas une régression de la traduction Kotlin) — voir
+  `NoteCryptoTest` pour le comportement exact attendu.
+- **Le mot de passe de note chiffrée n'est jamais persisté** (ni
+  `SharedPreferences`, ni Room, ni `DurableConfigSync`) — gardé en RAM dans
+  un champ privé d'`EditorViewModel` (`cryptoPassword`, hors de
+  `EditorState` pour ne jamais apparaître dans un `toString()`/log
+  accidentel), redemandé à chaque ouverture de note. Décision utilisateur
+  explicite (pas de compromis "mémorisé pour la session").
 
 ---
 
@@ -605,6 +655,8 @@ zettelium/
 
 ## Sources externes utilisées comme référence de portage
 
+- `~/src/scite/sexpr_eval.lua` — algorithme (tokenizer/parser/évaluateur) de
+  `ui/SExprEval.kt`, port direct de l'extension Lua SciTE vers Kotlin.
 - `../writerdeck/writhdeck-android/` — éditeur virtualisé (`FlingEditText`),
   technique de spans pour la coloration syntaxique, schéma de version daté.
 - `../txt2tags-ports/txt2tags-ports/txt2tags3_mod/` — vocabulaire regex et
@@ -613,3 +665,9 @@ zettelium/
   transposer en tests unitaires Kotlin du parseur.
 - `../qownnotes-scripts/luginf/qownnotes-scripts/zettelkasten/zettelkasten.qml` —
   modèle de génération/détection d'ID et de réparation de liens.
+- `pbek/QOwnNotes` (GitHub, `src/entities/note.cpp` + `src/libraries/botan/botanwrapper.cpp`,
+  fonctions `encryptNoteText`/`decryptEncryptedNoteText`/`EncryptV2`/`DecryptV2`) — format
+  d'enveloppe et primitives exactes des notes chiffrées `qon-crypto: 2`, portées dans
+  `crypto/NoteCrypto.kt`. Pas un dépôt local (contrairement aux autres références de cette
+  liste) : code lu une seule fois via `raw.githubusercontent.com` pour extraire l'algorithme,
+  non gardé comme dépendance de portage continue.
