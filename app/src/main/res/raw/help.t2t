@@ -1,0 +1,61 @@
+= Principe =
+
+Un **dépôt** est un dossier de votre disque. Chaque **note** est un fichier texte : Zettelium n'a pas de base de données, vos fichiers restent lisibles partout.
+
+= Dépôts et notes =
+
+- Accueil : + ajoute un dossier. Le retirer de la liste ne supprime aucun fichier. Le menu ⋮ d'un dépôt donne aussi ses options.
+- Dans un dépôt : trier, rechercher, rafraîchir, + pour une nouvelle note.
+- Menu ⋮ du dépôt : renommer, réparer les liens, extension dans les liens, couleur, réglages, aide, retirer.
+- Appui long sur une note : renommer, déplacer, dupliquer, nouvelle note, supprimer. L'étoile la met en favori.
+
+= Écrire =
+
+- La disquette enregistre. La sauvegarde automatique s'active dans les réglages.
+- L'oeil bascule l'aperçu. Les cases à cocher y sont cliquables.
+- Appui long sur le texte : titres, gras, italique, listes, indentation, date, calcul, correcteur.
+- Menu ⋮ : annuler, rétablir, rechercher, ID et liens, image, favori, renommer, greffons, chiffrement, sauvegardes, écran allumé, réglages, aide.
+
+= Syntaxe =
+
+```
+= Titre =          == Sous-titre ==     (aussi # Titre)
+**gras**  //italique//  __souligné__  --barré--
+- liste            + liste numérotée
+- [ ] à faire      - [x] fait
+% commentaire
+#etiquette
+[[nom-de-note|id20261128x120000]]
+![légende](image.png)
+```
+
+Un bloc de code est entouré de trois accents graves.
+
+= Zettelkasten =
+
+- Un **ID** identifie une note, même renommée. Menu ⋮, "Insérer un ID Zettelkasten".
+- Menu ⋮, "Insérer un lien Zettelkasten". Le lien pointe vers l'ID de la note choisie.
+- Suivre un lien : le toucher dans l'aperçu (appui long pour un nouvel onglet), ou le sélectionner dans le texte.
+- L'icône en arbre montre les notes qui pointent vers celle-ci.
+- Après des renommages, "Réparer les liens" remet les noms à jour.
+
+= Calcul =
+
+Sélectionnez puis, dans le menu de sélection, "Évaluer" : ``34-12=`` (calculatrice), ``(+ 1 2 3)`` (Lisp), ``34 12 -`` (polonaise inversée).
+
+= Onglets =
+
+En bas de l'écran, 10 au maximum. ✕ ferme, + ouvre une autre note.
+
+= Recherche =
+
+Par nom, contenu ou ``#tag``, plus les notes sans ID, dans ce dépôt ou tous. L'étoile limite aux favoris.
+
+= Greffons =
+
+Des fichiers ``.js`` placés dans le sous-dossier ``plugins/`` du dépôt. Menu ⋮, "Greffons" les liste (Ctrl+G avec un clavier). Les réglages permettent de partager ceux d'un dépôt avec tous les autres.
+
+= Sauvegardes et chiffrement =
+
+- "Créer une sauvegarde" copie la note enregistrée dans le sous-dossier ``backups/``.
+- Le chiffrement est compatible avec QOwnNotes. Un mot de passe perdu ne se récupère pas.

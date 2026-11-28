@@ -26,7 +26,7 @@ enum class NoteSortOrder { NAME, LAST_MODIFIED }
  * "Système" (suit la langue de l'appareil). D'autres langues s'ajouteront
  * ici plus tard (liste volontairement ouverte, pas figée par design).
  */
-enum class AppLanguage(val tag: String?) { SYSTEM(null), FRENCH("fr"), ENGLISH("en") }
+enum class AppLanguage(val tag: String?) { SYSTEM(null), FRENCH("fr"), ENGLISH("en"), SPANISH("es"), GERMAN("de") }
 
 /**
  * Réglages applicatifs globaux, sans portée par dépôt (thème, couleur
@@ -110,7 +110,9 @@ class AppSettings private constructor(context: Context) {
     )
         private set
 
-    var dynamicColorEnabled = mutableStateOf(prefs.getBoolean(KEY_DYNAMIC_COLOR, true))
+    var dynamicColorEnabled = mutableStateOf(
+        prefs.getBoolean(KEY_DYNAMIC_COLOR, (prefs.getString(KEY_EDITOR_SCHEME, null) ?: "material") == "material"),
+    )
         private set
 
     // Défaut à `false` (pas `true`) : un retour d'usage réel a montré que la sauvegarde
@@ -320,6 +322,28 @@ class AppSettings private constructor(context: Context) {
 
     fun clearLastOpenedNote() {
         prefs.edit().remove(KEY_LAST_NOTE_REPO_ID).remove(KEY_LAST_NOTE_URI).remove(KEY_LAST_NOTE_NAME).apply()
+    }
+
+    /** Au lancement : `"last_note"` (défaut), `"last_repo"` ou `"home"`. */
+    var startupMode = mutableStateOf(prefs.getString(KEY_STARTUP_MODE, null) ?: "last_note")
+        private set
+
+    fun setStartupMode(mode: String) {
+        startupMode.value = mode
+        prefs.edit().putString(KEY_STARTUP_MODE, mode).apply()
+        scheduleDurableExport()
+    }
+
+    fun lastRepositoryId(): Long? = prefs.getLong(KEY_LAST_REPOSITORY_ID, -1L).takeIf { it != -1L }
+
+    fun setLastRepositoryId(id: Long) {
+        prefs.edit().putLong(KEY_LAST_REPOSITORY_ID, id).apply()
+    }
+
+    /** Choix explicite d'une palette : les couleurs dynamiques, qui la masqueraient, sont coupées. */
+    fun choosePalette(schemeKey: String) {
+        setEditorColorScheme(schemeKey)
+        setDynamicColorEnabled(false)
     }
 
     fun setGlobalPluginsRepositoryId(id: Long?) {
@@ -607,6 +631,8 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_LAST_NOTE_REPO_ID = "last_note_repository_id"
         private const val KEY_LAST_NOTE_URI = "last_note_uri"
         private const val KEY_LAST_NOTE_NAME = "last_note_name"
+        private const val KEY_STARTUP_MODE = "startup_mode"
+        private const val KEY_LAST_REPOSITORY_ID = "last_repository_id"
         const val DEFAULT_NOTE_EXTENSIONS = "txt, t2t, md"
         private val DEFAULT_NOTE_EXTENSIONS_LIST = listOf(".txt", ".t2t", ".md")
 

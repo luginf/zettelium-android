@@ -571,10 +571,53 @@ class EditorViewModel(
                     val clipboard = app.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                     effectiveSelection = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(app)?.toString().orEmpty()
                 }
-                com.zettelium.app.plugin.PluginHost.runAction(source, current.content, cursor, effectiveSelection, choice, java.util.Locale.getDefault().language)
+                com.zettelium.app.plugin.PluginHost.runAction(source, current.content, cursor, effectiveSelection, choice, java.util.Locale.getDefault().language, fileName.substringBeforeLast('.'))
             }
             onResult(result)
         }
+    }
+
+    /** Nom libre proposé pour la nouvelle note d'un greffon, dans le dossier de la note ouverte. */
+    fun proposeNoteName(name: String, onResult: (String) -> Unit) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val free = withContext(Dispatchers.IO) {
+                val (access, _, parentId) = currentFolder() ?: return@withContext name
+                com.zettelium.app.plugin.freeNoteName(name, access.childNames(parentId), AppSettings.getInstance(app).noteExtensionsList())
+            }
+            onResult(free)
+        }
+    }
+
+    /** Crée [name] à côté de la note ouverte ; [onResult] reçoit `null` si le nom existe ou en cas d'échec. */
+    fun createSiblingNote(name: String, onResult: (Pair<Uri, String>?, alreadyExists: Boolean) -> Unit) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            var exists = false
+            val created = withContext(Dispatchers.IO) {
+                val (access, folderPath, parentId) = currentFolder() ?: return@withContext null
+                val fileName = com.zettelium.app.plugin.withNoteExtension(name, AppSettings.getInstance(app).noteExtensionsList())
+                // SAF suffixe "(1)" au lieu de refuser un nom pris : vérifier avant.
+                if (fileName.lowercase() in access.childNames(parentId)) {
+                    exists = true
+                    return@withContext null
+                }
+                val uri = access.createNoteFile(fileName, parentId) ?: return@withContext null
+                Indexer(app).indexNote(repositoryId, uri, fileName, content = "", folderPath = folderPath)
+                uri to fileName
+            }
+            onResult(created, exists)
+        }
+    }
+
+    private suspend fun currentFolder(): Triple<SafRepositoryAccess, String, String>? {
+        val app = getApplication<Application>()
+        val database = AppDatabase.getInstance(app)
+        val repository = database.repositoryDao().getById(repositoryId) ?: return null
+        val folderPath = database.noteDao().getByUri(repositoryId, documentUri.toString())?.folderPath ?: ""
+        val access = SafRepositoryAccess(app, Uri.parse(repository.treeUri))
+        val parentId = access.folderDocumentId(folderPath) ?: return null
+        return Triple(access, folderPath, parentId)
     }
 
     /**

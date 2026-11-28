@@ -6,6 +6,21 @@ import org.junit.Test
 
 class PluginOutcomeTest {
     @Test
+    fun `new note output keeps a name and rejects paths`() {
+        assertEquals(PluginOutcome.NewNote("a.b01", 2), parsePluginOutput("N\n2\na.b01"))
+        assertNull(parsePluginOutput("N\n0\n../x"))
+        assertNull(parsePluginOutput("N\n0\n.cache"))
+    }
+
+    @Test
+    fun `free note name bumps the final number`() {
+        val extensions = listOf(".txt", ".md")
+        assertEquals("x03", freeNoteName("x01", setOf("x01.txt", "x02.txt"), extensions))
+        assertEquals("x", freeNoteName("x", setOf("x.txt"), extensions))
+        assertEquals("a.b.txt", withNoteExtension("a.b", extensions))
+    }
+
+    @Test
     fun `text and message outputs are parsed`() {
         assertEquals(PluginOutcome.Replace("a\nb"), parsePluginOutput("T\na\nb"))
         assertEquals(PluginOutcome.Message("rien"), parsePluginOutput("M\nrien"))

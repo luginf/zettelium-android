@@ -19,3 +19,6 @@ keystore.properties
 # Build outputs that may land at repo root (compile_apk_release.sh)
 *.apk
 *.aab
+
+*.idsig
+.claude/

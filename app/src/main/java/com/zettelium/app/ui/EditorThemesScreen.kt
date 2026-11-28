@@ -132,7 +132,7 @@ fun EditorThemesScreen(application: Application, onBack: () -> Unit) {
             allSchemes = EDITOR_COLOR_SCHEMES + customSchemes,
             customSchemeNames = customSchemes.keys,
             activeScheme = activeScheme,
-            onSelect = { settings.setEditorColorScheme(it) },
+            onSelect = { settings.choosePalette(it) },
             onEdit = { name ->
                 val base = customSchemes[name] ?: EDITOR_COLOR_SCHEMES[name] ?: EDITOR_COLOR_SCHEMES.getValue("default")
                 editing = name to base

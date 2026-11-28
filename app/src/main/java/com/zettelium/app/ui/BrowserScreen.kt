@@ -1,5 +1,10 @@
 package com.zettelium.app.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import android.app.Application
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -521,6 +526,8 @@ fun BrowserScreen(
     // l'affichage, plutôt que de laisser l'utilisateur retaper le "+" — même convention
     // que `initialSearchQuery` sur l'écran éditeur (round 24).
     initialShowNewNoteDialog: Boolean = false,
+    onOpenSettings: () -> Unit = {},
+    onOpenHelp: () -> Unit = {},
     viewModel: BrowserViewModel = viewModel(
         factory = BrowserViewModel.Factory(application, repositoryId),
     ),
@@ -532,7 +539,8 @@ fun BrowserScreen(
     val sortOrder by settings.noteSortOrder
     val favoritesFirst by settings.noteSortFavoritesFirst
     var showSortMenu by remember { mutableStateOf(false) }
-    var showOptionsDialog by remember { mutableStateOf(false) }
+    var showOptionsMenu by remember { mutableStateOf(false) }
+    var showOptionsRename by remember { mutableStateOf(false) }
     var showOptionsColorPicker by remember { mutableStateOf(false) }
     var showOptionsRemoveConfirm by remember { mutableStateOf(false) }
     var showNewNoteDialog by remember { mutableStateOf(initialShowNewNoteDialog) }
@@ -677,8 +685,79 @@ fun BrowserScreen(
                     // Bouton "options du dépôt" à l'extrême droite (demande utilisateur) : regroupe
                     // renommer/réparer les liens/préférence d'extension plutôt qu'une icône clé à
                     // molette isolée dont l'intitulé n'était pas explicite.
-                    IconButton(onClick = { showOptionsDialog = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.browser_options_desc))
+                    Box {
+                        IconButton(onClick = { showOptionsMenu = true }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.browser_options_desc))
+                        }
+                        val repository = (state as? BrowserState.Loaded)?.repository
+                        DropdownMenu(expanded = showOptionsMenu && repository != null, onDismissRequest = { showOptionsMenu = false }) {
+                            if (repository != null) {
+                                fun entry(action: () -> Unit): () -> Unit = {
+                                    showOptionsMenu = false
+                                    action()
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.browser_options_rename_repo)) },
+                                    leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                                    onClick = entry { showOptionsRename = true },
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(
+                                                if (viewModel.isRepairingLinks) R.string.browser_options_repairing
+                                                else R.string.browser_options_repair_links,
+                                            ),
+                                        )
+                                    },
+                                    leadingIcon = { Icon(Icons.Filled.Build, contentDescription = null) },
+                                    enabled = !viewModel.isRepairingLinks,
+                                    onClick = entry {
+                                        viewModel.repairLinks { count ->
+                                            coroutineScope.launch {
+                                                snackbarHostState.showSnackbar(
+                                                    if (count > 0) String.format(linksRepairedTemplate, count) else linksUpToDateText,
+                                                )
+                                            }
+                                        }
+                                    },
+                                )
+                                // La case reste dans le menu ouvert, pour voir son nouvel état.
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.browser_options_include_extension)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            if (repository.includeExtensionInLinks) Icons.Filled.CheckBox
+                                            else Icons.Filled.CheckBoxOutlineBlank,
+                                            contentDescription = null,
+                                        )
+                                    },
+                                    onClick = { viewModel.setIncludeExtensionInLinks(!repository.includeExtensionInLinks) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.repo_picker_color_desc)) },
+                                    leadingIcon = { Icon(Icons.Filled.Palette, contentDescription = null) },
+                                    onClick = entry { showOptionsColorPicker = true },
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.settings_title)) },
+                                    leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                                    onClick = entry(onOpenSettings),
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.help_title)) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null) },
+                                    onClick = entry(onOpenHelp),
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.repo_picker_remove_desc)) },
+                                    leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                                    onClick = entry { showOptionsRemoveConfirm = true },
+                                )
+                            }
+                        }
                     }
                     // Unifié avec desktop/web (round "inventaire d'UI comparable") — relit le
                     // dossier courant, rattrape un changement fait hors de l'appli.
@@ -985,30 +1064,29 @@ fun BrowserScreen(
     }
 
     val loadedRepository = (state as? BrowserState.Loaded)?.repository
-    if (showOptionsDialog && loadedRepository != null) {
-        RepositoryOptionsDialog(
-            repository = loadedRepository,
-            isRepairingLinks = viewModel.isRepairingLinks,
-            onRename = { viewModel.renameRepository(it) },
-            onRepairLinks = {
-                viewModel.repairLinks { count ->
-                    coroutineScope.launch {
-                        snackbarHostState.showSnackbar(
-                            if (count > 0) String.format(linksRepairedTemplate, count) else linksUpToDateText,
-                        )
-                    }
-                }
+    if (showOptionsRename && loadedRepository != null) {
+        var nameInput by remember(loadedRepository.id) { mutableStateOf(loadedRepository.displayName) }
+        AlertDialog(
+            onDismissRequest = { showOptionsRename = false },
+            title = { Text(stringResource(R.string.browser_options_rename_repo)) },
+            text = {
+                OutlinedTextField(
+                    value = nameInput,
+                    onValueChange = { nameInput = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.browser_options_repo_name)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             },
-            onToggleIncludeExtension = { viewModel.setIncludeExtensionInLinks(it) },
-            onPickColor = {
-                showOptionsDialog = false
-                showOptionsColorPicker = true
+            confirmButton = {
+                TextButton(enabled = nameInput.isNotBlank(), onClick = {
+                    viewModel.renameRepository(nameInput)
+                    showOptionsRename = false
+                }) { Text(stringResource(R.string.browser_options_rename_desc)) }
             },
-            onRequestRemove = {
-                showOptionsDialog = false
-                showOptionsRemoveConfirm = true
+            dismissButton = {
+                TextButton(onClick = { showOptionsRename = false }) { Text(stringResource(R.string.action_cancel)) }
             },
-            onDismiss = { showOptionsDialog = false },
         )
     }
 
@@ -1038,117 +1116,4 @@ fun BrowserScreen(
             },
         )
     }
-}
-
-/**
- * Options du dépôt (PLAN.md phase 6bis, retour utilisateur) : renommer, réparer les liens
- * Zettelkasten, et choisir si les liens `[[cible|zkId]]` gardent l'extension de fichier.
- */
-@Composable
-private fun RepositoryOptionsDialog(
-    repository: Repository,
-    isRepairingLinks: Boolean,
-    onRename: (String) -> Unit,
-    onRepairLinks: () -> Unit,
-    onToggleIncludeExtension: (Boolean) -> Unit,
-    onPickColor: () -> Unit,
-    onRequestRemove: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var nameInput by remember(repository.id) { mutableStateOf(repository.displayName) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.browser_options_title)) },
-        text = {
-            Column {
-                Text(stringResource(R.string.browser_options_repo_name), style = MaterialTheme.typography.labelLarge)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                ) {
-                    OutlinedTextField(
-                        value = nameInput,
-                        onValueChange = { nameInput = it },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(onClick = { onRename(nameInput) }) {
-                        Icon(Icons.Filled.Save, contentDescription = stringResource(R.string.browser_options_rename_desc))
-                    }
-                }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = !isRepairingLinks, onClick = onRepairLinks)
-                        .padding(vertical = 8.dp),
-                ) {
-                    if (isRepairingLinks) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                    } else {
-                        Icon(Icons.Filled.Build, contentDescription = null)
-                    }
-                    Text(
-                        stringResource(if (isRepairingLinks) R.string.browser_options_repairing else R.string.browser_options_repair_links),
-                        modifier = Modifier.padding(start = 12.dp),
-                    )
-                }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.browser_options_include_extension))
-                        Text(
-                            stringResource(R.string.browser_options_include_extension_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    Switch(checked = repository.includeExtensionInLinks, onCheckedChange = onToggleIncludeExtension)
-                }
-
-                // "Couleur du dépôt"/"Retirer le dépôt" — round "inventaire d'UI comparable",
-                // demande explicite de l'utilisateur : jusqu'ici accessibles seulement depuis le
-                // menu "⋮" par ligne de `RepositoryPickerScreen`, maintenant aussi ici (même
-                // fonctions `ViewModel`, réutilisées via `RepositoryColorPickerDialog`/la même
-                // confirmation que `repo_picker_remove_*`).
-                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().clickable(onClick = onPickColor).padding(vertical = 8.dp),
-                ) {
-                    Icon(Icons.Filled.Palette, contentDescription = null)
-                    Text(stringResource(R.string.repo_picker_color_desc), modifier = Modifier.padding(start = 12.dp))
-                }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().clickable(onClick = onRequestRemove).padding(vertical = 8.dp),
-                ) {
-                    Icon(Icons.Filled.Delete, contentDescription = null)
-                    Text(stringResource(R.string.repo_picker_remove_desc), modifier = Modifier.padding(start = 12.dp))
-                }
-            }
-        },
-        confirmButton = {
-            // Icône de disquette (retour utilisateur explicite, round 10bis) : confirme
-            // visuellement que les options (renommage, extension des liens) sont bien
-            // enregistrées, pas seulement que la boîte de dialogue se ferme.
-            TextButton(onClick = onDismiss) {
-                Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.action_close))
-            }
-        },
-    )
 }

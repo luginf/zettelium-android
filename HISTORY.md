@@ -2831,3 +2831,18 @@ Demande : ouvrir plusieurs notes en même temps. Décisions de l'utilisateur : b
 - Non vérifié sur appareil : `compileDebugKotlin` + `testDebugUnitTest` seulement (le `androidTest` ne compile pas hors ligne ; son appel d'`EditorScreen` a été mis à jour à la main). À confirmer : cohabitation de l'appui long et de la sélection de texte de l'aperçu, saut de mise en page à l'apparition/disparition de la bande avec le clavier, pas de test unitaire de `OpenTabsStore` (dépend de SharedPreferences).
 
 Suite (même jour, après relecture) : la bande reçoit `navigationBarsPadding()` (le `bottomBar` d'un Scaffold edge-to-edge ne reçoit aucun inset) ; entrée "Suivre le lien dans un nouvel onglet" ajoutée au menu `ActionMode` de l'éditeur (le seul appui long de l'aperçu n'est pas accessible en mode édition). Aucun téléphone connecté pendant cette session : rien vérifié sur appareil.
+
+## 2026-11-28 : espagnol et allemand
+
+Ajout de `values-es` et `values-de`, de `AppLanguage.SPANISH/GERMAN`, des deux chaînes d'insertion d'image manquantes en anglais, et correction de l'aide du motif d'ID (ancien défaut annoncé). Compilation et tests unitaires passés, non essayé sur le téléphone.
+
+## 2026-11-29 : report des nouveautés desktop
+
+1. Greffons : 6e paramètre `noteName`, résultat `{newNote:{name,selectStart}}` (même contrat que desktop). Vérifier l'existence avant `createDocument` (SAF suffixe "(1)").
+2. Bouton "Valeur par défaut" sous les deux champs d'ID.
+3. Aide : `res/raw{,-en,-es,-de}/help.t2t` (Android), `src/help.js` (web). À tenir à jour avec les menus.
+4. Menu ⋮ du dépôt déroulant, avec Réglages et Aide. 5. Mode de démarrage (startupMode : last_note, last_repo, home).
+6. Sélecteur d'extension des nouvelles notes (déplace l'extension en tête de liste).
+7. Thème unique (Android ; couleurs dynamiques prioritaires, choisir une palette les coupe ; le web l'avait déjà). 8. Réglages : sous-page "Éditeur et aperçu".
+Compilé, tests unitaires et APK release OK ; RIEN vérifié à l'écran sur téléphone (aucun appareil détecté par adb le 2026-11-29).
+Publication sur https://github.com/luginf/zettelium-android (public, historique réécrit avec l'adresse noreply ; keystore et fichiers locaux exclus).

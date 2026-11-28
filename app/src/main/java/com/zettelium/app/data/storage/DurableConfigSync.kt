@@ -88,6 +88,7 @@ object DurableConfigSync {
             "autosave_enabled" to settings.autosaveEnabled.value.toString(),
             "keep_screen_on_enabled" to settings.keepScreenOnEnabled.value.toString(),
             "note_sort_order" to settings.noteSortOrder.value.name,
+            "startup_mode" to settings.startupMode.value,
             "note_sort_favorites_first" to settings.noteSortFavoritesFirst.value.toString(),
             "id_pattern" to settings.idPattern.value,
             "id_generation_format" to settings.idGenerationFormat.value,
@@ -194,6 +195,7 @@ object DurableConfigSync {
         values["autosave_enabled"]?.toBooleanStrictOrNull()?.let(settings::setAutosaveEnabled)
         values["keep_screen_on_enabled"]?.toBooleanStrictOrNull()?.let(settings::setKeepScreenOnEnabled)
         values["note_sort_favorites_first"]?.toBooleanStrictOrNull()?.let(settings::setNoteSortFavoritesFirst)
+        values["startup_mode"]?.let(settings::setStartupMode)
         values["note_sort_order"]?.let { name -> NoteSortOrder.entries.find { it.name == name }?.let(settings::setNoteSortOrder) }
         values["id_pattern"]?.let(settings::setIdPattern)
         values["id_generation_format"]?.let(settings::setIdGenerationFormat)

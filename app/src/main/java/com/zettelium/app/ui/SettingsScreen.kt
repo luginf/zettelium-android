@@ -1,5 +1,8 @@
 package com.zettelium.app.ui
 
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.compose.BackHandler
 import android.app.Application
 import android.os.Build
 import android.widget.Toast
@@ -91,6 +94,8 @@ private fun AppLanguage.nativeLabel(systemLabel: String): String = when (this) {
     AppLanguage.SYSTEM -> systemLabel
     AppLanguage.FRENCH -> "Français"
     AppLanguage.ENGLISH -> "English"
+    AppLanguage.SPANISH -> "Español"
+    AppLanguage.GERMAN -> "Deutsch"
 }
 
 /**
@@ -163,13 +168,19 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
     var showGlobalPluginsMenu by remember { mutableStateOf(false) }
 
     // Insets du bas gérés par le contenu défilant (padding de fin, voir `windowInsetsPadding`).
+    // Sous-page "Éditeur et aperçu" ; "retour" revient d'abord à la page principale.
+    var editorPage by rememberSaveable { mutableStateOf(false) }
+    val mainScroll = rememberScrollState()
+    val editorScroll = rememberScrollState()
+    BackHandler(enabled = editorPage) { editorPage = false }
+
     Scaffold(
         contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal),
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
+                title = { Text(stringResource(if (editorPage) R.string.settings_editor_page else R.string.settings_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { if (editorPage) editorPage = false else onBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
@@ -190,12 +201,42 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(if (editorPage) editorScroll else mainScroll)
                 .padding(vertical = 8.dp)
                 // Fin du contenu défilant : hauteur du clavier s'il est ouvert (il englobe la barre
                 // de navigation), sinon celle de la barre de navigation - jamais les deux.
                 .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
         ) {
+            if (!editorPage) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().clickable { editorPage = true }.padding(16.dp),
+            ) {
+                Text(stringResource(R.string.settings_editor_page), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            }
+            HorizontalDivider()
+            Text(
+                stringResource(R.string.settings_startup_header),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            val startupMode by settings.startupMode
+            listOf(
+                "last_note" to R.string.settings_startup_note,
+                "last_repo" to R.string.settings_startup_repo,
+                "home" to R.string.settings_startup_home,
+            ).forEach { (mode, label) ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().clickable { settings.setStartupMode(mode) }.padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    RadioButton(selected = startupMode == mode, onClick = null)
+                    Text(stringResource(label), modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp))
+                }
+            }
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
             // --- Thème : mode (système/clair/sombre), couleur dynamique, palette de
             // l'éditeur + modification des couleurs — tout ce qui touche à
             // l'apparence regroupé en un seul endroit (demande explicite : la palette
@@ -252,7 +293,7 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                             text = { Text(materialLabel) },
                             leadingIcon = { if (editorColorScheme == "material") Icon(Icons.Filled.Check, contentDescription = null) },
                             onClick = {
-                                settings.setEditorColorScheme("material")
+                                settings.choosePalette("material")
                                 showThemeMenu = false
                             },
                         )
@@ -263,7 +304,7 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                                     if (editorColorScheme == schemeKey) Icon(Icons.Filled.Check, contentDescription = null)
                                 },
                                 onClick = {
-                                    settings.setEditorColorScheme(schemeKey)
+                                    settings.choosePalette(schemeKey)
                                     showThemeMenu = false
                                 },
                             )
@@ -308,6 +349,8 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 Text(stringResource(R.string.settings_editor_theme_edit_colors))
             }
 
+            }
+            if (editorPage) {
             // --- Éditeur : police, taille, marges, interligne, sauvegarde
             // automatique — tout ce qui touche à la frappe/l'affichage du texte,
             // plus rien sur la couleur (déplacée ci-dessus). Taille/marges/
@@ -483,6 +526,8 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 onChange = { settings.setPreviewHeadingSpacingDp(it) },
             )
 
+            }
+            if (!editorPage) {
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -532,6 +577,30 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 4.dp),
                 )
+                // La première extension de la liste est celle des nouvelles notes : choisir la déplace en tête.
+                var showExtensionMenu by remember { mutableStateOf(false) }
+                val extensions = remember(noteExtensions) { settings.noteExtensionsList().map { it.removePrefix(".") } }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.settings_default_extension), modifier = Modifier.weight(1f))
+                    Box {
+                        TextButton(onClick = { showExtensionMenu = true }) { Text("." + extensions.first()) }
+                        DropdownMenu(expanded = showExtensionMenu, onDismissRequest = { showExtensionMenu = false }) {
+                            (extensions + listOf("txt", "md", "t2t")).distinct().forEach { extension ->
+                                DropdownMenuItem(
+                                    text = { Text(".$extension") },
+                                    onClick = {
+                                        showExtensionMenu = false
+                                        settings.setNoteExtensions((listOf(extension) + (extensions - extension)).joinToString(", "))
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -599,6 +668,11 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 4.dp),
                 )
+                if (idPattern != ZettelkastenLinks.DEFAULT_ID_REGEX.pattern) {
+                    TextButton(onClick = { settings.setIdPattern(ZettelkastenLinks.DEFAULT_ID_REGEX.pattern) }) {
+                        Text(stringResource(R.string.settings_id_default, ZettelkastenLinks.DEFAULT_ID_REGEX.pattern))
+                    }
+                }
 
                 OutlinedTextField(
                     value = idGenerationFormat,
@@ -612,6 +686,11 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 4.dp),
                 )
+                if (idGenerationFormat != ZettelkastenLinks.DEFAULT_ID_FORMAT) {
+                    TextButton(onClick = { settings.setIdGenerationFormat(ZettelkastenLinks.DEFAULT_ID_FORMAT) }) {
+                        Text(stringResource(R.string.settings_id_default, ZettelkastenLinks.DEFAULT_ID_FORMAT))
+                    }
+                }
                 // Aperçu en direct : les deux réglages sont des mécanismes différents (motif de
                 // détection = regex arbitraire, format de génération = substitution de tokens)
                 // qui ne peuvent pas se déduire l'un de l'autre — ce rappel visuel aide
@@ -677,6 +756,7 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                         }
                     }
                 }
+            }
             }
         }
     }

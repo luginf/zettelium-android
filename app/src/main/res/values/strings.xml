@@ -204,7 +204,7 @@
     <string name="theme_light">"Clair"</string>
     <string name="theme_dark">"Sombre"</string>
     <string name="settings_dynamic_color">"Couleurs dynamiques"</string>
-    <string name="settings_dynamic_color_desc">"Utilise le fond d\'écran (Material You) plutôt que la palette Zettelium."</string>
+    <string name="settings_dynamic_color_desc">"Couleurs tirées du fond d\'écran (Material You), à la place de la palette. Choisir une palette les désactive."</string>
     <string name="settings_autosave">"Sauvegarde automatique"</string>
     <string name="settings_autosave_desc">"Enregistre la note en cours d\'édition après quelques secondes d\'inactivité."</string>
     <string name="settings_keep_screen_on">"Garder l\'écran allumé"</string>
@@ -225,8 +225,8 @@
     <string name="settings_margin_horizontal">"Marge horizontale"</string>
     <string name="settings_margin_vertical">"Marge verticale"</string>
     <string name="settings_line_spacing">"Interligne"</string>
-    <string name="settings_editor_theme">"Thème de l\'éditeur"</string>
-    <string name="settings_editor_theme_material">"Thème de l\'application"</string>
+    <string name="settings_editor_theme">"Palette de couleurs"</string>
+    <string name="settings_editor_theme_material">"Zettelium"</string>
     <string name="settings_editor_theme_edit_colors">"Modifier les couleurs du thème"</string>
     <string name="settings_files_header">"Fichiers"</string>
     <string name="settings_note_extensions_label">"Extensions de fichier reconnues comme notes"</string>
@@ -264,7 +264,7 @@
     <string name="scheme_tab_light">"Clair"</string>
     <string name="scheme_save">"Enregistrer"</string>
     <string name="settings_id_pattern_label">"Motif de détection d\'ID (regex)"</string>
-    <string name="settings_id_pattern_help">"Cherché d\'abord dans le nom de fichier, puis dans le contenu. Par défaut, un horodatage à 14 chiffres (ex. 20260702143012). Si vos notes utilisent un autre format d\'ID (ex. id20260702x143012 généré par id%Y%M%Dx%h%m%s), adaptez le motif ici — sinon les backlinks et la réparation de liens ne trouveront pas vos ID existants."</string>
+    <string name="settings_id_pattern_help">"Cherché d\'abord dans le nom de fichier, puis dans le contenu. Par défaut : id20260702x143012 ou un horodatage à 14 chiffres (20260702143012). Si vos notes utilisent un autre format d\'ID (ex. id20260702x143012 généré par id%Y%M%Dx%h%m%s), adaptez le motif ici — sinon les backlinks et la réparation de liens ne trouveront pas vos ID existants."</string>
     <string name="settings_id_pattern_invalid">"Motif regex invalide — le motif par défaut (%1$s) est utilisé en attendant."</string>
     <string name="settings_id_generation_format_label">"Format de génération d\'un nouvel ID"</string>
     <string name="settings_id_generation_format_help">"Utilisé par \"Insérer un ID\" dans l\'éditeur. Tokens : %1$s = année, %2$s = mois, %3$s = jour, %4$s = heure, %5$s = minute, %6$s = seconde ; tout autre caractère est recopié tel quel."</string>
@@ -289,4 +289,14 @@
     <string name="font_sans_serif_medium">"Sans serif medium"</string>
     <string name="font_serif">"Serif"</string>
     <string name="font_casual">"Casual"</string>
+    <string name="settings_id_default">"Valeur par défaut : %1$s"</string>
+    <string name="help_title">"Aide"</string>
+    <string name="help_project">"Projet sur GitHub"</string>
+    <string name="browser_options_rename_repo">"Renommer le dépôt"</string>
+    <string name="settings_startup_header">"Au démarrage"</string>
+    <string name="settings_startup_note">"Dernière note"</string>
+    <string name="settings_startup_repo">"Dernier dépôt"</string>
+    <string name="settings_startup_home">"Accueil"</string>
+    <string name="settings_default_extension">"Extension des nouvelles notes"</string>
+    <string name="settings_editor_page">"Éditeur et aperçu"</string>
 </resources>

@@ -1,0 +1,28 @@
+# Zettelium pour Android
+
+*[English version](README.md)*
+
+Un Zettelkasten pour fichiers texte (syntaxe txt2tags, titres Markdown acceptés).
+Un dépôt est un dossier de l'appareil, chaque note est un fichier texte : pas de base
+de données privée, vos fichiers restent lisibles partout.
+
+- Plusieurs dépôts, recherche par nom, contenu ou `#tag`
+- Liens entre notes par ID, rétroliens, réparation des liens après renommage
+- Aperçu, cases à cocher cliquables, onglets, palettes de couleurs
+- Greffons en JavaScript ([zettelium-plugins](https://github.com/luginf/zettelium-plugins))
+- Chiffrement de notes compatible QOwnNotes, sauvegardes manuelles
+- Français, anglais, espagnol et allemand
+
+Android 8.0 ou plus récent.
+
+## Compilation
+
+Nécessite le SDK Android (`ANDROID_HOME`) et un JDK 17 ou plus récent.
+
+    ./gradlew assembleDebug     # app/build/outputs/apk/debug/
+    ./compile_apk_release.sh    # APK release signé, crée un keystore local s'il manque
+
+## Autres versions
+
+- [Zettelium Desktop](https://github.com/luginf/zettelium-desktop) (Linux, Windows)
+- [Zettelium Web](https://github.com/luginf/zettelium-web) (dans le navigateur)

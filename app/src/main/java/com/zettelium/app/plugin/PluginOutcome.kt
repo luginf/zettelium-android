@@ -15,6 +15,9 @@ sealed interface PluginOutcome {
     // hauteur (code-barres), sinon matrice de modules carrés (QR code).
     data class Display(val bars: Boolean, val title: String, val caption: String, val modules: List<String>) : PluginOutcome
 
+    // Proposition de nouvelle note : nom sans extension, sélectionné à partir de [selectStart].
+    data class NewNote(val name: String, val selectStart: Int) : PluginOutcome
+
     // Contenu HTML (corps de page, scripts inline compris) à afficher dans une vue isolée sans
     // réseau (ex. partition ABC). Pas encore porté sur desktop/web.
     data class Html(val title: String, val html: String) : PluginOutcome
@@ -30,6 +33,15 @@ fun parsePluginOutput(raw: String?): PluginOutcome? {
     return when (raw.substring(0, newline)) {
         "T" -> PluginOutcome.Replace(body)
         "M" -> PluginOutcome.Message(body)
+        "N" -> {
+            val startEnd = body.indexOf('\n')
+            if (startEnd < 0) return null
+            val start = body.substring(0, startEnd).toIntOrNull() ?: return null
+            val name = body.substring(startEnd + 1).trim()
+            // Un nom, pas un chemin : la note reste dans le dossier courant.
+            if (name.isEmpty() || name.startsWith(".") || name.contains('/') || name.contains('\\')) return null
+            PluginOutcome.NewNote(name, start.coerceIn(0, name.length))
+        }
         "D" -> {
             val lines = body.split('\n')
             if (lines.size < 4) return null
@@ -52,3 +64,21 @@ fun parsePluginChoices(raw: String?): List<PluginChoice> =
         val tab = line.indexOf('\t')
         if (tab <= 0) null else PluginChoice(line.substring(0, tab), line.substring(tab + 1).ifBlank { line.substring(0, tab) })
     }
+
+// [name] complété par la première extension configurée s'il n'en porte aucune.
+fun withNoteExtension(name: String, extensions: List<String>): String =
+    if (extensions.any { name.endsWith(it, ignoreCase = true) }) name else name + extensions.first()
+
+// Premier nom libre à partir de [name], en incrémentant son numéro final (x01, x02...).
+// [existing] = noms de fichiers du dossier, en minuscules.
+fun freeNoteName(name: String, existing: Set<String>, extensions: List<String>): String {
+    val digits = name.takeLastWhile { it.isDigit() }
+    if (digits.isEmpty() || digits.length > 9) return name
+    val stem = name.dropLast(digits.length)
+    var number = digits.toInt()
+    var candidate = name
+    while (withNoteExtension(candidate, extensions).lowercase() in existing) {
+        candidate = stem + (++number).toString().padStart(digits.length, '0')
+    }
+    return candidate
+}

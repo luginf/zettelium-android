@@ -1,5 +1,6 @@
 package com.zettelium.app.ui
 
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import android.app.Application
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -169,6 +170,7 @@ class RepositoryPickerViewModel(application: Application) : AndroidViewModel(app
 fun RepositoryPickerScreen(
     onOpenRepository: (Repository) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenHelp: () -> Unit,
     // Recherche accessible directement depuis la page d'accueil (retour utilisateur), sans
     // avoir à ouvrir un dépôt d'abord — voir `SearchScreen`/`Routes.SEARCH_ALL`.
     onSearch: () -> Unit,
@@ -189,6 +191,9 @@ fun RepositoryPickerScreen(
                 actions = {
                     IconButton(onClick = onSearch) {
                         Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.repo_picker_search_desc))
+                    }
+                    IconButton(onClick = onOpenHelp) {
+                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = stringResource(R.string.help_title))
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.repo_picker_settings_desc))

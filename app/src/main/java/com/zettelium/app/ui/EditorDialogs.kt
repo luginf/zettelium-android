@@ -1,5 +1,9 @@
 package com.zettelium.app.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -316,5 +320,33 @@ internal fun DecryptNoteConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Un
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
+    )
+}
+
+/** Nom d'une note proposée par un greffon ; la partie sélectionnée d'[initial] est à remplacer. */
+@Composable
+internal fun NewNoteFromPluginDialog(initial: TextFieldValue, onCreate: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf(initial) }
+    val focus = remember { FocusRequester() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.browser_new_note_title)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.browser_new_note_label)) },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+            LaunchedEffect(Unit) { focus.requestFocus() }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.text.isNotBlank() && '/' !in name.text,
+                onClick = { onCreate(name.text.trim()) },
+            ) { Text(stringResource(R.string.browser_new_note_create)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

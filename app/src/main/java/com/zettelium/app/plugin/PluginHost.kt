@@ -36,12 +36,14 @@ data class PluginEntry(val uri: Uri, val fileName: String, val displayName: Stri
  * `Plugin.action` en lignes lisibles par [parsePluginOutput]. Dupliquée côté desktop/web.
  */
 private const val RUN_SCRIPT = """
-(function (text, cursor, selection, choice, lang) {
-  var r = Plugin.action(text, cursor, selection, choice, lang);
+(function (text, cursor, selection, choice, lang, noteName) {
+  var r = Plugin.action(text, cursor, selection, choice, lang, noteName);
   var flat = function (s) { return String(s == null ? '' : s).replace(/[\r\n]+/g, ' '); };
   if (typeof r === 'string') return 'T\n' + r;
   if (r && typeof r === 'object') {
     if (typeof r.message === 'string') return 'M\n' + r.message;
+    var n = r.newNote;
+    if (n && typeof n.name === 'string') return 'N\n' + (n.selectStart | 0) + '\n' + flat(n.name);
     var d = r.display;
     if (d && d.kind === 'html' && typeof d.html === 'string') return 'H\n' + flat(d.title) + '\n' + d.html;
     if (d && d.modules && d.modules.length) {
@@ -77,7 +79,7 @@ private const val NAME_SCRIPT = """
 
 /** Point d'entrée JS (`__zHost.run`, voir [RUN_SCRIPT]) vu comme une interface Kotlin. */
 private interface PluginRunner {
-    fun run(text: String, cursor: Int, selection: String, choice: String, lang: String): String?
+    fun run(text: String, cursor: Int, selection: String, choice: String, lang: String, noteName: String): String?
 }
 
 /**
@@ -102,13 +104,13 @@ object PluginHost {
      * propagée à l'appelant. [selection] = texte sélectionné (`""` si aucun), [choice] = id choisi
      * parmi `Plugin.choices` (`""` si le greffon n'en déclare pas).
      */
-    fun runAction(source: String, text: String, cursor: Int, selection: String = "", choice: String = "", lang: String = "en"): PluginOutcome? {
+    fun runAction(source: String, text: String, cursor: Int, selection: String = "", choice: String = "", lang: String = "en", noteName: String = ""): PluginOutcome? {
         return try {
             QuickJs.create().use { engine ->
                 engine.evaluate(source)
                 engine.evaluate("var __zHost = { run: $RUN_SCRIPT };")
                 val runner = engine.get("__zHost", PluginRunner::class.java)
-                parsePluginOutput(runner.run(text, cursor, selection, choice, lang))
+                parsePluginOutput(runner.run(text, cursor, selection, choice, lang, noteName))
             }
         } catch (e: Exception) {
             null

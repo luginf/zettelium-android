@@ -1,5 +1,6 @@
 package com.zettelium.app
 
+import com.zettelium.app.ui.HelpScreen
 import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ import com.zettelium.app.ui.SettingsScreen
 private object Routes {
     const val REPOSITORIES = "repositories"
     const val SETTINGS = "settings"
+    const val HELP = "help"
     const val EDITOR_THEMES = "editorThemes"
     // `newNote` en paramètre de requête optionnel : non nul (true) seulement en arrivant du
     // raccourci d'application "Nouvelle note" (voir `NoteShortcuts`/`MainActivity`) — ouvre
@@ -111,6 +113,16 @@ fun AppNavigation(
             }.toSet()
         }
         tabsStore.retain { it in alive || it !in snapshot }
+        val mode = settings.startupMode.value
+        if (mode == "home") return@LaunchedEffect
+        if (mode == "last_repo") {
+            val id = settings.lastRepositoryId() ?: settings.lastOpenedNote()?.repositoryId
+            val exists = id != null && withContext(Dispatchers.IO) {
+                AppDatabase.getInstance(application).repositoryDao().getById(id) != null
+            }
+            if (exists) navController.navigate(Routes.browser(id!!))
+            return@LaunchedEffect
+        }
         val active = tabsStore.tabs.firstOrNull { it.documentUri == tabsStore.activeUri }
         if (active == null) {
             settings.clearLastOpenedNote()
@@ -150,6 +162,7 @@ fun AppNavigation(
                     navController.navigate(Routes.browser(repository.id))
                 },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                onOpenHelp = { navController.navigate(Routes.HELP) },
                 onSearch = { navController.navigate(Routes.SEARCH_ALL) },
             )
         }
@@ -172,6 +185,9 @@ fun AppNavigation(
                 onNavigateToEditorThemes = { navController.navigate(Routes.EDITOR_THEMES) },
             )
         }
+        composable(Routes.HELP) {
+            HelpScreen(onBack = { navController.popBackStack() })
+        }
         composable(Routes.EDITOR_THEMES) {
             EditorThemesScreen(application = application, onBack = { navController.popBackStack() })
         }
@@ -184,6 +200,7 @@ fun AppNavigation(
                 ?.toLongOrNull()
                 ?: return@composable
             val newNote = backStackEntry.arguments?.getBoolean("newNote") ?: false
+            LaunchedEffect(repositoryId) { AppSettings.getInstance(application).setLastRepositoryId(repositoryId) }
             BrowserScreen(
                 repositoryId = repositoryId,
                 application = application,
@@ -195,6 +212,8 @@ fun AppNavigation(
                 },
                 onSearch = { navController.navigate(Routes.search(repositoryId)) },
                 onBack = { navController.popBackStack() },
+                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                onOpenHelp = { navController.navigate(Routes.HELP) },
                 onOpenTab = { tab ->
                     tabsStore.activate(tab.documentUri)
                     showTab(tab)
@@ -241,6 +260,7 @@ fun AppNavigation(
             val documentUri = args.getString("documentUri")?.let { Uri.parse(it) } ?: return@composable
             val documentName = args.getString("documentName") ?: documentUri.toString()
             val searchQuery = args.getString("searchQuery")
+            LaunchedEffect(repositoryId) { AppSettings.getInstance(application).setLastRepositoryId(repositoryId) }
             EditorScreen(
                 repositoryId = repositoryId,
                 documentUri = documentUri,
@@ -283,6 +303,7 @@ fun AppNavigation(
                 // Réglages accessibles depuis n'importe quelle fiche (retour utilisateur) —
                 // simple empilement : "retour" depuis Réglages ramène à la note ouverte.
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                onOpenHelp = { navController.navigate(Routes.HELP) },
                 // `#tag` cliqué dans l'aperçu (demande explicite) : ouvre la recherche en mode
                 // #Tag pré-remplie avec ce tag, scopée à CE dépôt par défaut (comme les autres
                 // points d'entrée de recherche depuis un dépôt — l'utilisateur peut basculer

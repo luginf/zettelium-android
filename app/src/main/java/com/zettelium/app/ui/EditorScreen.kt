@@ -1,5 +1,7 @@
 package com.zettelium.app.ui
 
+import com.zettelium.app.ui.theme.dynamicColorsActive
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import android.app.Application
 import android.content.Context
 import android.content.res.Configuration
@@ -185,6 +187,7 @@ fun EditorScreen(
     onSwitchTab: (OpenTabsStore.Tab) -> Unit,
     onCloseTab: (OpenTabsStore.Tab) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenHelp: () -> Unit,
     // `#tag` cliqué dans l'aperçu (demande explicite) — voir `PreviewContent.onOpenTag`.
     onOpenTagSearch: (String) -> Unit,
     // Non nul quand on arrive ici depuis un résultat de recherche de CONTENU
@@ -257,6 +260,7 @@ fun EditorScreen(
     var availablePlugins by remember { mutableStateOf<List<com.zettelium.app.plugin.PluginEntry>>(emptyList()) }
     var pluginChoicePending by remember { mutableStateOf<Pair<com.zettelium.app.plugin.PluginEntry, List<com.zettelium.app.plugin.PluginChoice>>?>(null) }
     var pluginDisplay by remember { mutableStateOf<com.zettelium.app.plugin.PluginOutcome.Display?>(null) }
+    var pluginNewNote by remember { mutableStateOf<androidx.compose.ui.text.input.TextFieldValue?>(null) }
     var pluginHtml by remember { mutableStateOf<com.zettelium.app.plugin.PluginOutcome.Html?>(null) }
     var linkPickerNotes by remember { mutableStateOf<List<Note>>(emptyList()) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -400,7 +404,8 @@ fun EditorScreen(
     // d'origine, masquant silencieusement toute édition (bug corrigé : ne s'affichait que si le
     // thème était dupliqué sous un nouveau nom, jamais édité en place).
     val customEditorSchemes by appSettings.customEditorSchemes
-    val customColorScheme = customEditorSchemes[editorColorSchemeKey] ?: EDITOR_COLOR_SCHEMES[editorColorSchemeKey]
+    val customColorScheme = (customEditorSchemes[editorColorSchemeKey] ?: EDITOR_COLOR_SCHEMES[editorColorSchemeKey])
+        ?.takeUnless { dynamicColorsActive(appSettings) }
     val headingColor = customColorScheme?.let { android.graphics.Color.parseColor(if (useDarkEditorTheme) it.heading else it.headingAlt) }
         ?: MaterialTheme.colorScheme.primary.toArgb()
     // Alpha réduit (retour utilisateur : les commentaires txt2tags — lignes commençant par
@@ -949,6 +954,14 @@ fun EditorScreen(
                                 onClick = {
                                     showOverflowMenu = false
                                     onOpenSettings()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.help_title)) },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    onOpenHelp()
                                 },
                             )
                         }
@@ -1544,6 +1557,12 @@ fun EditorScreen(
                 }
                 is com.zettelium.app.plugin.PluginOutcome.Message ->
                     coroutineScope.launch { snackbarHostState.showSnackbar(outcome.text) }
+                is com.zettelium.app.plugin.PluginOutcome.NewNote -> viewModel.proposeNoteName(outcome.name) { name ->
+                    pluginNewNote = androidx.compose.ui.text.input.TextFieldValue(
+                        name,
+                        androidx.compose.ui.text.TextRange(outcome.selectStart.coerceAtMost(name.length), name.length),
+                    )
+                }
                 is com.zettelium.app.plugin.PluginOutcome.Display -> pluginDisplay = outcome
                 is com.zettelium.app.plugin.PluginOutcome.Html -> pluginHtml = outcome
                 null -> coroutineScope.launch { snackbarHostState.showSnackbar(pluginFailedText) }
@@ -1603,6 +1622,25 @@ fun EditorScreen(
                 insertAtCursor(ZettelkastenLinks.formatLink(target, note.zkId!!))
             },
             onDismiss = { showLinkPicker = false },
+        )
+    }
+
+    pluginNewNote?.let { initial ->
+        val existsText = stringResource(R.string.browser_duplicate_note_exists)
+        val failedText = stringResource(R.string.editor_plugin_failed)
+        NewNoteFromPluginDialog(
+            initial = initial,
+            onCreate = { name ->
+                pluginNewNote = null
+                viewModel.createSiblingNote(name) { created, alreadyExists ->
+                    if (created != null) {
+                        requestLeave { onOpenNote(created.first, created.second) }
+                    } else {
+                        coroutineScope.launch { snackbarHostState.showSnackbar(if (alreadyExists) existsText else failedText) }
+                    }
+                }
+            },
+            onDismiss = { pluginNewNote = null },
         )
     }
 

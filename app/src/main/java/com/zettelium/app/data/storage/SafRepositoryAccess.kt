@@ -221,15 +221,7 @@ class SafRepositoryAccess(
      * directement sur l'URI de document ARBRE du parent), pas `DocumentFile.createFile`.
      */
     fun copyFileInto(folderPath: String, displayName: String, mimeType: String, input: java.io.InputStream): String? {
-        val segments = folderPath.split("/").filter { it.isNotEmpty() }
-        var currentDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return null
-        for (segment in segments) {
-            var nextId: String? = null
-            queryChildren(currentDocId) { id, name, mime, _ ->
-                if (mime == DocumentsContract.Document.MIME_TYPE_DIR && name == segment) nextId = id
-            }
-            currentDocId = nextId ?: return null
-        }
+        val currentDocId = folderDocumentId(folderPath) ?: return null
         val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, currentDocId)
         val newUri = runCatching {
             DocumentsContract.createDocument(context.contentResolver, parentUri, mimeType, displayName)
@@ -242,6 +234,26 @@ class SafRepositoryAccess(
             return null
         }
         return DocumentFile.fromSingleUri(context, newUri)?.name
+    }
+
+    /** Document du dossier [folderPath] (relatif à la racine, `""` = racine), `null` si introuvable. */
+    fun folderDocumentId(folderPath: String): String? {
+        var currentDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return null
+        for (segment in folderPath.split("/").filter { it.isNotEmpty() }) {
+            var nextId: String? = null
+            queryChildren(currentDocId) { id, name, mime, _ ->
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR && name == segment) nextId = id
+            }
+            currentDocId = nextId ?: return null
+        }
+        return currentDocId
+    }
+
+    /** Noms (en minuscules) de tout ce que contient un dossier, en une seule requête. */
+    fun childNames(documentId: String): Set<String> {
+        val names = mutableSetOf<String>()
+        queryChildren(documentId) { _, name, _, _ -> names.add(name.lowercase()) }
+        return names
     }
 
     /** Supprime un fichier note (clic long dans `BrowserScreen`) — `false` si le document n'existe plus ou si la suppression échoue. */

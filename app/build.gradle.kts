@@ -77,7 +77,8 @@ android {
     // `INSTALL_FAILED_UPDATE_INCOMPATIBLE` sans jamais avoir à désinstaller l'appli de
     // l'utilisateur (qui effacerait ses dépôts enregistrés).
     signingConfigs {
-        create("dev") {
+        // Absent d'un clone (non versionné) : le build debug garde alors la clé debug d'Android.
+        if (rootProject.file("zettelium.jks").exists()) create("dev") {
             storeFile = rootProject.file("zettelium.jks")
             storePassword = "zettelium123"
             keyAlias = "zettelium"
@@ -87,7 +88,7 @@ android {
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("dev")
+            signingConfigs.findByName("dev")?.let { signingConfig = it }
             applicationVariants.all {
                 outputs.all {
                     (this as? com.android.build.gradle.internal.api.BaseVariantOutputImpl)

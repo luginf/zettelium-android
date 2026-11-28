@@ -83,3 +83,7 @@ l'historique de conversation. Répartition entre les trois fichiers :
 - Ne pas réintroduire les fonctionnalités hors-périmètre de writhdeck-android
   (minuteur, stats d'écriture, second espace de travail, scratchpad) sans
   demande explicite — ce ne sont pas des besoins d'un zettelkasten.
+
+## Langues (2026-11-28)
+
+Interface en FR, EN, ES, DE (traductions ES/DE non relues par un natif). Chaînes : `res/values{,-en,-es,-de}/strings.xml` et `AppLanguage`. Glossaire commun : CLAUDE.md de zettelium-desktop.

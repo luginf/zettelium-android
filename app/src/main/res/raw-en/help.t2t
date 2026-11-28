@@ -1,0 +1,61 @@
+= Basics =
+
+A **repository** is a folder on your disk. Each **note** is a text file: Zettelium has no database, your files stay readable anywhere.
+
+= Repositories and notes =
+
+- Home: + adds a folder. Removing it from the list deletes no file. The ⋮ menu of a repository also holds its options.
+- Inside a repository: sort, search, refresh, + for a new note.
+- Repository ⋮ menu: rename, repair links, extension in links, color, settings, help, remove.
+- Long press on a note: rename, move, duplicate, new note, delete. The star makes it a favorite.
+
+= Writing =
+
+- The floppy disk saves. Autosave can be turned on in the settings.
+- The eye toggles the preview. Checkboxes are clickable there.
+- Long press on the text: headings, bold, italic, lists, indentation, date, calculation, spell checker.
+- ⋮ menu: undo, redo, search, IDs and links, image, favorite, rename, plugins, encryption, backups, keep screen on, settings, help.
+
+= Syntax =
+
+```
+= Title =          == Subtitle ==       (also # Title)
+**bold**  //italic//  __underline__  --strike--
+- list             + numbered list
+- [ ] to do        - [x] done
+% comment
+#tag
+[[note-name|id20261128x120000]]
+![caption](image.png)
+```
+
+A code block is surrounded by three backquotes.
+
+= Zettelkasten =
+
+- An **ID** identifies a note, even once renamed. ⋮ menu, "Insert a Zettelkasten ID".
+- ⋮ menu, "Insert a Zettelkasten link". The link points to the ID of the chosen note.
+- Follow a link: tap it in the preview (long press for a new tab), or select it in the text.
+- The tree icon shows the notes linking to this one.
+- After renaming notes, "Repair links" updates the names.
+
+= Calculation =
+
+Select, then "Evaluate" in the selection menu: ``34-12=`` (calculator), ``(+ 1 2 3)`` (Lisp), ``34 12 -`` (reverse Polish).
+
+= Tabs =
+
+At the bottom of the screen, 10 at most. ✕ closes, + opens another note.
+
+= Search =
+
+By name, content or ``#tag``, plus notes without ID, in this repository or all of them. The star keeps favorites only.
+
+= Plugins =
+
+``.js`` files placed in the ``plugins/`` subfolder of the repository. ⋮ menu, "Plugins" lists them (Ctrl+G with a keyboard). The settings can share the plugins of one repository with all the others.
+
+= Backups and encryption =
+
+- "Create a backup" copies the saved note into the ``backups/`` subfolder.
+- Encryption is compatible with QOwnNotes. A lost password cannot be recovered.
