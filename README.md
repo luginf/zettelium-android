@@ -6,6 +6,8 @@ A Zettelkasten for plain text files, using the txt2tags or markdown syntax.
 A repository is a folder on your device, each note is a text file: no private database,
 your files stay readable anywhere.
 
+<img src="docs/screenshot.png" alt="Zettelium for Android with the table of contents open" width="320">
+
 - Several repositories, search by name, content or `#tag`
 - Links between notes by ID, backlinks, link repair after renames
 - Preview, clickable checklists, tabs, color themes

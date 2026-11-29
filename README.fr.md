@@ -6,6 +6,8 @@ Un Zettelkasten pour fichiers texte, en syntaxe txt2tags ou markdown.
 Un dépôt est un dossier de l'appareil, chaque note est un fichier texte : pas de base
 de données privée, vos fichiers restent lisibles partout.
 
+<img src="docs/screenshot.png" alt="Zettelium pour Android, table des matières ouverte" width="320">
+
 - Plusieurs dépôts, recherche par nom, contenu ou `#tag`
 - Liens entre notes par ID, rétroliens, réparation des liens après renommage
 - Aperçu, cases à cocher cliquables, onglets, palettes de couleurs
