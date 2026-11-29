@@ -10,6 +10,15 @@ package com.zettelium.app.data.storage
 object IniConfigStore {
     private const val SECTION_HEADER = "[settings]"
 
+    /** Booléens écrits `yes`/`no` (convention commune aux ports) ; `true`/`false` restent lus. */
+    fun yesNo(value: Boolean): String = if (value) "yes" else "no"
+
+    fun bool(value: String?): Boolean? = when (value?.trim()?.lowercase()) {
+        "yes", "true", "1", "on" -> true
+        "no", "false", "0", "off" -> false
+        else -> null
+    }
+
     fun write(settings: Map<String, String>): String {
         val sb = StringBuilder()
         sb.append(SECTION_HEADER).append('\n')

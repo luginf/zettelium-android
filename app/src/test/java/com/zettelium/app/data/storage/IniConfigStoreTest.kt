@@ -46,4 +46,11 @@ class IniConfigStoreTest {
         val text = "not a valid line\ntheme_mode = DARK"
         assertEquals(mapOf("theme_mode" to "DARK"), IniConfigStore.parse(text))
     }
+
+    @Test
+    fun `booleans are written yes or no and old true or false still read`() {
+        assertEquals("yes", IniConfigStore.yesNo(true))
+        assertEquals("no", IniConfigStore.yesNo(false))
+        assertEquals(listOf(true, true, false, false, null), listOf("yes", "true", "No", "false", "?").map(IniConfigStore::bool))
+    }
 }

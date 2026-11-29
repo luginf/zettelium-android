@@ -2,7 +2,7 @@
 
 *[Version française](README.fr.md)*
 
-A Zettelkasten for plain text files (txt2tags syntax, Markdown headings accepted).
+A Zettelkasten for plain text files, using the txt2tags or markdown syntax.
 A repository is a folder on your device, each note is a text file: no private database,
 your files stay readable anywhere.
 

@@ -2,7 +2,7 @@
 
 *[English version](README.md)*
 
-Un Zettelkasten pour fichiers texte (syntaxe txt2tags, titres Markdown acceptés).
+Un Zettelkasten pour fichiers texte, en syntaxe txt2tags ou markdown.
 Un dépôt est un dossier de l'appareil, chaque note est un fichier texte : pas de base
 de données privée, vos fichiers restent lisibles partout.
 

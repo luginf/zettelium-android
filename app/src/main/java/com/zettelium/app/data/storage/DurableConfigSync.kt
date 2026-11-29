@@ -84,20 +84,20 @@ object DurableConfigSync {
         val settings = AppSettings.getInstance(context)
         val values = linkedMapOf(
             "theme_mode" to settings.themeMode.value.name,
-            "dynamic_color" to settings.dynamicColorEnabled.value.toString(),
-            "autosave_enabled" to settings.autosaveEnabled.value.toString(),
-            "keep_screen_on_enabled" to settings.keepScreenOnEnabled.value.toString(),
+            "dynamic_color" to IniConfigStore.yesNo(settings.dynamicColorEnabled.value),
+            "autosave_enabled" to IniConfigStore.yesNo(settings.autosaveEnabled.value),
+            "keep_screen_on_enabled" to IniConfigStore.yesNo(settings.keepScreenOnEnabled.value),
             "note_sort_order" to settings.noteSortOrder.value.name,
             "startup_mode" to settings.startupMode.value,
-            "tabs_enabled" to settings.tabsEnabled.value.toString(),
+            "tabs_enabled" to IniConfigStore.yesNo(settings.tabsEnabled.value),
             "markup_preference" to settings.markupPreference.value,
-            "note_sort_favorites_first" to settings.noteSortFavoritesFirst.value.toString(),
+            "note_sort_favorites_first" to IniConfigStore.yesNo(settings.noteSortFavoritesFirst.value),
             "id_pattern" to settings.idPattern.value,
             "id_generation_format" to settings.idGenerationFormat.value,
             "editor_font_family" to settings.editorFontFamily.value,
             "editor_font_size_sp" to settings.editorFontSizeSp.value.toString(),
-            "editor_spellcheck_enabled" to settings.spellCheckEnabled.value.toString(),
-            "editor_preview_mode_enabled" to settings.previewModeEnabled.value.toString(),
+            "editor_spellcheck_enabled" to IniConfigStore.yesNo(settings.spellCheckEnabled.value),
+            "editor_preview_mode_enabled" to IniConfigStore.yesNo(settings.previewModeEnabled.value),
             "editor_margin_horizontal_dp" to settings.editorMarginHorizontalDp.value.toString(),
             "editor_margin_vertical_dp" to settings.editorMarginVerticalDp.value.toString(),
             "editor_line_spacing" to settings.editorLineSpacing.value.toString(),
@@ -108,11 +108,11 @@ object DurableConfigSync {
             "preview_margin_horizontal_dp" to settings.previewMarginHorizontalDp.value.toString(),
             "preview_text_indent_dp" to settings.previewTextIndentDp.value.toString(),
             "preview_heading_spacing_dp" to settings.previewHeadingSpacingDp.value.toString(),
-            "preview_link_titles" to settings.previewLinkTitles.value.toString(),
+            "preview_link_titles" to IniConfigStore.yesNo(settings.previewLinkTitles.value),
             "editor_color_scheme" to settings.editorColorScheme.value,
             "note_extensions" to settings.noteExtensions.value,
-            "note_extensions_filter_disabled" to settings.noteExtensionsFilterDisabled.value.toString(),
-            "search_accent_sensitive" to settings.searchAccentSensitive.value.toString(),
+            "note_extensions_filter_disabled" to IniConfigStore.yesNo(settings.noteExtensionsFilterDisabled.value),
+            "search_accent_sensitive" to IniConfigStore.yesNo(settings.searchAccentSensitive.value),
         )
         writeRootFile(context, Uri.parse(repository.treeUri), INI_FILE_NAME, IniConfigStore.write(values))
     }
@@ -194,20 +194,20 @@ object DurableConfigSync {
     private fun applySettings(context: Context, values: Map<String, String>) {
         val settings = AppSettings.getInstance(context)
         values["theme_mode"]?.let { name -> ThemeMode.entries.find { it.name == name }?.let(settings::setThemeMode) }
-        values["dynamic_color"]?.toBooleanStrictOrNull()?.let(settings::setDynamicColorEnabled)
-        values["autosave_enabled"]?.toBooleanStrictOrNull()?.let(settings::setAutosaveEnabled)
-        values["keep_screen_on_enabled"]?.toBooleanStrictOrNull()?.let(settings::setKeepScreenOnEnabled)
-        values["note_sort_favorites_first"]?.toBooleanStrictOrNull()?.let(settings::setNoteSortFavoritesFirst)
+        IniConfigStore.bool(values["dynamic_color"])?.let(settings::setDynamicColorEnabled)
+        IniConfigStore.bool(values["autosave_enabled"])?.let(settings::setAutosaveEnabled)
+        IniConfigStore.bool(values["keep_screen_on_enabled"])?.let(settings::setKeepScreenOnEnabled)
+        IniConfigStore.bool(values["note_sort_favorites_first"])?.let(settings::setNoteSortFavoritesFirst)
         values["startup_mode"]?.let(settings::setStartupMode)
-        values["tabs_enabled"]?.toBooleanStrictOrNull()?.let(settings::setTabsEnabled)
+        IniConfigStore.bool(values["tabs_enabled"])?.let(settings::setTabsEnabled)
         values["markup_preference"]?.let(settings::setMarkupPreference)
         values["note_sort_order"]?.let { name -> NoteSortOrder.entries.find { it.name == name }?.let(settings::setNoteSortOrder) }
         values["id_pattern"]?.let(settings::setIdPattern)
         values["id_generation_format"]?.let(settings::setIdGenerationFormat)
         values["editor_font_family"]?.let(settings::setEditorFontFamily)
         values["editor_font_size_sp"]?.toIntOrNull()?.let(settings::setEditorFontSizeSp)
-        values["editor_spellcheck_enabled"]?.toBooleanStrictOrNull()?.let(settings::setSpellCheckEnabled)
-        values["editor_preview_mode_enabled"]?.toBooleanStrictOrNull()?.let(settings::setPreviewModeEnabled)
+        IniConfigStore.bool(values["editor_spellcheck_enabled"])?.let(settings::setSpellCheckEnabled)
+        IniConfigStore.bool(values["editor_preview_mode_enabled"])?.let(settings::setPreviewModeEnabled)
         values["editor_margin_horizontal_dp"]?.toIntOrNull()?.let(settings::setEditorMarginHorizontalDp)
         values["editor_margin_vertical_dp"]?.toIntOrNull()?.let(settings::setEditorMarginVerticalDp)
         values["editor_line_spacing"]?.toFloatOrNull()?.let(settings::setEditorLineSpacing)
@@ -218,11 +218,11 @@ object DurableConfigSync {
         values["preview_margin_horizontal_dp"]?.toIntOrNull()?.let(settings::setPreviewMarginHorizontalDp)
         values["preview_text_indent_dp"]?.toIntOrNull()?.let(settings::setPreviewTextIndentDp)
         values["preview_heading_spacing_dp"]?.toIntOrNull()?.let(settings::setPreviewHeadingSpacingDp)
-        values["preview_link_titles"]?.toBooleanStrictOrNull()?.let(settings::setPreviewLinkTitles)
+        IniConfigStore.bool(values["preview_link_titles"])?.let(settings::setPreviewLinkTitles)
         values["editor_color_scheme"]?.let(settings::setEditorColorScheme)
         values["note_extensions"]?.let(settings::setNoteExtensions)
-        values["note_extensions_filter_disabled"]?.toBooleanStrictOrNull()?.let(settings::setNoteExtensionsFilterDisabled)
-        values["search_accent_sensitive"]?.toBooleanStrictOrNull()?.let(settings::setSearchAccentSensitive)
+        IniConfigStore.bool(values["note_extensions_filter_disabled"])?.let(settings::setNoteExtensionsFilterDisabled)
+        IniConfigStore.bool(values["search_accent_sensitive"])?.let(settings::setSearchAccentSensitive)
     }
 
     // `suspend` + [writeMutex] : sérialise le "trouve-ou-crée" avec toute autre écriture

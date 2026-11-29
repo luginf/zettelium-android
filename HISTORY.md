@@ -2869,3 +2869,8 @@ Publication sur https://github.com/luginf/zettelium-android (public, historique 
 onglets sont oubliés à la prochaine ouverture). Message de recherche de greffons : mentionne les
 autorisations (LineageOS coupe le réseau d'une appli installée sans INTERNET, blocage conservé à la
 mise à jour qui l'ajoute, d'après l'observation sur le téléphone).
+
+## 2026-11-29 - booléens `yes`/`no` dans `zettelium.ini`
+
+`IniConfigStore.yesNo`/`bool` (Android et desktop) : écriture `yes`/`no` comme web et tcl, lecture de
+`true`/`false` conservée. Les versions antérieures (2026-11-29l, desktop 1.2.0) ignorent `yes`/`no`.
