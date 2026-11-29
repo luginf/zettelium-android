@@ -237,6 +237,9 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
+            ImageSettings(settings)
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
             // --- Thème : mode (système/clair/sombre), couleur dynamique, palette de
             // l'éditeur + modification des couleurs — tout ce qui touche à
             // l'apparence regroupé en un seul endroit (demande explicite : la palette
@@ -455,9 +458,6 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 Text(stringResource(R.string.settings_tabs_enabled), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 Switch(checked = tabsEnabled, onCheckedChange = { settings.setTabsEnabled(it) })
             }
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            ImageSettings(settings)
 
             // --- Aperçu : rendu de la prévisualisation, indépendant de l'éditeur.
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
