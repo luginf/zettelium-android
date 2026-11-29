@@ -28,3 +28,7 @@ Requires the Android SDK (`ANDROID_HOME`) and JDK 17 or later.
 - [Zettelium Web](https://github.com/luginf/zettelium-web) (in the browser)
 
 The design notes (`CLAUDE.md`, `PLAN.md`, `HISTORY.md`) are in French.
+
+## License
+
+2-clause BSD, see `LICENSE`.
