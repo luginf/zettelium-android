@@ -214,6 +214,7 @@ fun EditorScreen(
     val previewMode by appSettings.previewModeEnabled
     var showBacklinks by remember { mutableStateOf(false) }
     val tabsStore = remember { OpenTabsStore.getInstance(application) }
+    val tabsEnabled by AppSettings.getInstance(application).tabsEnabled
     var showTabList by remember { mutableStateOf(false) }
     // Id Zettelkasten d'un lien long-pressé dans l'aperçu : attend le choix onglet courant / nouvel onglet.
     var pendingLinkChoice by remember { mutableStateOf<String?>(null) }
@@ -710,7 +711,7 @@ fun EditorScreen(
                 },
                 actions = {
                     val loaded = state as? EditorState.Loaded
-                    if (tabsStore.tabs.isNotEmpty()) {
+                    if (tabsEnabled && tabsStore.tabs.isNotEmpty()) {
                         IconButton(onClick = { editorRef[0]?.suppressIme(); showTabList = true }) {
                             BadgedBox(badge = {
                                 Badge(
@@ -1032,7 +1033,7 @@ fun EditorScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            if (tabsStore.tabs.isNotEmpty() && !imeVisible) {
+            if (tabsEnabled && tabsStore.tabs.isNotEmpty() && !imeVisible) {
                 EditorTabBar(
                     tabs = tabsStore.tabs,
                     activeUri = documentUri.toString(),
@@ -1138,7 +1139,7 @@ fun EditorScreen(
                         // (pas un écran dédié) — `requestLeave` comme pour un lien Zettelkasten,
                         // on quitte réellement cette note.
                         onOpenTag = { tag -> requestLeave { onOpenTagSearch(tag) } },
-                        onLongPressZkLink = { zkId -> pendingLinkChoice = zkId },
+                        onLongPressZkLink = if (tabsEnabled) { zkId -> pendingLinkChoice = zkId } else null,
                         linkTitles = linkTitles,
                         // `imePadding()` : contrairement à l'éditeur (`AndroidView` natif, calcul
                         // manuel de l'inset IME, voir plus bas), l'aperçu est du Compose pur — le
@@ -1394,7 +1395,7 @@ fun EditorScreen(
                             val editorText = editText.text?.toString() ?: ""
                             if (ZettelkastenLinks.linkAt(editorText, editText.selectionStart, editText.selectionEnd) != null) {
                                 menu.add(Menu.NONE, MENU_ID_FOLLOW_LINK, 0, ctxFollowLinkLabel)
-                                menu.add(Menu.NONE, MENU_ID_FOLLOW_LINK_TAB, 0, ctxFollowLinkTabLabel)
+                                if (tabsEnabled) menu.add(Menu.NONE, MENU_ID_FOLLOW_LINK_TAB, 0, ctxFollowLinkTabLabel)
                             }
                             menu.add(Menu.NONE, MENU_ID_SPELLCHECK, 1, if (spellCheckEnabled) ctxSpellCheckDisableLabel else ctxSpellCheckEnableLabel)
                             menu.add(Menu.NONE, MENU_ID_H1, 2, ctxH1Label)
@@ -1526,6 +1527,10 @@ fun EditorScreen(
                 onNew = {
                     showTabList = false
                     requestLeave { onBack() }
+                },
+                onCloseOthers = {
+                    showTabList = false
+                    tabsStore.closeOthers(documentUri.toString())
                 },
                 onClose = { tab ->
                     if (tabsStore.tabs.size <= 2) showTabList = false

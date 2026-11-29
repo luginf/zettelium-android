@@ -84,6 +84,8 @@
     <string name="editor_tabs_desc">"Onglets"</string>
     <string name="editor_tab_close_desc">"Fermer l\'onglet"</string>
     <string name="editor_tab_new">"Ouvrir une autre note"</string>
+    <string name="editor_tab_close_others">"Fermer tous les autres onglets"</string>
+    <string name="settings_tabs_enabled">"Utiliser les onglets"</string>
     <string name="editor_link_open_title">"Ouvrir le lien"</string>
     <string name="editor_link_open_current">"Dans l\'onglet courant"</string>
     <string name="editor_link_open_new_tab">"Dans un nouvel onglet"</string>
@@ -309,7 +311,7 @@
     <string name="plugins_search_online">Chercher de nouveaux greffons en ligne</string>
     <string name="plugins_online_title">Greffons en ligne</string>
     <string name="plugins_online_loading">Recherche…</string>
-    <string name="plugins_online_error">Recherche impossible : vérifiez la connexion.</string>
+    <string name="plugins_online_error">Recherche impossible : vérifiez la connexion ou les autorisations.</string>
     <string name="plugins_online_install">Installer</string>
     <string name="plugins_online_installed">Installé</string>
     <string name="plugins_online_install_failed">Installation impossible.</string>

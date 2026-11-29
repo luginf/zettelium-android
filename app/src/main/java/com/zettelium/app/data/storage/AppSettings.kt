@@ -391,6 +391,16 @@ class AppSettings private constructor(context: Context) {
     var keepScreenOnEnabled = mutableStateOf(prefs.getBoolean(KEY_KEEP_SCREEN_ON, false))
         private set
 
+    /** Onglets de notes ; désactivés, une seule note est retenue (voir [OpenTabsStore]). */
+    var tabsEnabled = mutableStateOf(prefs.getBoolean(KEY_TABS_ENABLED, true))
+        private set
+
+    fun setTabsEnabled(enabled: Boolean) {
+        tabsEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_TABS_ENABLED, enabled).apply()
+        scheduleDurableExport()
+    }
+
     /** Aperçu : titre de la note liée devant un lien Zettelkasten. */
     var previewLinkTitles = mutableStateOf(prefs.getBoolean(KEY_PREVIEW_LINK_TITLES, true))
         private set
@@ -623,6 +633,7 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
         private const val KEY_AUTOSAVE = "autosave_enabled"
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on_enabled"
+        private const val KEY_TABS_ENABLED = "tabs_enabled"
         private const val KEY_ID_PATTERN = "id_pattern"
         private const val KEY_ID_GENERATION_FORMAT = "id_generation_format"
         private const val KEY_SORT_ORDER = "note_sort_order"

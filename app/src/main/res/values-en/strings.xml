@@ -82,6 +82,8 @@
     <string name="editor_tabs_desc">"Tabs"</string>
     <string name="editor_tab_close_desc">"Close tab"</string>
     <string name="editor_tab_new">"Open another note"</string>
+    <string name="editor_tab_close_others">"Close all other tabs"</string>
+    <string name="settings_tabs_enabled">"Use tabs"</string>
     <string name="editor_link_open_title">"Open link"</string>
     <string name="editor_link_open_current">"In current tab"</string>
     <string name="editor_link_open_new_tab">"In a new tab"</string>
@@ -309,7 +311,7 @@
     <string name="plugins_search_online">Search for new plugins online</string>
     <string name="plugins_online_title">Online plugins</string>
     <string name="plugins_online_loading">Searching…</string>
-    <string name="plugins_online_error">Search failed: check the connection.</string>
+    <string name="plugins_online_error">Search failed: check the connection or the permissions.</string>
     <string name="plugins_online_install">Install</string>
     <string name="plugins_online_installed">Installed</string>
     <string name="plugins_online_install_failed">Installation failed.</string>

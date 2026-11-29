@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -108,8 +109,9 @@ fun EditorTabList(
     onSelect: (OpenTabsStore.Tab) -> Unit,
     onClose: (OpenTabsStore.Tab) -> Unit,
     onNew: () -> Unit,
+    onCloseOthers: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
         tabs.forEach { tab ->
             val active = tab.documentUri == activeUri
             Row(
@@ -138,6 +140,15 @@ fun EditorTabList(
         ) {
             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.editor_tab_new), modifier = Modifier.padding(start = 12.dp))
+        }
+        if (tabs.size > 1) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onCloseOthers).padding(horizontal = 24.dp, vertical = 14.dp),
+            ) {
+                Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.editor_tab_close_others), modifier = Modifier.padding(start = 12.dp))
+            }
         }
     }
 }

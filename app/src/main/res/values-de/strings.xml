@@ -84,6 +84,8 @@
     <string name="editor_tabs_desc">"Tabs"</string>
     <string name="editor_tab_close_desc">"Tab schließen"</string>
     <string name="editor_tab_new">"Weitere Notiz öffnen"</string>
+    <string name="editor_tab_close_others">"Alle anderen Tabs schließen"</string>
+    <string name="settings_tabs_enabled">"Tabs verwenden"</string>
     <string name="editor_link_open_title">"Link öffnen"</string>
     <string name="editor_link_open_current">"Im aktuellen Tab"</string>
     <string name="editor_link_open_new_tab">"In neuem Tab"</string>
@@ -309,7 +311,7 @@
     <string name="plugins_search_online">Online nach neuen Plugins suchen</string>
     <string name="plugins_online_title">Online-Plugins</string>
     <string name="plugins_online_loading">Suche…</string>
-    <string name="plugins_online_error">Suche fehlgeschlagen: Verbindung prüfen.</string>
+    <string name="plugins_online_error">Suche fehlgeschlagen: Verbindung oder Berechtigungen prüfen.</string>
     <string name="plugins_online_install">Installieren</string>
     <string name="plugins_online_installed">Installiert</string>
     <string name="plugins_online_install_failed">Installation fehlgeschlagen.</string>

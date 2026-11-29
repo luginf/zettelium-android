@@ -2863,3 +2863,9 @@ Publication sur https://github.com/luginf/zettelium-android (public, historique 
 - Greffons, mode "gérer" (ou liste vide) : recherche en ligne (`plugin/PluginCatalog.kt`, dépôt GitHub zettelium-plugins) et installation sans écrasement, dans le dépôt de greffons partagés s'il y en a un.
 - Nouvelle permission `INTERNET`, utilisée seulement par cette recherche (la vue HTML des greffons garde `blockNetworkLoads`).
 - Non vérifié sur téléphone.
+
+2026-11-29 (suite) : liste des onglets, "Fermer tous les autres onglets" ; réglage `tabs_enabled`
+(désactivé : ni barre, ni compteur, ni "nouvel onglet" ; l'appli ne retient qu'une note, les autres
+onglets sont oubliés à la prochaine ouverture). Message de recherche de greffons : mentionne les
+autorisations (LineageOS coupe le réseau d'une appli installée sans INTERNET, blocage conservé à la
+mise à jour qui l'ajoute, d'après l'observation sur le téléphone).

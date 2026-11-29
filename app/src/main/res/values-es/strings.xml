@@ -84,6 +84,8 @@
     <string name="editor_tabs_desc">"Pestañas"</string>
     <string name="editor_tab_close_desc">"Cerrar la pestaña"</string>
     <string name="editor_tab_new">"Abrir otra nota"</string>
+    <string name="editor_tab_close_others">"Cerrar todas las demás pestañas"</string>
+    <string name="settings_tabs_enabled">"Usar pestañas"</string>
     <string name="editor_link_open_title">"Abrir el enlace"</string>
     <string name="editor_link_open_current">"En la pestaña actual"</string>
     <string name="editor_link_open_new_tab">"En una pestaña nueva"</string>
@@ -309,7 +311,7 @@
     <string name="plugins_search_online">Buscar nuevos complementos en línea</string>
     <string name="plugins_online_title">Complementos en línea</string>
     <string name="plugins_online_loading">Buscando…</string>
-    <string name="plugins_online_error">La búsqueda falló: comprueba la conexión.</string>
+    <string name="plugins_online_error">La búsqueda falló: comprueba la conexión o los permisos.</string>
     <string name="plugins_online_install">Instalar</string>
     <string name="plugins_online_installed">Instalado</string>
     <string name="plugins_online_install_failed">La instalación falló.</string>

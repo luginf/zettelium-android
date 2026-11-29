@@ -15,6 +15,7 @@ import org.json.JSONObject
 class OpenTabsStore private constructor(context: Context) {
     data class Tab(val repositoryId: Long, val documentUri: String, val documentName: String)
 
+    private val settings = AppSettings.getInstance(context)
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     val tabs = mutableStateListOf<Tab>()
     private val activeUriState = mutableStateOf<String?>(null)
@@ -37,6 +38,7 @@ class OpenTabsStore private constructor(context: Context) {
 
     /** Ouvre [tab] (ou active l'onglet existant) ; évince le plus ancien onglet inactif au-delà de [MAX_TABS]. */
     fun open(tab: Tab) {
+        if (!settings.tabsEnabled.value) tabs.removeAll { it.documentUri != tab.documentUri }
         if (tabs.none { it.documentUri == tab.documentUri }) {
             tabs.add(tab)
             while (tabs.size > MAX_TABS) {
@@ -75,6 +77,14 @@ class OpenTabsStore private constructor(context: Context) {
 
     fun activate(uri: String) {
         if (tabs.none { it.documentUri == uri }) return
+        activeUriState.value = uri
+        persist()
+    }
+
+    /** Ferme tous les onglets sauf [uri]. */
+    fun closeOthers(uri: String) {
+        if (tabs.none { it.documentUri == uri }) return
+        tabs.removeAll { it.documentUri != uri }
         activeUriState.value = uri
         persist()
     }

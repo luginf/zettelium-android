@@ -446,6 +446,15 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 }
                 Switch(checked = keepScreenOnEnabled, onCheckedChange = { settings.setKeepScreenOnEnabled(it) })
             }
+            val tabsEnabled by settings.tabsEnabled
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                Text(stringResource(R.string.settings_tabs_enabled), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Switch(checked = tabsEnabled, onCheckedChange = { settings.setTabsEnabled(it) })
+            }
 
             // --- Aperçu : rendu de la prévisualisation, indépendant de l'éditeur.
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))

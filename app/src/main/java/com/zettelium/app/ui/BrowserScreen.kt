@@ -618,13 +618,14 @@ fun BrowserScreen(
         ?: stringResource(R.string.browser_default_title)
 
     val tabsStore = remember { OpenTabsStore.getInstance(application) }
+    val tabsEnabled by com.zettelium.app.data.storage.AppSettings.getInstance(application).tabsEnabled
     val imeInsetsForTabs = androidx.compose.foundation.layout.WindowInsets.ime
     val densityForTabs = androidx.compose.ui.platform.LocalDensity.current
     val imeVisible by remember { androidx.compose.runtime.derivedStateOf { imeInsetsForTabs.getBottom(densityForTabs) > 0 } }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            if (tabsStore.tabs.isNotEmpty() && !imeVisible) {
+            if (tabsEnabled && tabsStore.tabs.isNotEmpty() && !imeVisible) {
                 EditorTabBar(
                     tabs = tabsStore.tabs,
                     activeUri = null,
