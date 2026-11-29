@@ -161,7 +161,7 @@
     <!-- Notes chiffrées façon QOwnNotes (voir NoteCrypto.kt) -->
     <string name="editor_encrypted_indicator_desc">"Cette note est chiffrée"</string>
     <string name="editor_encrypt_note">"Chiffrer la note"</string>
-    <string name="editor_decrypt_note">"Déchiffrer la note"</string>
+    <string name="editor_decrypt_note">"Retirer le chiffrement de la note"</string>
     <string name="editor_password_label">"Mot de passe"</string>
     <string name="editor_password_confirm_label">"Confirmer le mot de passe"</string>
     <string name="editor_password_mismatch">"Les mots de passe ne correspondent pas."</string>
@@ -173,9 +173,9 @@
     <string name="editor_encrypt_note_title">"Chiffrer la note"</string>
     <string name="editor_encrypt_note_text">"Le corps de la note sera chiffré (compatible QOwnNotes). Sans ce mot de passe, la note ne sera plus lisible — ne le perdez pas."</string>
     <string name="editor_encrypt_note_confirm">"Chiffrer"</string>
-    <string name="editor_decrypt_note_title">"Déchiffrer la note"</string>
+    <string name="editor_decrypt_note_title">"Retirer le chiffrement de la note"</string>
     <string name="editor_decrypt_note_text">"La note sera enregistrée en clair — elle ne sera plus chiffrée sur le disque."</string>
-    <string name="editor_decrypt_note_confirm">"Déchiffrer"</string>
+    <string name="editor_decrypt_note_confirm">"Retirer le chiffrement"</string>
 
     <!-- Recherche -->
     <string name="search_title">"Rechercher"</string>
@@ -299,4 +299,19 @@
     <string name="settings_startup_home">"Accueil"</string>
     <string name="settings_default_extension">"Extension des nouvelles notes"</string>
     <string name="settings_editor_page">"Éditeur et aperçu"</string>
+    <string name="editor_maintenance">"Maintenance"</string>
+    <string name="settings_markup_header">"Balisage préféré"</string>
+    <string name="settings_preview_link_titles">"Titre de la note devant les liens Zettelkasten"</string>
+    <string name="editor_insert_tag">Insérer un tag</string>
+    <string name="tag_picker_hint">Filtrer ou nouveau tag</string>
+    <string name="tag_picker_add">Ajouter #%1$s</string>
+    <string name="tag_picker_empty">Aucun tag dans ce dépôt</string>
+    <string name="plugins_search_online">Chercher de nouveaux greffons en ligne</string>
+    <string name="plugins_online_title">Greffons en ligne</string>
+    <string name="plugins_online_loading">Recherche…</string>
+    <string name="plugins_online_error">Recherche impossible : vérifiez la connexion.</string>
+    <string name="plugins_online_install">Installer</string>
+    <string name="plugins_online_installed">Installé</string>
+    <string name="plugins_online_install_failed">Installation impossible.</string>
+    <string name="plugins_online_back">Retour</string>
 </resources>

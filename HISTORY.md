@@ -2846,3 +2846,20 @@ Ajout de `values-es` et `values-de`, de `AppLanguage.SPANISH/GERMAN`, des deux c
 7. Thème unique (Android ; couleurs dynamiques prioritaires, choisir une palette les coupe ; le web l'avait déjà). 8. Réglages : sous-page "Éditeur et aperçu".
 Compilé, tests unitaires et APK release OK ; RIEN vérifié à l'écran sur téléphone (aucun appareil détecté par adb le 2026-11-29).
 Publication sur https://github.com/luginf/zettelium-android (public, historique réécrit avec l'adresse noreply ; keystore et fichiers locaux exclus).
+
+## 2026-11-29 : clavier, sous-menus, balisage préféré
+
+- Clavier fermé en passant en aperçu et à l'arrivée sur la liste des notes ou des dépôts (`ui/Keyboard.kt`).
+- Menu ⋮ de l'éditeur : sous-menus Maintenance et Zettelkasten (ce dernier à l'essai, absent en aperçu). "Déchiffrer" devient "Retirer le chiffrement de la note".
+- Réglage `markup_preference` (txt2tags par défaut, ou markdown) pour titres, italique, barré, commentaire. La liste reste `- ` (valide en markdown, seule reconnue par la continuation et l'aperçu).
+- Aperçu, coloration, table des matières suivent la préférence : txt2tags (comme avant, titres `#` compris) ou markdown (`*italique*`, `~~barré~~`, ligne `<!-- -->`, sans `=` `+` `//` `--` `%` `%%%`). Desktop et web non portés.
+- "Partager" déplacé en fin du menu de sélection.
+- Non vérifié sur téléphone.
+- Aperçu : le titre de niveau 1 de la note liée précède chaque lien Zettelkasten ("Titre - lien"), réglage `preview_link_titles` (activé par défaut). Non vérifié sur téléphone.
+
+## 2026-11-29 : tags, greffons en ligne
+
+- Sous-menu Zettelkasten : icône "123" pour "Insérer un ID", nouvelle entrée "Insérer un tag" (`TagPickerDialog`).
+- Greffons, mode "gérer" (ou liste vide) : recherche en ligne (`plugin/PluginCatalog.kt`, dépôt GitHub zettelium-plugins) et installation sans écrasement, dans le dépôt de greffons partagés s'il y en a un.
+- Nouvelle permission `INTERNET`, utilisée seulement par cette recherche (la vue HTML des greffons garde `blockNetworkLoads`).
+- Non vérifié sur téléphone.

@@ -343,4 +343,16 @@ class Txt2TagsParserTest {
         assertTrue(blocks[2] is ListNode)
         assertTrue(blocks[3] is Table)
     }
+
+    @Test
+    fun eachMarkupHasItsOwnCommentsAndTitles() {
+        fun first(text: String, markdown: Boolean) = Txt2TagsParser.parse(text, markdown = markdown).single()
+        assertTrue(first("<!-- caché -->", true) is Comment)
+        assertTrue(first("<!-- a --> vu <!-- b -->", true) is Paragraph)
+        assertTrue(first("<!-- x -->", false) is Paragraph)
+        assertTrue(first("% x", true) is Paragraph)
+        assertTrue(first("= T =", true) is Paragraph)
+        assertTrue(first("# T", true) is Heading)
+        assertEquals(0, Txt2TagsToc.build("= T =", markdown = true).size)
+    }
 }

@@ -175,6 +175,39 @@ class SafRepositoryAccess(
     }
 
     /**
+     * Écrit [source] dans `plugins/[fileName]` (dossier créé au besoin). N'écrase jamais :
+     * `false` si le fichier existe déjà (`createDocument` créerait un doublon « (1) »).
+     */
+    fun installPlugin(fileName: String, source: String): Boolean {
+        val rootId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return false
+        var pluginsDocId: String? = null
+        queryChildren(rootId) { id, name, mime, _ ->
+            if (mime == DocumentsContract.Document.MIME_TYPE_DIR && name == PLUGINS_DIR_NAME) pluginsDocId = id
+        }
+        return runCatching {
+            val pluginsId = pluginsDocId ?: DocumentsContract.getDocumentId(
+                DocumentsContract.createDocument(
+                    context.contentResolver,
+                    DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId),
+                    DocumentsContract.Document.MIME_TYPE_DIR,
+                    PLUGINS_DIR_NAME,
+                )!!,
+            )
+            var exists = false
+            queryChildren(pluginsId) { _, name, _, _ -> if (name.equals(fileName, ignoreCase = true)) exists = true }
+            if (exists) return false
+            val uri = DocumentsContract.createDocument(
+                context.contentResolver,
+                DocumentsContract.buildDocumentUriUsingTree(treeUri, pluginsId),
+                "application/octet-stream",
+                fileName,
+            )!!
+            writeDocument(context, uri, source)
+            true
+        }.getOrDefault(false)
+    }
+
+    /**
      * Résout un chemin d'image relatif (syntaxe txt2tags `[chemin]`) vers son URI SAF, en
      * partant du dossier de la note ([noteFolderPath], vide à la racine) — gère `.`/`..`.
      * `null` si un segment du chemin n'existe pas (image manquante/déplacée) : la preview

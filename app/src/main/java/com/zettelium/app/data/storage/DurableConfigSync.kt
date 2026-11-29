@@ -89,6 +89,7 @@ object DurableConfigSync {
             "keep_screen_on_enabled" to settings.keepScreenOnEnabled.value.toString(),
             "note_sort_order" to settings.noteSortOrder.value.name,
             "startup_mode" to settings.startupMode.value,
+            "markup_preference" to settings.markupPreference.value,
             "note_sort_favorites_first" to settings.noteSortFavoritesFirst.value.toString(),
             "id_pattern" to settings.idPattern.value,
             "id_generation_format" to settings.idGenerationFormat.value,
@@ -106,6 +107,7 @@ object DurableConfigSync {
             "preview_margin_horizontal_dp" to settings.previewMarginHorizontalDp.value.toString(),
             "preview_text_indent_dp" to settings.previewTextIndentDp.value.toString(),
             "preview_heading_spacing_dp" to settings.previewHeadingSpacingDp.value.toString(),
+            "preview_link_titles" to settings.previewLinkTitles.value.toString(),
             "editor_color_scheme" to settings.editorColorScheme.value,
             "note_extensions" to settings.noteExtensions.value,
             "note_extensions_filter_disabled" to settings.noteExtensionsFilterDisabled.value.toString(),
@@ -196,6 +198,7 @@ object DurableConfigSync {
         values["keep_screen_on_enabled"]?.toBooleanStrictOrNull()?.let(settings::setKeepScreenOnEnabled)
         values["note_sort_favorites_first"]?.toBooleanStrictOrNull()?.let(settings::setNoteSortFavoritesFirst)
         values["startup_mode"]?.let(settings::setStartupMode)
+        values["markup_preference"]?.let(settings::setMarkupPreference)
         values["note_sort_order"]?.let { name -> NoteSortOrder.entries.find { it.name == name }?.let(settings::setNoteSortOrder) }
         values["id_pattern"]?.let(settings::setIdPattern)
         values["id_generation_format"]?.let(settings::setIdGenerationFormat)
@@ -213,6 +216,7 @@ object DurableConfigSync {
         values["preview_margin_horizontal_dp"]?.toIntOrNull()?.let(settings::setPreviewMarginHorizontalDp)
         values["preview_text_indent_dp"]?.toIntOrNull()?.let(settings::setPreviewTextIndentDp)
         values["preview_heading_spacing_dp"]?.toIntOrNull()?.let(settings::setPreviewHeadingSpacingDp)
+        values["preview_link_titles"]?.toBooleanStrictOrNull()?.let(settings::setPreviewLinkTitles)
         values["editor_color_scheme"]?.let(settings::setEditorColorScheme)
         values["note_extensions"]?.let(settings::setNoteExtensions)
         values["note_extensions_filter_disabled"]?.toBooleanStrictOrNull()?.let(settings::setNoteExtensionsFilterDisabled)

@@ -161,7 +161,7 @@
     <!-- Notes chiffrées façon QOwnNotes (voir NoteCrypto.kt) -->
     <string name="editor_encrypted_indicator_desc">"Esta nota está cifrada"</string>
     <string name="editor_encrypt_note">"Cifrar la nota"</string>
-    <string name="editor_decrypt_note">"Descifrar la nota"</string>
+    <string name="editor_decrypt_note">"Quitar el cifrado de la nota"</string>
     <string name="editor_password_label">"Contraseña"</string>
     <string name="editor_password_confirm_label">"Confirmar la contraseña"</string>
     <string name="editor_password_mismatch">"Las contraseñas no coinciden."</string>
@@ -173,9 +173,9 @@
     <string name="editor_encrypt_note_title">"Cifrar la nota"</string>
     <string name="editor_encrypt_note_text">"El cuerpo de la nota se cifrará (compatible con QOwnNotes). Sin esta contraseña la nota no se podrá leer: no la pierdas."</string>
     <string name="editor_encrypt_note_confirm">"Cifrar"</string>
-    <string name="editor_decrypt_note_title">"Descifrar la nota"</string>
+    <string name="editor_decrypt_note_title">"Quitar el cifrado de la nota"</string>
     <string name="editor_decrypt_note_text">"La nota se guardará en claro: dejará de estar cifrada en el disco."</string>
-    <string name="editor_decrypt_note_confirm">"Descifrar"</string>
+    <string name="editor_decrypt_note_confirm">"Quitar el cifrado"</string>
 
     <!-- Recherche -->
     <string name="search_title">"Buscar"</string>
@@ -299,4 +299,19 @@
     <string name="settings_startup_home">"Inicio"</string>
     <string name="settings_default_extension">"Extensión de las notas nuevas"</string>
     <string name="settings_editor_page">"Editor y vista previa"</string>
+    <string name="editor_maintenance">"Mantenimiento"</string>
+    <string name="settings_markup_header">"Marcado preferido"</string>
+    <string name="settings_preview_link_titles">"Título de la nota delante de los enlaces Zettelkasten"</string>
+    <string name="editor_insert_tag">Insertar etiqueta</string>
+    <string name="tag_picker_hint">Filtrar o nueva etiqueta</string>
+    <string name="tag_picker_add">Añadir #%1$s</string>
+    <string name="tag_picker_empty">No hay etiquetas en este repositorio</string>
+    <string name="plugins_search_online">Buscar nuevos complementos en línea</string>
+    <string name="plugins_online_title">Complementos en línea</string>
+    <string name="plugins_online_loading">Buscando…</string>
+    <string name="plugins_online_error">La búsqueda falló: comprueba la conexión.</string>
+    <string name="plugins_online_install">Instalar</string>
+    <string name="plugins_online_installed">Instalado</string>
+    <string name="plugins_online_install_failed">La instalación falló.</string>
+    <string name="plugins_online_back">Volver</string>
 </resources>

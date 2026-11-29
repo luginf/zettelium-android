@@ -14,7 +14,8 @@ Un **dépôt** est un dossier de votre disque. Chaque **note** est un fichier te
 - La disquette enregistre. La sauvegarde automatique s'active dans les réglages.
 - L'oeil bascule l'aperçu. Les cases à cocher y sont cliquables.
 - Appui long sur le texte : titres, gras, italique, listes, indentation, date, calcul, correcteur.
-- Menu ⋮ : annuler, rétablir, rechercher, ID et liens, image, favori, renommer, greffons, chiffrement, sauvegardes, écran allumé, réglages, aide.
+- Menu ⋮ : annuler, rétablir, rechercher, Zettelkasten (ID et liens), image, greffons, Maintenance (renommer, sauvegardes, favori, chiffrement), écran allumé, réglages, aide.
+- Réglages, "Balisage préféré" : en Markdown, le menu d'appui long écrit ``# titre``, ``*italique*``, ``~~barré~~`` et ``<!-- commentaire -->``. L'aperçu suit le même choix : en Markdown, les marques txt2tags (``= titre =``, ``//``, ``--``, ``%``) ne sont plus interprétées.
 
 = Syntaxe =
 
@@ -33,11 +34,13 @@ Un bloc de code est entouré de trois accents graves.
 
 = Zettelkasten =
 
-- Un **ID** identifie une note, même renommée. Menu ⋮, "Insérer un ID Zettelkasten".
-- Menu ⋮, "Insérer un lien Zettelkasten". Le lien pointe vers l'ID de la note choisie.
+- Un **ID** identifie une note, même renommée. Menu ⋮, Zettelkasten, "Insérer un ID Zettelkasten".
+- Menu ⋮, Zettelkasten, "Insérer un lien Zettelkasten". Le lien pointe vers l'ID de la note choisie.
+- Menu ⋮, Zettelkasten, "Insérer un tag" : choisir un tag existant (filtrable) ou en saisir un nouveau.
 - Suivre un lien : le toucher dans l'aperçu (appui long pour un nouvel onglet), ou le sélectionner dans le texte.
 - L'icône en arbre montre les notes qui pointent vers celle-ci.
 - Après des renommages, "Réparer les liens" remet les noms à jour.
+- Dans l'aperçu, le titre de niveau 1 de la note liée précède le lien (désactivable dans les réglages).
 
 = Calcul =
 
@@ -54,8 +57,9 @@ Par nom, contenu ou ``#tag``, plus les notes sans ID, dans ce dépôt ou tous. L
 = Greffons =
 
 Des fichiers ``.js`` placés dans le sous-dossier ``plugins/`` du dépôt. Menu ⋮, "Greffons" les liste (Ctrl+G avec un clavier). Les réglages permettent de partager ceux d'un dépôt avec tous les autres.
+Dans "Greffons", l'icône de réglage puis "Chercher de nouveaux greffons en ligne" liste ceux publiés sur GitHub et permet de les installer (connexion nécessaire ; un fichier existant n'est jamais remplacé).
 
 = Sauvegardes et chiffrement =
 
-- "Créer une sauvegarde" copie la note enregistrée dans le sous-dossier ``backups/``.
+- Maintenance, "Créer une sauvegarde" copie la note enregistrée dans le sous-dossier ``backups/``.
 - Le chiffrement est compatible avec QOwnNotes. Un mot de passe perdu ne se récupère pas.

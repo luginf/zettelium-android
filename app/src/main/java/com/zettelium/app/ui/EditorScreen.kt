@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Numbers
+import androidx.compose.material.icons.filled._123
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
@@ -64,6 +65,10 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Handyman
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -219,6 +224,9 @@ fun EditorScreen(
     val imeVisible by remember { derivedStateOf { imeInsetsForTabs.getBottom(densityForTabs) > 0 } }
     var showLinkPicker by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
+    // Sous-menu affiché dans le menu "⋮" : null (menu principal), "maintenance" ou "zettelkasten".
+    var overflowPage by remember { mutableStateOf<String?>(null) }
+    val rootView = LocalView.current
     var showRenameDialog by remember { mutableStateOf(false) }
 
     // Notes chiffrées façon QOwnNotes (voir `NoteCrypto`/`EditorViewModel.unlock`/
@@ -257,6 +265,7 @@ fun EditorScreen(
     var showBackupRestore by remember { mutableStateOf(false) }
     var availableBackups by remember { mutableStateOf<List<NoteFile>>(emptyList()) }
     var showPluginRun by remember { mutableStateOf(false) }
+    var tagPickerTags by remember { mutableStateOf<List<Pair<String, Int>>?>(null) }
     var availablePlugins by remember { mutableStateOf<List<com.zettelium.app.plugin.PluginEntry>>(emptyList()) }
     var pluginChoicePending by remember { mutableStateOf<Pair<com.zettelium.app.plugin.PluginEntry, List<com.zettelium.app.plugin.PluginChoice>>?>(null) }
     var pluginDisplay by remember { mutableStateOf<com.zettelium.app.plugin.PluginOutcome.Display?>(null) }
@@ -273,8 +282,16 @@ fun EditorScreen(
     // (même ordre garanti par construction : même détection, même document), pour faire
     // défiler la preview jusqu'au bon bloc.
     val loadedContent = (state as? EditorState.Loaded)?.content
-    val blocks = remember(loadedContent) { loadedContent?.let { Txt2TagsParser.parse(it, keepBlankLines = true) } ?: emptyList() }
-    val tocEntries = remember(loadedContent) { loadedContent?.let { Txt2TagsToc.build(it) } ?: emptyList() }
+    val markupPreference by appSettings.markupPreference
+    val markdown = markupPreference == "markdown"
+    val blocks = remember(loadedContent, markdown) { loadedContent?.let { Txt2TagsParser.parse(it, keepBlankLines = true, markdown = markdown) } ?: emptyList() }
+    val tocEntries = remember(loadedContent, markdown) { loadedContent?.let { Txt2TagsToc.build(it, markdown) } ?: emptyList() }
+    val showLinkTitles by appSettings.previewLinkTitles
+    val linkIds = remember(loadedContent) { loadedContent?.let { c -> ZettelkastenLinks.findLinks(c).map { it.zkId }.toSet() } ?: emptySet() }
+    var linkTitles by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    LaunchedEffect(linkIds, previewMode, showLinkTitles, markdown) {
+        if (previewMode && showLinkTitles) viewModel.resolveLinkTitles(linkIds, markdown) { linkTitles = it } else linkTitles = emptyMap()
+    }
     val headingBlockIndices = remember(blocks) { blocks.withIndex().filter { it.value is Heading }.map { it.index } }
     // Cases à cocher (round "listes") : indice de chaque item-case dans l'ordre du texte
     // source, voir la doc de `Txt2TagsChecklist.assignIndices` (calculé une fois sur l'AST
@@ -726,7 +743,11 @@ fun EditorScreen(
                             // La recherche opère sur le FlingEditText, absent de la composition
                             // en aperçu (voir plus bas) — la fermer plutôt que de la laisser
                             // ouverte sans texte auquel s'appliquer.
-                            if (!previewMode) closeSearch()
+                            if (!previewMode) {
+                                closeSearch()
+                                editorRef[0]?.suppressIme()
+                                rootView.hideKeyboard()
+                            }
                             appSettings.setPreviewModeEnabled(!previewMode)
                         }) {
                             Icon(
@@ -762,6 +783,7 @@ fun EditorScreen(
                             // Pas de clavier dans le menu (ni dans les feuilles qui en sortent) :
                             // il ne revient qu'à un nouveau toucher dans l'éditeur.
                             editorRef[0]?.suppressIme()
+                            overflowPage = null
                             showOverflowMenu = true
                         }) {
                             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.editor_more_actions_desc))
@@ -770,45 +792,16 @@ fun EditorScreen(
                         // faire de la place à la table des matières dans la barre d'appli, déjà chargée —
                         // ce sont des actions moins fréquentes que naviguer/prévisualiser/enregistrer.
                         DropdownMenu(expanded = showOverflowMenu, onDismissRequest = { showOverflowMenu = false }) {
-                            if (!previewMode) {
-                                // Annuler/rétablir dédiés (demande explicite) — placés en tête,
-                                // ce sont les actions d'édition les plus fondamentales. Grisés
-                                // (pas masqués) quand il n'y a rien à défaire/refaire, comme
-                                // "Enregistrer" plus haut dans la barre d'appli.
+                            if (overflowPage == "zettelkasten") {
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_undo)) },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null) },
-                                    enabled = viewModel.canUndo,
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        viewModel.undo()
-                                    },
+                                    text = { Text(stringResource(R.string.settings_zettelkasten_header), style = MaterialTheme.typography.titleSmall) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) },
+                                    onClick = { overflowPage = null },
                                 )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_redo)) },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = null) },
-                                    enabled = viewModel.canRedo,
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        viewModel.redo()
-                                    },
-                                )
-                            }
-                            // Recherche disponible aussi en aperçu : repasse alors en édition (la
-                            // recherche opère sur l'éditeur natif) puis ouvre la barre.
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.editor_search_desc)) },
-                                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    if (previewMode) appSettings.setPreviewModeEnabled(false)
-                                    openSearch()
-                                },
-                            )
-                            if (!previewMode) {
+                                HorizontalDivider()
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.editor_insert_id_desc)) },
-                                    leadingIcon = { Icon(Icons.Filled.Numbers, contentDescription = null) },
+                                    leadingIcon = { Icon(Icons.Filled._123, contentDescription = null) },
                                     onClick = {
                                         showOverflowMenu = false
                                         insertAtCursor(ZettelkastenLinks.generateId(format = appSettings.idGenerationFormat.value))
@@ -834,136 +827,191 @@ fun EditorScreen(
                                     },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_insert_image_desc)) },
-                                    leadingIcon = { Icon(Icons.Filled.Image, contentDescription = null) },
+                                    text = { Text(stringResource(R.string.editor_insert_tag)) },
+                                    leadingIcon = { Icon(Icons.Filled.Numbers, contentDescription = null) },
                                     onClick = {
                                         showOverflowMenu = false
-                                        imagePickerLauncher.launch(
-                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                        viewModel.loadTagCounts { tagPickerTags = it }
+                                    },
+                                )
+                            } else if (overflowPage == "maintenance") {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.editor_maintenance), style = MaterialTheme.typography.titleSmall) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) },
+                                    onClick = { overflowPage = null },
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.browser_rename_note)) },
+                                    leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        showRenameDialog = true
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.editor_create_backup)) },
+                                    leadingIcon = { Icon(Icons.Filled.History, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        viewModel.createBackup { name ->
+                                            coroutineScope.launch {
+                                                snackbarHostState.showSnackbar(
+                                                    if (name != null) String.format(backupCreatedTemplate, name) else backupFailedText,
+                                                )
+                                            }
+                                        }
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.editor_restore_backup)) },
+                                    leadingIcon = { Icon(Icons.Filled.Restore, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        viewModel.loadBackups { backups ->
+                                            availableBackups = backups
+                                            showBackupRestore = true
+                                        }
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(if (viewModel.isFavorite) R.string.browser_unfavorite_note else R.string.browser_favorite_note)) },
+                                    leadingIcon = {
+                                        Icon(if (viewModel.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        viewModel.toggleFavorite()
+                                    },
+                                )
+                                // Chiffrement façon QOwnNotes (voir `NoteCrypto`) - l'action
+                                // proposée dépend de l'état courant de la note (jamais les deux
+                                // en même temps).
+                                if (loaded?.isEncrypted == false) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.editor_encrypt_note)) },
+                                        leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            showEncryptDialog = true
+                                        },
+                                    )
+                                }
+                                if (loaded?.isEncrypted == true) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.editor_decrypt_note)) },
+                                        leadingIcon = { Icon(Icons.Filled.LockOpen, contentDescription = null) },
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            showDecryptConfirm = true
+                                        },
+                                    )
+                                }
+                            } else {
+                                if (!previewMode) {
+                                    // Annuler/rétablir dédiés (demande explicite) - placés en tête,
+                                    // ce sont les actions d'édition les plus fondamentales. Grisés
+                                    // (pas masqués) quand il n'y a rien à défaire/refaire, comme
+                                    // "Enregistrer" plus haut dans la barre d'appli.
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.editor_undo)) },
+                                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null) },
+                                        enabled = viewModel.canUndo,
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            viewModel.undo()
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.editor_redo)) },
+                                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = null) },
+                                        enabled = viewModel.canRedo,
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            viewModel.redo()
+                                        },
+                                    )
+                                }
+                                // Recherche disponible aussi en aperçu : repasse alors en édition (la
+                                // recherche opère sur l'éditeur natif) puis ouvre la barre.
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.editor_search_desc)) },
+                                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        if (previewMode) appSettings.setPreviewModeEnabled(false)
+                                        openSearch()
+                                    },
+                                )
+                                if (!previewMode) {
+                                    SubMenuEntry(R.string.settings_zettelkasten_header, Icons.Filled.Numbers) { overflowPage = "zettelkasten" }
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.editor_insert_image_desc)) },
+                                        leadingIcon = { Icon(Icons.Filled.Image, contentDescription = null) },
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            imagePickerLauncher.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                            )
+                                        },
+                                    )
+                                }
+                                // Sépare les actions d'édition (haut) de celles de la note (favori, renommer...).
+                                HorizontalDivider()
+                                // Greffons JS (voir ~/src/zettelium/zettelium-plugins/CLAUDE.md,
+                                // première version) - exécute un script du sous-dossier
+                                // "plugins" du dépôt sur le contenu actuel de la note.
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.editor_plugins)) },
+                                    leadingIcon = { Icon(Icons.Filled.Build, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        viewModel.loadPlugins { plugins ->
+                                            availablePlugins = plugins
+                                            showPluginRun = true
+                                        }
+                                    },
+                                )
+                                SubMenuEntry(R.string.editor_maintenance, Icons.Filled.Handyman) { overflowPage = "maintenance" }
+                                // Reflète/écrit le même réglage global qu'Réglages > Éditeur
+                                // (AppSettings.keepScreenOnEnabled) - pas un état par note,
+                                // simple raccourci pour l'activer/désactiver sans quitter la
+                                // fiche en cours (demande explicite).
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.editor_keep_screen_on)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            if (keepScreenOnEnabled) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank,
+                                            contentDescription = null,
                                         )
                                     },
-                                )
-                            }
-                            // Sépare les actions d'édition (haut) de celles de la note (favori, renommer...).
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(stringResource(if (viewModel.isFavorite) R.string.browser_unfavorite_note else R.string.browser_favorite_note)) },
-                                leadingIcon = {
-                                    Icon(if (viewModel.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder, contentDescription = null)
-                                },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    viewModel.toggleFavorite()
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.browser_rename_note)) },
-                                leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    showRenameDialog = true
-                                },
-                            )
-                            // Greffons JS (voir ~/src/zettelium/zettelium-plugins/CLAUDE.md,
-                            // première version) — exécute un script du sous-dossier
-                            // "plugins" du dépôt sur le contenu actuel de la note.
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.editor_plugins)) },
-                                leadingIcon = { Icon(Icons.Filled.Build, contentDescription = null) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    viewModel.loadPlugins { plugins ->
-                                        availablePlugins = plugins
-                                        showPluginRun = true
-                                    }
-                                },
-                            )
-                            // Chiffrement façon QOwnNotes (voir `NoteCrypto`) — l'action
-                            // proposée dépend de l'état courant de la note (jamais les deux
-                            // en même temps).
-                            if (loaded?.isEncrypted == false) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_encrypt_note)) },
-                                    leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
                                     onClick = {
                                         showOverflowMenu = false
-                                        showEncryptDialog = true
+                                        appSettings.setKeepScreenOnEnabled(!keepScreenOnEnabled)
+                                    },
+                                )
+                                // Réglages accessibles depuis n'importe quelle fiche (retour
+                                // utilisateur), pas seulement depuis l'écran d'accueil. Simple
+                                // empilement de l'écran Réglages - l'éditeur reste dans la pile,
+                                // son ViewModel (et donc un éventuel contenu non enregistré)
+                                // survit à l'aller-retour, pas de garde-fou nécessaire.
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.settings_title)) },
+                                    leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onOpenSettings()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.help_title)) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onOpenHelp()
                                     },
                                 )
                             }
-                            if (loaded?.isEncrypted == true) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_decrypt_note)) },
-                                    leadingIcon = { Icon(Icons.Filled.LockOpen, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        showDecryptConfirm = true
-                                    },
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.editor_create_backup)) },
-                                leadingIcon = { Icon(Icons.Filled.History, contentDescription = null) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    viewModel.createBackup { name ->
-                                        coroutineScope.launch {
-                                            snackbarHostState.showSnackbar(
-                                                if (name != null) String.format(backupCreatedTemplate, name) else backupFailedText,
-                                            )
-                                        }
-                                    }
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.editor_restore_backup)) },
-                                leadingIcon = { Icon(Icons.Filled.Restore, contentDescription = null) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    viewModel.loadBackups { backups ->
-                                        availableBackups = backups
-                                        showBackupRestore = true
-                                    }
-                                },
-                            )
-                            // Reflète/écrit le même réglage global qu'Réglages > Éditeur
-                            // (AppSettings.keepScreenOnEnabled) — pas un état par note,
-                            // simple raccourci pour l'activer/désactiver sans quitter la
-                            // fiche en cours (demande explicite).
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.editor_keep_screen_on)) },
-                                leadingIcon = {
-                                    Icon(
-                                        if (keepScreenOnEnabled) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank,
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    appSettings.setKeepScreenOnEnabled(!keepScreenOnEnabled)
-                                },
-                            )
-                            // Réglages accessibles depuis n'importe quelle fiche (retour
-                            // utilisateur), pas seulement depuis l'écran d'accueil. Simple
-                            // empilement de l'écran Réglages — l'éditeur reste dans la pile,
-                            // son ViewModel (et donc un éventuel contenu non enregistré)
-                            // survit à l'aller-retour, pas de garde-fou nécessaire.
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.settings_title)) },
-                                leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onOpenSettings()
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.help_title)) },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onOpenHelp()
-                                },
-                            )
                         }
                     }
                 },
@@ -1032,12 +1080,12 @@ fun EditorScreen(
                 // recrée un `FlingEditText` neuf sans aucun span — sans cette clé, l'effet ne
                 // se relance pas juste parce qu'on revient en édition (contenu/couleurs
                 // inchangés), et la coloration restait vide jusqu'à la prochaine frappe.
-                LaunchedEffect(state.content, headingColor, commentColor, markupColor, previewMode) {
+                LaunchedEffect(state.content, headingColor, commentColor, markupColor, previewMode, markdown) {
                     val snapshot = state.content
                     delay(300)
                     if ((viewModel.state as? EditorState.Loaded)?.content != snapshot) return@LaunchedEffect
                     val spans = withContext(Dispatchers.Default) {
-                        computeSyntaxSpans(snapshot, headingColor, commentColor, markupColor)
+                        computeSyntaxSpans(snapshot, headingColor, commentColor, markupColor, markdown)
                     }
                     editorRef[0]?.editableText?.let { applySyntaxSpansToEditable(it, spans) }
                 }
@@ -1091,6 +1139,7 @@ fun EditorScreen(
                         // on quitte réellement cette note.
                         onOpenTag = { tag -> requestLeave { onOpenTagSearch(tag) } },
                         onLongPressZkLink = { zkId -> pendingLinkChoice = zkId },
+                        linkTitles = linkTitles,
                         // `imePadding()` : contrairement à l'éditeur (`AndroidView` natif, calcul
                         // manuel de l'inset IME, voir plus bas), l'aperçu est du Compose pur — le
                         // modifier dédié suffit (même technique que `SettingsScreen`, round 10bis).
@@ -1161,7 +1210,7 @@ fun EditorScreen(
                             // texte s'affiche brut un instant à chaque ouverture/changement d'onglet. Limité
                             // aux notes de taille raisonnable pour ne pas bloquer le fil principal.
                             if (state.content.length <= SYNC_SPANS_MAX_CHARS) {
-                                editableText?.let { applySyntaxSpansToEditable(it, computeSyntaxSpans(state.content, headingColor, commentColor, markupColor)) }
+                                editableText?.let { applySyntaxSpansToEditable(it, computeSyntaxSpans(state.content, headingColor, commentColor, markupColor, appSettings.markdownPreferred)) }
                             }
                             // Restaure la position du curseur connue pour cette note (round 11),
                             // sinon retombe sur la fin du contenu (comportement historique).
@@ -1189,6 +1238,7 @@ fun EditorScreen(
                             val menuCallback = object : ActionMode.Callback {
                                 override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
                                     contextMenuCreateRef[0]?.invoke(menu)
+                                    moveShareLast(menu)
                                     return true
                                 }
                                 override fun onPrepareActionMode(mode: ActionMode, menu: Menu) = false
@@ -1378,14 +1428,14 @@ fun EditorScreen(
                             val selStart = editText.selectionStart
                             val selEnd = editText.selectionEnd
                             when (item.itemId) {
-                                MENU_ID_H1 -> { applyFormatting(EditorFormatting.toggleHeading(text, selStart, selEnd, 1)); true }
-                                MENU_ID_H2 -> { applyFormatting(EditorFormatting.toggleHeading(text, selStart, selEnd, 2)); true }
-                                MENU_ID_H3 -> { applyFormatting(EditorFormatting.toggleHeading(text, selStart, selEnd, 3)); true }
+                                MENU_ID_H1 -> { applyFormatting(EditorFormatting.toggleHeading(text, selStart, selEnd, 1, appSettings.markdownPreferred)); true }
+                                MENU_ID_H2 -> { applyFormatting(EditorFormatting.toggleHeading(text, selStart, selEnd, 2, appSettings.markdownPreferred)); true }
+                                MENU_ID_H3 -> { applyFormatting(EditorFormatting.toggleHeading(text, selStart, selEnd, 3, appSettings.markdownPreferred)); true }
                                 MENU_ID_BOLD -> { applyFormatting(EditorFormatting.wrapInline(text, selStart, selEnd, "**")); true }
-                                MENU_ID_ITALIC -> { applyFormatting(EditorFormatting.wrapInline(text, selStart, selEnd, "//")); true }
+                                MENU_ID_ITALIC -> { applyFormatting(EditorFormatting.toggleItalic(text, selStart, selEnd, appSettings.markdownPreferred)); true }
                                 MENU_ID_UNDERLINE -> { applyFormatting(EditorFormatting.wrapInline(text, selStart, selEnd, "__")); true }
-                                MENU_ID_STRIKE -> { applyFormatting(EditorFormatting.wrapInline(text, selStart, selEnd, "--")); true }
-                                MENU_ID_COMMENT -> { applyFormatting(EditorFormatting.toggleLinePrefix(text, selStart, selEnd, "% ")); true }
+                                MENU_ID_STRIKE -> { applyFormatting(EditorFormatting.wrapInline(text, selStart, selEnd, if (appSettings.markdownPreferred) "~~" else "--")); true }
+                                MENU_ID_COMMENT -> { applyFormatting(EditorFormatting.toggleComment(text, selStart, selEnd, appSettings.markdownPreferred)); true }
                                 MENU_ID_LIST -> { applyFormatting(EditorFormatting.toggleLinePrefix(text, selStart, selEnd, "- ")); true }
                                 MENU_ID_CHECKLIST -> { applyFormatting(EditorFormatting.toggleLinePrefix(text, selStart, selEnd, "- [ ] ")); true }
                                 MENU_ID_INDENT -> { applyFormatting(EditorFormatting.indentListLines(text, selStart, selEnd)); true }
@@ -1570,6 +1620,21 @@ fun EditorScreen(
         }
     }
 
+    tagPickerTags?.let { tags ->
+        TagPickerDialog(
+            tags = tags,
+            onPick = { name ->
+                tagPickerTags = null
+                editorRef[0]?.let { editor ->
+                    val from = minOf(editor.selectionStart, editor.selectionEnd).coerceAtLeast(0)
+                    val to = maxOf(editor.selectionStart, editor.selectionEnd).coerceAtLeast(0)
+                    insertAtCursor(EditorFormatting.tagInsertion(editor.text.toString(), from, to, name))
+                }
+            },
+            onDismiss = { tagPickerTags = null },
+        )
+    }
+
     if (showPluginRun) {
         ModalBottomSheet(onDismissRequest = { showPluginRun = false }) {
             PluginRunSheet(
@@ -1580,6 +1645,12 @@ fun EditorScreen(
                 onReorder = { appSettings.setPluginOrder(it) },
                 colors = appSettings.pluginColors.value,
                 onColorChange = { plugin, hex -> appSettings.setPluginColor(plugin.fileName, hex) },
+                onInstall = { plugin, done ->
+                    viewModel.installPlugin(plugin.fileName, plugin.source) { ok ->
+                        if (ok) viewModel.loadPlugins { availablePlugins = it }
+                        done(ok)
+                    }
+                },
                 onSelect = { pluginUri ->
                     showPluginRun = false
                     val plugin = availablePlugins.first { it.uri == pluginUri }
@@ -1722,4 +1793,24 @@ fun EditorScreen(
             onDismiss = { showDecryptConfirm = false },
         )
     }
+}
+
+/** Entrée du menu "⋮" qui ouvre un sous-menu. */
+@Composable
+private fun SubMenuEntry(label: Int, icon: ImageVector, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        leadingIcon = { Icon(icon, contentDescription = null) },
+        trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        onClick = onClick,
+    )
+}
+
+/** "Partager" (entrée système, déjà dans le menu à ce stade) passe tout en bas. */
+private fun moveShareLast(menu: Menu) {
+    val share = menu.findItem(android.R.id.shareText) ?: return
+    val title = share.title
+    menu.removeItem(android.R.id.shareText)
+    // Ordre maximal : des entrées système (traduire...) s'ajoutent après ce callback.
+    menu.add(Menu.NONE, android.R.id.shareText, 0xFFFF, title).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
 }

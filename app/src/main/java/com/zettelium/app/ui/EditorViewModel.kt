@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.zettelium.app.parser.levelOneTitle
 import com.zettelium.app.data.AppDatabase
 import com.zettelium.app.data.Note
 import com.zettelium.app.data.storage.AppSettings
@@ -358,6 +359,47 @@ class EditorViewModel(
     }
 
     /** Résout un lien Zettelkasten cliqué dans la preview vers la note qui porte cet ID, si elle existe. */
+    /** Titres de niveau 1 des notes liées (lus sur le disque), par ID Zettelkasten. */
+    /** Tags du dépôt avec leur nombre de notes, les plus fréquents d'abord. */
+    fun loadTagCounts(onResult: (List<Pair<String, Int>>) -> Unit) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val strings = withContext(Dispatchers.IO) { AppDatabase.getInstance(app).noteDao().getAllTagStrings(repositoryId) }
+            val counts = strings.flatMap { it.split(' ') }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount()
+            onResult(counts.toList().sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first }))
+        }
+    }
+
+    /** Installe un greffon dans le dépôt de greffons partagés s'il y en a un, sinon dans le dépôt courant. */
+    fun installPlugin(fileName: String, source: String, onResult: (Boolean) -> Unit) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                val dao = AppDatabase.getInstance(app).repositoryDao()
+                val repository = AppSettings.getInstance(app).globalPluginsRepositoryId.value?.let { dao.getById(it) }
+                    ?: dao.getById(repositoryId)
+                repository != null && SafRepositoryAccess(app, Uri.parse(repository.treeUri)).installPlugin(fileName, source)
+            }
+            onResult(ok)
+        }
+    }
+
+    fun resolveLinkTitles(zkIds: Set<String>, markdown: Boolean, onResult: (Map<String, String>) -> Unit) {
+        if (zkIds.isEmpty()) return onResult(emptyMap())
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val titles = withContext(Dispatchers.IO) {
+                val dao = AppDatabase.getInstance(app).noteDao()
+                zkIds.mapNotNull { zkId ->
+                    val note = dao.findByZkId(repositoryId, zkId) ?: return@mapNotNull null
+                    runCatching { levelOneTitle(SafRepositoryAccess.readDocument(app, Uri.parse(note.documentUri)), markdown) }
+                        .getOrNull()?.let { zkId to it }
+                }.toMap()
+            }
+            onResult(titles)
+        }
+    }
+
     fun resolveZkLink(zkId: String, onResolved: (Note?) -> Unit) {
         val app = getApplication<Application>()
         viewModelScope.launch {

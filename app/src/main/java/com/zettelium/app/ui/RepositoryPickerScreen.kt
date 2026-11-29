@@ -176,6 +176,7 @@ fun RepositoryPickerScreen(
     onSearch: () -> Unit,
     viewModel: RepositoryPickerViewModel = viewModel(),
 ) {
+    HideKeyboardOnEnter()
     val repositories by viewModel.repositories.collectAsState()
 
     val openTreeLauncher = rememberLauncherForActivityResult(

@@ -156,4 +156,16 @@ class Txt2TagsInlineTest {
     fun `bare hash symbol alone is not recognised`() {
         assertEquals(listOf(Text("just a # symbol")), Txt2TagsInline.parse("just a # symbol"))
     }
+
+    @Test
+    fun markdownItalicAndStrike() {
+        fun md(text: String) = Txt2TagsInline.parse(text, markdown = true)
+        assertEquals(listOf(Italic(listOf(Text("a b")))), md("*a b*"))
+        assertEquals(listOf(Strike(listOf(Text("x")))), md("~~x~~"))
+        assertEquals(listOf(Bold(listOf(Italic(listOf(Text("a")))))), md("***a***"))
+        for (plain in listOf("2*3*4", "*.txt et *.md", "a * b * c", "~~ x ~~", "//a//", "--a--")) {
+            assertEquals(listOf(Text(plain)), md(plain))
+        }
+        for (plain in listOf("*a*", "~~x~~")) assertEquals(listOf(Text(plain)), Txt2TagsInline.parse(plain))
+    }
 }

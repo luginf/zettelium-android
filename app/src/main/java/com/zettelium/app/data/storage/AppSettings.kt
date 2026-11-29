@@ -334,6 +334,18 @@ class AppSettings private constructor(context: Context) {
         scheduleDurableExport()
     }
 
+    /** Balisage inséré par le menu d'appui long : `"txt2tags"` (défaut) ou `"markdown"`. */
+    var markupPreference = mutableStateOf(prefs.getString(KEY_MARKUP, null) ?: "txt2tags")
+        private set
+
+    val markdownPreferred: Boolean get() = markupPreference.value == "markdown"
+
+    fun setMarkupPreference(markup: String) {
+        markupPreference.value = markup
+        prefs.edit().putString(KEY_MARKUP, markup).apply()
+        scheduleDurableExport()
+    }
+
     fun lastRepositoryId(): Long? = prefs.getLong(KEY_LAST_REPOSITORY_ID, -1L).takeIf { it != -1L }
 
     fun setLastRepositoryId(id: Long) {
@@ -378,6 +390,16 @@ class AppSettings private constructor(context: Context) {
      */
     var keepScreenOnEnabled = mutableStateOf(prefs.getBoolean(KEY_KEEP_SCREEN_ON, false))
         private set
+
+    /** Aperçu : titre de la note liée devant un lien Zettelkasten. */
+    var previewLinkTitles = mutableStateOf(prefs.getBoolean(KEY_PREVIEW_LINK_TITLES, true))
+        private set
+
+    fun setPreviewLinkTitles(enabled: Boolean) {
+        previewLinkTitles.value = enabled
+        prefs.edit().putBoolean(KEY_PREVIEW_LINK_TITLES, enabled).apply()
+        scheduleDurableExport()
+    }
 
     fun setKeepScreenOnEnabled(enabled: Boolean) {
         keepScreenOnEnabled.value = enabled
@@ -632,6 +654,8 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_LAST_NOTE_URI = "last_note_uri"
         private const val KEY_LAST_NOTE_NAME = "last_note_name"
         private const val KEY_STARTUP_MODE = "startup_mode"
+        private const val KEY_MARKUP = "markup_preference"
+        private const val KEY_PREVIEW_LINK_TITLES = "preview_link_titles"
         private const val KEY_LAST_REPOSITORY_ID = "last_repository_id"
         const val DEFAULT_NOTE_EXTENSIONS = "txt, t2t, md"
         private val DEFAULT_NOTE_EXTENSIONS_LIST = listOf(".txt", ".t2t", ".md")

@@ -2,6 +2,7 @@ package com.zettelium.app.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EditorFormattingTest {
@@ -232,5 +233,48 @@ class EditorFormattingTest {
         val (indented, _, _) = EditorFormatting.indentListLines(text, 0, text.length)
         val (roundTripped, _, _) = EditorFormatting.dedentListLines(indented, 0, indented.length)
         assertEquals(text, roundTripped)
+    }
+
+    @Test
+    fun markdownHeadingTogglesAndConverts() {
+        assertEquals("## T", EditorFormatting.toggleHeading("T", 0, 0, 2, true).first)
+        assertEquals("T", EditorFormatting.toggleHeading("## T", 0, 0, 2, true).first)
+        assertEquals("# T", EditorFormatting.toggleHeading("== T ==", 0, 0, 1, true).first)
+        assertEquals("T", EditorFormatting.toggleHeading("== T ==", 0, 0, 2, false).first)
+        assertEquals("== T ==", EditorFormatting.toggleHeading("## T", 0, 0, 2, false).first)
+    }
+
+    @Test
+    fun markdownItalicKeepsBold() {
+        assertEquals("*a*", EditorFormatting.toggleItalic("a", 0, 1, true).first)
+        assertEquals("a", EditorFormatting.toggleItalic("*a*", 1, 2, true).first)
+        assertEquals("a", EditorFormatting.toggleItalic("*a*", 0, 3, true).first)
+        assertEquals("***a***", EditorFormatting.toggleItalic("**a**", 2, 3, true).first)
+        assertEquals("***a***", EditorFormatting.toggleItalic("**a**", 0, 5, true).first)
+        assertEquals("**a**", EditorFormatting.toggleItalic("***a***", 3, 4, true).first)
+        assertEquals("//a//", EditorFormatting.toggleItalic("a", 0, 1, false).first)
+    }
+
+    @Test
+    fun markdownCommentToggles() {
+        val commented = EditorFormatting.toggleComment("a\n\nb", 0, 4, true).first
+        assertEquals("<!-- a -->\n\n<!-- b -->", commented)
+        assertEquals("a\n\nb", EditorFormatting.toggleComment(commented, 0, commented.length, true).first)
+        assertEquals("% a", EditorFormatting.toggleComment("a", 0, 0, false).first)
+    }
+
+    @Test
+    fun tagNameAndSpacing() {
+        assertEquals("deux-mots", EditorFormatting.cleanTagName("  #deux mots! "))
+        assertEquals("été_2", EditorFormatting.cleanTagName("été_2"))
+        assertEquals(null, EditorFormatting.cleanTagName(" #?! "))
+        assertEquals("#a", EditorFormatting.tagInsertion("", 0, 0, "a"))
+        assertEquals(" #a", EditorFormatting.tagInsertion("mot", 3, 3, "a"))
+        assertEquals("#a ", EditorFormatting.tagInsertion("x mot", 2, 2, "a"))
+        assertEquals("#a", EditorFormatting.tagInsertion("(", 1, 1, "a"))
+        for (text in listOf("mot", "fin.", "#b")) {
+            val inserted = text + EditorFormatting.tagInsertion(text, text.length, text.length, "a")
+            assertTrue(com.zettelium.app.data.storage.TagExtractor.extract(inserted).contains("a"))
+        }
     }
 }

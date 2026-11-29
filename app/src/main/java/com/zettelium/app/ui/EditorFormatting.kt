@@ -65,33 +65,75 @@ object EditorFormatting {
         return Triple(newText, lineStart, (lineEnd + delta).coerceAtLeast(lineStart))
     }
 
+    /** Italique : `//x//`, ou `*x*` en markdown sans confondre avec le gras `**x**`. */
+    fun toggleItalic(text: String, selStart: Int, selEnd: Int, markdown: Boolean): Triple<String, Int, Int> {
+        if (!markdown) return wrapInline(text, selStart, selEnd, "//")
+        var start = minOf(selStart, selEnd)
+        var end = maxOf(selStart, selEnd)
+        if (start == end) return wrapInline(text, start, end, "*")
+        while (start < end && text[start] == '*') start++
+        while (end > start && text[end - 1] == '*') end--
+        var outerStart = start
+        while (outerStart > 0 && text[outerStart - 1] == '*') outerStart--
+        var outerEnd = end
+        while (outerEnd < text.length && text[outerEnd] == '*') outerEnd++
+        val inner = text.substring(start, end)
+        // Nombre impair d'étoiles de chaque côté : l'italique est déjà là.
+        return if (minOf(start - outerStart, outerEnd - end) % 2 == 1) {
+            Triple(text.substring(0, start - 1) + inner + text.substring(end + 1), start - 1, end - 1)
+        } else {
+            Triple(text.substring(0, start) + "*" + inner + "*" + text.substring(end), start + 1, end + 1)
+        }
+    }
+
+    private val HTML_COMMENT = Regex("""^<!-- ?(.*?) ?-->$""")
+
+    /** Commentaire : préfixe `% `, ou `<!-- ligne -->` en markdown. */
+    fun toggleComment(text: String, selStart: Int, selEnd: Int, markdown: Boolean): Triple<String, Int, Int> {
+        if (!markdown) return toggleLinePrefix(text, selStart, selEnd, "% ")
+        val start = minOf(selStart, selEnd)
+        val end = maxOf(selStart, selEnd)
+        val lineStart = text.lastIndexOf('\n', start - 1) + 1
+        val lineEnd = text.indexOf('\n', end).let { if (it == -1) text.length else it }
+        val block = text.substring(lineStart, lineEnd)
+        val lines = block.split("\n")
+        val allCommented = lines.all { it.isBlank() || HTML_COMMENT.matches(it) }
+        val newBlock = lines.joinToString("\n") { line ->
+            when {
+                line.isBlank() -> line
+                allCommented -> HTML_COMMENT.find(line)!!.groupValues[1]
+                HTML_COMMENT.matches(line) -> line
+                else -> "<!-- $line -->"
+            }
+        }
+        val newText = text.substring(0, lineStart) + newBlock + text.substring(lineEnd)
+        return Triple(newText, lineStart, lineStart + newBlock.length)
+    }
+
     /**
-     * Bascule la syntaxe de titre txt2tags (`= Titre =`, `== Titre ==`, ...) de
-     * niveau [level] (1-5) sur la ligne du curseur. Cliquer le même niveau que
-     * celui déjà présent le retire (bascule) ; cliquer un niveau différent
-     * convertit (remplace le marqueur) plutôt que d'empiler un second
-     * encadrement.
+     * Bascule le titre de niveau [level] (1-5) de la ligne du curseur : `== Titre ==`, ou
+     * `## Titre` si [markdown]. Même niveau dans la syntaxe préférée : retire ; tout autre
+     * titre (autre niveau ou autre syntaxe) est converti, jamais empilé.
      */
-    fun toggleHeading(text: String, selStart: Int, selEnd: Int, level: Int): Triple<String, Int, Int> {
-        val marker = "=".repeat(level.coerceIn(1, 5))
+    fun toggleHeading(text: String, selStart: Int, selEnd: Int, level: Int, markdown: Boolean = false): Triple<String, Int, Int> {
+        val depth = level.coerceIn(1, 5)
         val start = minOf(selStart, selEnd)
         val lineStart = text.lastIndexOf('\n', start - 1) + 1
         val lineEndSearch = text.indexOf('\n', lineStart)
         val lineEnd = if (lineEndSearch == -1) text.length else lineEndSearch
         val line = text.substring(lineStart, lineEnd)
-        // Réutilise la grammaire réelle des titres (banque de regex du parseur) plutôt
-        // qu'une regex ad hoc : `\1` y impose que le marqueur de fermeture ait la même
-        // longueur que celui d'ouverture, ce qu'une regex `(=+)...=+` ne vérifie pas —
-        // sans ça, une ligne mal balisée comme "== foo =" (pas un vrai titre pour le
-        // parseur) pouvait être détectée à tort comme un titre existant et mal basculée.
-        val match = Txt2TagsRegexes.title.find(line)
+        // Les regex du parseur : un marqueur mal équilibré ("== foo =") n'est pas un titre.
+        val t2t = Txt2TagsRegexes.title.find(line)
+        val md = Txt2TagsRegexes.markdownHeading.find(line)
+        val current = if (markdown) md else t2t
+        val content = (t2t?.groupValues?.get(2) ?: md?.groupValues?.get(2) ?: line).trim()
         val newLine = when {
-            match == null -> "$marker ${line.trim()} $marker"
-            match.groupValues[1] == marker -> match.groupValues[2].trim()
+            current != null && current.groupValues[1].length == depth -> content
+            markdown -> "#".repeat(depth) + " " + content
             else -> {
-                val label = match.groupValues[3]
-                val labelSuffix = if (label.isNotEmpty()) "[$label]" else ""
-                "$marker ${match.groupValues[2].trim()} $marker$labelSuffix"
+                val marker = "=".repeat(depth)
+                val label = t2t?.groupValues?.get(3).orEmpty()
+                "$marker $content $marker" + if (label.isNotEmpty()) "[$label]" else ""
             }
         }
         val newText = text.substring(0, lineStart) + newLine + text.substring(lineEnd)
@@ -203,4 +245,19 @@ object EditorFormatting {
         transformListLines(text, selStart, selEnd) { line, indent ->
             line.substring(minOf(indent.length, LIST_INDENT_UNIT.length))
         }
+
+    /** Saisie libre réduite à un nom de `#tag` valide (sans le `#`), `null` s'il n'en reste rien. */
+    fun cleanTagName(input: String): String? =
+        input.trim().trimStart('#').trim().replace(Regex("\\s+"), "-")
+            .replace(Regex("[^\\p{L}0-9_-]"), "")
+            .takeIf { it.isNotEmpty() }
+
+    /** `#name` à insérer à la place de [from]..[to], avec les espaces qui le gardent reconnu comme tag. */
+    fun tagInsertion(text: String, from: Int, to: Int, name: String): String {
+        val before = text.getOrNull(from - 1)
+        val after = text.getOrNull(to)
+        val prefix = if (before != null && !before.isWhitespace() && before !in "([{") " " else ""
+        val suffix = if (after != null && (after.isLetterOrDigit() || after in "_-#")) " " else ""
+        return "$prefix#$name$suffix"
+    }
 }

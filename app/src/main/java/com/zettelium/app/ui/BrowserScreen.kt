@@ -532,6 +532,7 @@ fun BrowserScreen(
         factory = BrowserViewModel.Factory(application, repositoryId),
     ),
 ) {
+    HideKeyboardOnEnter()
     val state = viewModel.state
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()

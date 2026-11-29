@@ -115,6 +115,7 @@ private data class PreviewColors(
     val comment: Color,
     val codeBackground: Color,
     val tableBorder: Color,
+    val linkTitles: Map<String, String>,
     /** Résolu une fois ici (contexte composable) — `appendInlines` ne l'est pas, voir son usage. */
     val imagePlaceholderTemplate: String,
 )
@@ -189,6 +190,8 @@ fun PreviewContent(
     checklistIndices: Map<ListItem, Int> = emptyMap(),
     onToggleChecklistItem: (Int) -> Unit = {},
     onLongPressZkLink: ((String) -> Unit)? = null,
+    // ID Zettelkasten -> titre de la note liée, affiché devant le lien.
+    linkTitles: Map<String, String> = emptyMap(),
 ) {
     val colors = PreviewColors(
         heading = theme?.heading ?: MaterialTheme.colorScheme.primary,
@@ -196,6 +199,7 @@ fun PreviewContent(
         comment = theme?.comment ?: MaterialTheme.colorScheme.onSurfaceVariant,
         codeBackground = theme?.codeBackground ?: MaterialTheme.colorScheme.surfaceVariant,
         tableBorder = theme?.tableBorder ?: MaterialTheme.colorScheme.outline,
+        linkTitles = linkTitles,
         imagePlaceholderTemplate = stringResource(R.string.preview_image_placeholder),
     )
     // Couleur du texte "normal" appliquée via `LocalContentColor` : `Text`/`ClickableText`
@@ -594,6 +598,10 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendInlines(
                 pop()
             }
             is ZkLink -> {
+                // Pas de "jardin - jardin" : titre omis s'il répète le nom affiché.
+                colors.linkTitles[inline.zkId]
+                    ?.takeUnless { it.equals(inline.target, true) || it.equals(inline.target.substringBeforeLast('.'), true) }
+                    ?.let { append("$it - ") }
                 pushStringAnnotation(ZK_LINK_TAG, inline.zkId)
                 pushStyle(SpanStyle(color = colors.link, textDecoration = TextDecoration.Underline))
                 append(inline.target)

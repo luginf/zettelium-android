@@ -40,3 +40,11 @@ fun extractTitle(blocks: List<Block>, fallback: String): String {
         ?.let { return it }
     return fallback
 }
+
+/** Premier titre de niveau 1 (`= titre =` ou `# titre`, selon le balisage), sinon `null`. */
+fun levelOneTitle(source: String, markdown: Boolean): String? =
+    Txt2TagsParser.parse(source, markdown = markdown)
+        .filterIsInstance<Heading>()
+        .firstOrNull { it.level == 1 }
+        ?.let { plainText(it.inlines).trim() }
+        ?.ifEmpty { null }

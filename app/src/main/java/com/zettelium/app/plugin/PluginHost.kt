@@ -77,6 +77,8 @@ private const val NAME_SCRIPT = """
 })
 """
 
+private val DESCRIPTION_SCRIPT = NAME_SCRIPT.replace("Plugin.name", "Plugin.description")
+
 /** Point d'entrée JS (`__zHost.run`, voir [RUN_SCRIPT]) vu comme une interface Kotlin. */
 private interface PluginRunner {
     fun run(text: String, cursor: Int, selection: String, choice: String, lang: String, noteName: String): String?
@@ -130,11 +132,16 @@ object PluginHost {
     }
 
     /** `Plugin.name`, pour l'afficher dans le menu "Greffons" à la place du nom de fichier — `null` si absent/invalide. */
-    fun readName(source: String, lang: String = "en"): String? {
+    fun readName(source: String, lang: String = "en"): String? = readText(source, NAME_SCRIPT, lang)
+
+    /** `Plugin.description`, affichée par la recherche en ligne. */
+    fun readDescription(source: String, lang: String = "en"): String? = readText(source, DESCRIPTION_SCRIPT, lang)
+
+    private fun readText(source: String, script: String, lang: String): String? {
         return try {
             QuickJs.create().use { engine ->
                 engine.evaluate(source)
-                (engine.evaluate("($NAME_SCRIPT)(\"${safeLang(lang)}\")") as? String)?.trim()?.ifBlank { null }
+                (engine.evaluate("($script)(\"${safeLang(lang)}\")") as? String)?.trim()?.ifBlank { null }
             }
         } catch (e: Exception) {
             null

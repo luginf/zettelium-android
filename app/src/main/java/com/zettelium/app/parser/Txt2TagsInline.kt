@@ -19,13 +19,15 @@ package com.zettelium.app.parser
  * gras/italique normale).
  */
 object Txt2TagsInline {
-    fun parse(text: String, exclude: Regex? = null): List<Inline> {
+    /** [markdown] (réglage "balisage préféré") : `*italique*`/`~~barré~~` à la place de `//`,
+     *  `--` et des marques propres à txt2tags (`""`, `''`). */
+    fun parse(text: String, exclude: Regex? = null, markdown: Boolean = false): List<Inline> {
         if (text.isEmpty()) return emptyList()
         val result = mutableListOf<Inline>()
         var pos = 0
         while (pos < text.length) {
             val remaining = text.substring(pos)
-            val candidate = findEarliest(remaining, exclude)
+            val candidate = findEarliest(remaining, exclude, markdown)
             if (candidate == null) {
                 result.add(Text(remaining))
                 break
@@ -41,7 +43,7 @@ object Txt2TagsInline {
 
     private data class Candidate(val range: IntRange, val inline: Inline)
 
-    private fun findEarliest(text: String, exclude: Regex?): Candidate? {
+    private fun findEarliest(text: String, exclude: Regex?, markdown: Boolean): Candidate? {
         var best: Candidate? = null
         fun consider(regex: Regex, range: IntRange?, build: () -> Inline) {
             if (range == null || regex === exclude) return
@@ -62,7 +64,7 @@ object Txt2TagsInline {
             consider(Txt2TagsRegexes.linkmark, m.range) {
                 val label = m.namedGroup("label") ?: ""
                 val target = m.namedGroup("link") ?: ""
-                Link(parse(label), target)
+                Link(parse(label, markdown = markdown), target)
             }
         }
         Txt2TagsRegexes.img.find(text)?.let { m ->
@@ -77,23 +79,32 @@ object Txt2TagsInline {
         Txt2TagsRegexes.fontMono.find(text)?.let { m ->
             consider(Txt2TagsRegexes.fontMono, m.range) { Mono(m.groupValues[1]) }
         }
-        Txt2TagsRegexes.raw.find(text)?.let { m ->
-            consider(Txt2TagsRegexes.raw, m.range) { RawInline(m.groupValues[1]) }
-        }
-        Txt2TagsRegexes.tagged.find(text)?.let { m ->
-            consider(Txt2TagsRegexes.tagged, m.range) { TaggedInline(m.groupValues[1]) }
-        }
         Txt2TagsRegexes.fontBold.find(text)?.let { m ->
-            consider(Txt2TagsRegexes.fontBold, m.range) { Bold(parse(m.groupValues[1], Txt2TagsRegexes.fontBold)) }
-        }
-        Txt2TagsRegexes.fontItalic.find(text)?.let { m ->
-            consider(Txt2TagsRegexes.fontItalic, m.range) { Italic(parse(m.groupValues[1], Txt2TagsRegexes.fontItalic)) }
+            consider(Txt2TagsRegexes.fontBold, m.range) { Bold(parse(m.groupValues[1], Txt2TagsRegexes.fontBold, markdown)) }
         }
         Txt2TagsRegexes.fontUnderline.find(text)?.let { m ->
-            consider(Txt2TagsRegexes.fontUnderline, m.range) { Underline(parse(m.groupValues[1], Txt2TagsRegexes.fontUnderline)) }
+            consider(Txt2TagsRegexes.fontUnderline, m.range) { Underline(parse(m.groupValues[1], Txt2TagsRegexes.fontUnderline, markdown)) }
         }
-        Txt2TagsRegexes.fontStrike.find(text)?.let { m ->
-            consider(Txt2TagsRegexes.fontStrike, m.range) { Strike(parse(m.groupValues[1], Txt2TagsRegexes.fontStrike)) }
+        if (markdown) {
+            Txt2TagsRegexes.markdownItalic.find(text)?.let { m ->
+                consider(Txt2TagsRegexes.markdownItalic, m.range) { Italic(parse(m.groupValues[1], Txt2TagsRegexes.markdownItalic, markdown)) }
+            }
+            Txt2TagsRegexes.markdownStrike.find(text)?.let { m ->
+                consider(Txt2TagsRegexes.markdownStrike, m.range) { Strike(parse(m.groupValues[1], Txt2TagsRegexes.markdownStrike, markdown)) }
+            }
+        } else {
+            Txt2TagsRegexes.raw.find(text)?.let { m ->
+                consider(Txt2TagsRegexes.raw, m.range) { RawInline(m.groupValues[1]) }
+            }
+            Txt2TagsRegexes.tagged.find(text)?.let { m ->
+                consider(Txt2TagsRegexes.tagged, m.range) { TaggedInline(m.groupValues[1]) }
+            }
+            Txt2TagsRegexes.fontItalic.find(text)?.let { m ->
+                consider(Txt2TagsRegexes.fontItalic, m.range) { Italic(parse(m.groupValues[1], Txt2TagsRegexes.fontItalic, markdown)) }
+            }
+            Txt2TagsRegexes.fontStrike.find(text)?.let { m ->
+                consider(Txt2TagsRegexes.fontStrike, m.range) { Strike(parse(m.groupValues[1], Txt2TagsRegexes.fontStrike, markdown)) }
+            }
         }
         return best
     }

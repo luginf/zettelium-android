@@ -21,11 +21,11 @@ data class TocEntry(val level: Int, val title: String, val charOffset: Int)
  * comparaisons pour un gain marginal. Un scan séparé, léger, suffit.
  */
 object Txt2TagsToc {
-    fun build(source: String): List<TocEntry> {
+    fun build(source: String, markdown: Boolean = false): List<TocEntry> {
         val entries = mutableListOf<TocEntry>()
         var offset = 0
         for (line in source.split("\n")) {
-            matchHeadingEntry(line, offset)?.let { entries.add(it) }
+            matchHeadingEntry(line, offset, markdown)?.let { entries.add(it) }
             offset += line.length + 1
         }
         return entries
@@ -35,11 +35,11 @@ object Txt2TagsToc {
     // aucun et produit toujours un bloc `Heading`, même vide — la correspondance 1
     // pour 1 entre entrées de TOC et blocs `Heading` (voir doc de classe ci-dessus)
     // exige exactement le même critère des deux côtés.
-    private fun matchHeadingEntry(line: String, offset: Int): TocEntry? {
-        Txt2TagsRegexes.title.find(line)?.let { m ->
+    private fun matchHeadingEntry(line: String, offset: Int, markdown: Boolean): TocEntry? {
+        Txt2TagsRegexes.title.takeUnless { markdown }?.find(line)?.let { m ->
             return TocEntry(m.groupValues[1].length, m.groupValues[2].trim(), offset)
         }
-        Txt2TagsRegexes.numtitle.find(line)?.let { m ->
+        Txt2TagsRegexes.numtitle.takeUnless { markdown }?.find(line)?.let { m ->
             return TocEntry(m.groupValues[1].length, m.groupValues[2].trim(), offset)
         }
         Txt2TagsRegexes.markdownHeading.find(line)?.let { m ->

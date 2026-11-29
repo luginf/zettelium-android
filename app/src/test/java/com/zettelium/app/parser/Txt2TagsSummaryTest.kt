@@ -81,4 +81,12 @@ class Txt2TagsSummaryTest {
     fun `extractTitle falls back on an empty block list`() {
         assertEquals("file.txt", extractTitle(emptyList(), fallback = "file.txt"))
     }
+
+    @Test
+    fun levelOneTitleFollowsTheMarkup() {
+        assertEquals("T", levelOneTitle("== sous ==\n= **T** =", false))
+        assertEquals("T", levelOneTitle("```\n# code\n```\n## sous\n# T", true))
+        assertEquals(null, levelOneTitle("= T =\n## sous", true))
+        assertEquals(null, levelOneTitle("texte seul", false))
+    }
 }

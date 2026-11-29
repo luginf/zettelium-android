@@ -159,7 +159,7 @@
     <!-- QOwnNotes-style encrypted notes (see NoteCrypto.kt) -->
     <string name="editor_encrypted_indicator_desc">"This note is encrypted"</string>
     <string name="editor_encrypt_note">"Encrypt note"</string>
-    <string name="editor_decrypt_note">"Decrypt note"</string>
+    <string name="editor_decrypt_note">"Remove note encryption"</string>
     <string name="editor_password_label">"Password"</string>
     <string name="editor_password_confirm_label">"Confirm password"</string>
     <string name="editor_password_mismatch">"Passwords don\'t match."</string>
@@ -171,9 +171,9 @@
     <string name="editor_encrypt_note_title">"Encrypt note"</string>
     <string name="editor_encrypt_note_text">"The note's body will be encrypted (QOwnNotes-compatible). Without this password, the note won\'t be readable anymore — don\'t lose it."</string>
     <string name="editor_encrypt_note_confirm">"Encrypt"</string>
-    <string name="editor_decrypt_note_title">"Decrypt note"</string>
+    <string name="editor_decrypt_note_title">"Remove note encryption"</string>
     <string name="editor_decrypt_note_text">"The note will be saved in plain text — it won\'t be encrypted on disk anymore."</string>
-    <string name="editor_decrypt_note_confirm">"Decrypt"</string>
+    <string name="editor_decrypt_note_confirm">"Remove encryption"</string>
 
     <!-- Search -->
     <string name="search_title">"Search"</string>
@@ -299,4 +299,19 @@
     <string name="settings_startup_home">"Home"</string>
     <string name="settings_default_extension">"Extension of new notes"</string>
     <string name="settings_editor_page">"Editor and preview"</string>
+    <string name="editor_maintenance">"Maintenance"</string>
+    <string name="settings_markup_header">"Preferred markup"</string>
+    <string name="settings_preview_link_titles">"Note title before Zettelkasten links"</string>
+    <string name="editor_insert_tag">Insert tag</string>
+    <string name="tag_picker_hint">Filter or new tag</string>
+    <string name="tag_picker_add">Add #%1$s</string>
+    <string name="tag_picker_empty">No tag in this repository</string>
+    <string name="plugins_search_online">Search for new plugins online</string>
+    <string name="plugins_online_title">Online plugins</string>
+    <string name="plugins_online_loading">Searching…</string>
+    <string name="plugins_online_error">Search failed: check the connection.</string>
+    <string name="plugins_online_install">Install</string>
+    <string name="plugins_online_installed">Installed</string>
+    <string name="plugins_online_install_failed">Installation failed.</string>
+    <string name="plugins_online_back">Back</string>
 </resources>

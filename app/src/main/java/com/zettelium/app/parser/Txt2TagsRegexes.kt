@@ -44,6 +44,10 @@ object Txt2TagsRegexes {
     val fontUnderline = Regex("""__([^\s](?:.*?[^\s])?_*)__""")
     val fontStrike = Regex("""--([^\s](?:.*?[^\s])?-*)--""")
 
+    // Markdown (réglage "balisage préféré") : `*italique*` collé à aucun mot ni autre `*`, `~~barré~~`.
+    val markdownItalic = Regex("""(?<![\w*\\])\*(?![\s*])([^*]*(?<![\s*]))\*(?![\w*])""")
+    val markdownStrike = Regex("""~~(?![\s~])((?:(?!~~).)*(?<![\s~]))~~""")
+
     // --- Listes ---------------------------------------------------------------
     val list = Regex("""^( *)(-) (?=[^ ])""")
     val numlist = Regex("""^( *)(\+) (?=[^ ])""")
@@ -55,6 +59,8 @@ object Txt2TagsRegexes {
     val table = Regex("""^ *\|([|_/])? """)
     val blankLine = Regex("""^\s*$""")
     val comment = Regex("""^%""")
+    // Commentaire HTML (markdown) tenant sur une ligne.
+    val htmlCommentLine = Regex("""^\s*<!--(?:(?!-->).)*-->\s*$""")
 
     // Extension Zettelium (pas dans txt2tags d'origine) : titres markdown ATX,
     // en plus des titres txt2tags — voir CLAUDE.md, "Décisions structurantes".

@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.zettelium.app.R
 import com.zettelium.app.plugin.PluginEntry
+import com.zettelium.app.plugin.RemotePlugin
 
 /**
  * Greffons JS disponibles dans le sous-dossier `plugins/` du dépôt (voir
@@ -61,9 +62,15 @@ fun PluginRunSheet(
     colors: Map<String, String>,
     onColorChange: (PluginEntry, String?) -> Unit,
     onSelect: (Uri) -> Unit,
+    onInstall: (RemotePlugin, (Boolean) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var manage by remember { mutableStateOf(false) }
+    var online by remember { mutableStateOf(false) }
+    if (online) {
+        OnlinePlugins(plugins.map { it.fileName }.toSet(), onInstall) { online = false }
+        return
+    }
     val sorted = plugins.sortedWith(
         compareBy<PluginEntry> { order.indexOf(it.fileName).takeIf { i -> i >= 0 } ?: Int.MAX_VALUE }.thenBy { it.displayName },
     )
@@ -101,7 +108,7 @@ fun PluginRunSheet(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         } else {
-            LazyColumn {
+            LazyColumn(Modifier.weight(1f, fill = false)) {
                 items(visible, key = { it.uri }) { plugin ->
                     val enabled = plugin.fileName !in disabled
                     ListItem(
@@ -133,6 +140,11 @@ fun PluginRunSheet(
                         },
                     )
                 }
+            }
+        }
+        if (manage || plugins.isEmpty()) {
+            TextButton(onClick = { online = true }, modifier = Modifier.padding(horizontal = 4.dp)) {
+                Text(stringResource(R.string.plugins_search_online))
             }
         }
     }

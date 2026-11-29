@@ -161,7 +161,7 @@
     <!-- Notes chiffrées façon QOwnNotes (voir NoteCrypto.kt) -->
     <string name="editor_encrypted_indicator_desc">"Diese Notiz ist verschlüsselt"</string>
     <string name="editor_encrypt_note">"Notiz verschlüsseln"</string>
-    <string name="editor_decrypt_note">"Notiz entschlüsseln"</string>
+    <string name="editor_decrypt_note">"Verschlüsselung der Notiz entfernen"</string>
     <string name="editor_password_label">"Passwort"</string>
     <string name="editor_password_confirm_label">"Passwort bestätigen"</string>
     <string name="editor_password_mismatch">"Die Passwörter stimmen nicht überein."</string>
@@ -173,9 +173,9 @@
     <string name="editor_encrypt_note_title">"Notiz verschlüsseln"</string>
     <string name="editor_encrypt_note_text">"Der Text der Notiz wird verschlüsselt (QOwnNotes-kompatibel). Ohne dieses Passwort ist die Notiz nicht mehr lesbar, also nicht verlieren."</string>
     <string name="editor_encrypt_note_confirm">"Verschlüsseln"</string>
-    <string name="editor_decrypt_note_title">"Notiz entschlüsseln"</string>
+    <string name="editor_decrypt_note_title">"Verschlüsselung der Notiz entfernen"</string>
     <string name="editor_decrypt_note_text">"Die Notiz wird im Klartext gespeichert und ist dann auf dem Datenträger nicht mehr verschlüsselt."</string>
-    <string name="editor_decrypt_note_confirm">"Entschlüsseln"</string>
+    <string name="editor_decrypt_note_confirm">"Verschlüsselung entfernen"</string>
 
     <!-- Recherche -->
     <string name="search_title">"Suchen"</string>
@@ -299,4 +299,19 @@
     <string name="settings_startup_home">"Startseite"</string>
     <string name="settings_default_extension">"Endung neuer Notizen"</string>
     <string name="settings_editor_page">"Editor und Vorschau"</string>
+    <string name="editor_maintenance">"Wartung"</string>
+    <string name="settings_markup_header">"Bevorzugtes Markup"</string>
+    <string name="settings_preview_link_titles">"Notiztitel vor Zettelkasten-Links"</string>
+    <string name="editor_insert_tag">Tag einfügen</string>
+    <string name="tag_picker_hint">Filtern oder neuer Tag</string>
+    <string name="tag_picker_add">#%1$s hinzufügen</string>
+    <string name="tag_picker_empty">Keine Tags in diesem Repository</string>
+    <string name="plugins_search_online">Online nach neuen Plugins suchen</string>
+    <string name="plugins_online_title">Online-Plugins</string>
+    <string name="plugins_online_loading">Suche…</string>
+    <string name="plugins_online_error">Suche fehlgeschlagen: Verbindung prüfen.</string>
+    <string name="plugins_online_install">Installieren</string>
+    <string name="plugins_online_installed">Installiert</string>
+    <string name="plugins_online_install_failed">Installation fehlgeschlagen.</string>
+    <string name="plugins_online_back">Zurück</string>
 </resources>

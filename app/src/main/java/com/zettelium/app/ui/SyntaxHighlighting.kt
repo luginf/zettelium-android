@@ -5,6 +5,7 @@ import android.text.Spannable
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import com.zettelium.app.parser.Txt2TagsRegexes
+import com.zettelium.app.parser.isCommentLine
 
 /**
  * Coloration syntaxique de l'éditeur : titres, gras/italique/souligné/barré
@@ -37,6 +38,13 @@ private val MARKUP_REGEXES = listOf(
     Txt2TagsRegexes.fontStrike,
 )
 
+private val MARKDOWN_MARKUP_REGEXES = listOf(
+    Txt2TagsRegexes.fontBold,
+    Txt2TagsRegexes.markdownItalic,
+    Txt2TagsRegexes.fontUnderline,
+    Txt2TagsRegexes.markdownStrike,
+)
+
 // Marker span classes — used to find and remove old spans without touching unrelated ones.
 private class SyntaxHeadingSpan(color: Int) : ForegroundColorSpan(color)
 private class SyntaxCommentSpan(color: Int) : ForegroundColorSpan(color)
@@ -53,9 +61,9 @@ data class SyntaxSpanData(
 )
 
 /** Niveau du titre si la ligne est un titre txt2tags (`=`/`+`) ou markdown ATX, sinon `null`. */
-private fun headingLevel(line: String): Int? {
-    Txt2TagsRegexes.title.find(line)?.let { return it.groupValues[1].length }
-    Txt2TagsRegexes.numtitle.find(line)?.let { return it.groupValues[1].length }
+private fun headingLevel(line: String, markdown: Boolean): Int? {
+    Txt2TagsRegexes.title.takeUnless { markdown }?.find(line)?.let { return it.groupValues[1].length }
+    Txt2TagsRegexes.numtitle.takeUnless { markdown }?.find(line)?.let { return it.groupValues[1].length }
     Txt2TagsRegexes.markdownHeading.find(line)?.let { return it.groupValues[1].length }
     return null
 }
@@ -77,6 +85,7 @@ fun computeSyntaxSpans(
     headingColorInt: Int,
     commentColorInt: Int,
     markupColorInt: Int,
+    markdown: Boolean = false,
 ): List<SyntaxSpanData> {
     val spans = mutableListOf<SyntaxSpanData>()
     var lineStart = 0
@@ -100,12 +109,12 @@ fun computeSyntaxSpans(
                     !Txt2TagsRegexes.oneLineRaw.containsMatchIn(line) &&
                     !Txt2TagsRegexes.oneLineTagged.containsMatchIn(line)
                 ) {
-                    val isComment = line.startsWith("%")
-                    val level = if (isComment) null else headingLevel(line)
+                    val isComment = isCommentLine(line, markdown)
+                    val level = if (isComment) null else headingLevel(line, markdown)
                     when {
                         isComment -> spans.add(SyntaxSpanData(lineStart, lineEnd, false, false, commentColorInt))
                         level != null -> spans.add(SyntaxSpanData(lineStart, lineEnd, true, false, headingColorInt, level))
-                        else -> for (regex in MARKUP_REGEXES) {
+                        else -> for (regex in if (markdown) MARKDOWN_MARKUP_REGEXES else MARKUP_REGEXES) {
                             for (m in regex.findAll(line)) {
                                 val ms = lineStart + m.range.first
                                 val me = (lineStart + m.range.last + 1).coerceAtMost(text.length)

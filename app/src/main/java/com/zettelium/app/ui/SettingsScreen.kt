@@ -454,6 +454,15 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
+            val previewLinkTitles by settings.previewLinkTitles
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                Text(stringResource(R.string.settings_preview_link_titles), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Switch(checked = previewLinkTitles, onCheckedChange = { settings.setPreviewLinkTitles(it) })
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -617,6 +626,22 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                         checked = noteExtensionsFilterDisabled,
                         onCheckedChange = { settings.setNoteExtensionsFilterDisabled(it) },
                     )
+                }
+            }
+
+            Text(
+                stringResource(R.string.settings_markup_header),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            )
+            val markup by settings.markupPreference
+            listOf("txt2tags", "markdown").forEach { option ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().clickable { settings.setMarkupPreference(option) }.padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    RadioButton(selected = markup == option, onClick = null)
+                    Text(if (option == "markdown") "Markdown" else option, modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp))
                 }
             }
 
