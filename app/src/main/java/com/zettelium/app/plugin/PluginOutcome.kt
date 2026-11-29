@@ -18,6 +18,9 @@ sealed interface PluginOutcome {
     // Proposition de nouvelle note : nom sans extension, sélectionné à partir de [selectStart].
     data class NewNote(val name: String, val selectStart: Int) : PluginOutcome
 
+    // Demande de renommage des images citées dans la note : [mode] `note`, `id` ou `free`.
+    data class RenameImages(val mode: String) : PluginOutcome
+
     // Contenu HTML (corps de page, scripts inline compris) à afficher dans une vue isolée sans
     // réseau (ex. partition ABC). Pas encore porté sur desktop/web.
     data class Html(val title: String, val html: String) : PluginOutcome
@@ -33,6 +36,7 @@ fun parsePluginOutput(raw: String?): PluginOutcome? {
     return when (raw.substring(0, newline)) {
         "T" -> PluginOutcome.Replace(body)
         "M" -> PluginOutcome.Message(body)
+        "R" -> if (body == "note" || body == "id" || body == "free") PluginOutcome.RenameImages(body) else null
         "N" -> {
             val startEnd = body.indexOf('\n')
             if (startEnd < 0) return null

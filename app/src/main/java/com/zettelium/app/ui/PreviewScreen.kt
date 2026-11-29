@@ -1,6 +1,5 @@
 package com.zettelium.app.ui
 
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.foundation.Image as ComposeImage
 import androidx.compose.foundation.background
@@ -66,6 +65,7 @@ import com.zettelium.app.parser.DefinitionList
 import com.zettelium.app.parser.HashTag
 import com.zettelium.app.parser.Heading
 import com.zettelium.app.parser.HorizontalRule
+import com.zettelium.app.data.storage.ImageFiles
 import com.zettelium.app.parser.Image
 import com.zettelium.app.parser.Inline
 import com.zettelium.app.parser.Italic
@@ -275,9 +275,7 @@ private fun PreviewImageView(uri: Uri, modifier: Modifier = Modifier) {
     var bitmap by remember(uri) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     LaunchedEffect(uri) {
         bitmap = withContext(Dispatchers.IO) {
-            runCatching {
-                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-            }.getOrNull()?.asImageBitmap()
+            ImageFiles.decode(context, uri)?.asImageBitmap()
         }
     }
     bitmap?.let {

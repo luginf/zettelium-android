@@ -59,6 +59,13 @@ Nach Name, Inhalt oder ``#tag``, außerdem Notizen ohne ID, in diesem Repository
 ``.js``-Dateien im Unterordner ``plugins/`` des Repositorys. Menü ⋮, "Plugins" listet sie auf (Strg+G mit Tastatur). In den Einstellungen lassen sich die Plugins eines Repositorys mit allen anderen teilen.
 In der Plugin-Liste zeigen das Einstellungssymbol und dann "Online nach neuen Plugins suchen" die auf GitHub veröffentlichten Plugins und können sie installieren (Verbindung nötig; vorhandene Dateien werden nie ersetzt).
 
+= Bilder =
+
+- JPG, PNG und GIF. "Bild einfügen" (Menü ⋮) kopiert die Datei ins Repository und schreibt den Link.
+- Einstellungen: Bilder in Repositorys anzeigen, sie bei der Notiz oder in ``media/`` im Stammverzeichnis ablegen, ursprünglichen Namen behalten oder die Notiz-ID verwenden, Größengrenze in KB (Verkleinern wird angeboten, außer bei GIF).
+- Lange drücken auf einem Bildnamen im Text, "Bild umbenennen": Datei und Links in allen Notizen werden angepasst.
+- Das Plugin "Bilder umbenennen" benennt alle Bilder der Notiz auf einmal um. Es fragt bei jedem (Ja / Nein / Alle, dann eine letzte Bestätigung); Zurück oder Escape bricht alles ab.
+
 = Sicherungen und Verschlüsselung =
 
 - Wartung, "Sicherung erstellen" kopiert die gespeicherte Notiz in den Unterordner ``backups/``.

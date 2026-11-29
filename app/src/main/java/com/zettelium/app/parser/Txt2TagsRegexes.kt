@@ -85,17 +85,17 @@ object Txt2TagsRegexes {
 
     // Extensions d'image reconnues, factorisées pour être partagées entre la syntaxe
     // txt2tags d'origine ([PATT_IMG]) et la syntaxe markdown ([PATT_MARKDOWN_IMG]) ci-dessous.
-    private const val IMG_EXTENSIONS = """png|jpe?g|gif|eps|bmp|svg"""
+    private const val IMG_EXTENSIONS = """png|jpe?g|jpe|jfif|gif|eps|bmp|svg"""
 
     // [image.ext] — groupe nommé "path" pour extraire le chemin sans compter les indices
     // à la main (alternative d'extension volontairement non capturante).
-    private val PATT_IMG = """\[(?<path>[\w_,.+%$#@!?+~/-]+\.(?:$IMG_EXTENSIONS))\]"""
+    private val PATT_IMG = """\[(?<path>[\p{L}\p{N}\w_,.+%$#@!?+~/-]+\.(?:$IMG_EXTENSIONS))\]"""
 
     // Extension Zettelium (pas dans txt2tags d'origine) : image markdown `![alt](chemin)`, en
     // plus du `[chemin]` txt2tags natif ci-dessus — demande explicite (voir CLAUDE.md,
     // "Décisions structurantes"). Le texte alternatif est ignoré : l'AST `Image` ne porte
     // qu'un chemin, comme pour [PATT_IMG].
-    private val PATT_MARKDOWN_IMG = """!\[[^\]]*\]\((?<path>[\w_,.+%$#@!?+~/-]+\.(?:$IMG_EXTENSIONS))\)"""
+    private val PATT_MARKDOWN_IMG = """!\[[^\]]*\]\((?<path>[\p{L}\p{N}\w_,.+%$#@!?+~/-]+\.(?:$IMG_EXTENSIONS))\)"""
 
     // nom[:mot_de_passe] @
     private val urlLoginPatt = """([$URL_LOGIN]+(:$URL_PASS)?@)?"""

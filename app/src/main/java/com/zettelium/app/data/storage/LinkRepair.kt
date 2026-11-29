@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import com.zettelium.app.data.AppDatabase
+import com.zettelium.app.parser.Attachments
 import com.zettelium.app.parser.ZettelkastenLinks
 
 private const val TAG = "LinkRepair"
@@ -84,6 +85,20 @@ class LinkRepair(private val context: Context) {
             if (repaired) repairedCount++
         }
         return repairedCount
+    }
+
+    /** Après renommage d'images : met à jour leurs liens dans les autres notes du dépôt. Renvoie le nombre de notes modifiées. */
+    suspend fun repairImageLinks(repositoryId: Long, renames: Map<String, String>, excludeDocumentUri: String): Int {
+        val treeUri = database.repositoryDao().getById(repositoryId)?.treeUri?.let { Uri.parse(it) } ?: return 0
+        var count = 0
+        for (file in SafRepositoryAccess(context, treeUri).listAllNoteFilesRecursive()) {
+            if (file.uri.toString() == excludeDocumentUri) continue
+            val repaired = repairNote(repositoryId, treeUri, file.uri.toString(), file.name) { content ->
+                if (Attachments.looksBinary(content)) content else Attachments.rewrite(content, file.folderPath, renames)
+            }
+            if (repaired) count++
+        }
+        return count
     }
 
     /** Lit, transforme, et — si le contenu a changé — réécrit + réindexe une note. Retourne `true` si modifiée. */

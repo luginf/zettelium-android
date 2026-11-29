@@ -456,6 +456,9 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 Switch(checked = tabsEnabled, onCheckedChange = { settings.setTabsEnabled(it) })
             }
 
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            ImageSettings(settings)
+
             // --- Aperçu : rendu de la prévisualisation, indépendant de l'éditeur.
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             Text(

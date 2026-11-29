@@ -59,6 +59,13 @@ By name, content or ``#tag``, plus notes without ID, in this repository or all o
 ``.js`` files placed in the ``plugins/`` subfolder of the repository. ⋮ menu, "Plugins" lists them (Ctrl+G with a keyboard). The settings can share the plugins of one repository with all the others.
 In "Plugins", the settings icon then "Search for new plugins online" lists the ones published on GitHub and can install them (needs a connection; an existing file is never replaced).
 
+= Images =
+
+- JPG, PNG and GIF. "Insert image" (⋮ menu) copies the file into the repository and writes the link.
+- Settings: list images in repositories, store them next to the note or in ``media/`` at the root, keep the original name or use the note ID, size limit in KB (resizing offered, except for GIF).
+- Long-press on an image name in the text, "Rename image": the file and the links in all notes are updated.
+- The "Rename images" plugin renames all the images of the note at once. It asks for each one (Yes / No / All, then one last confirmation); Back or Escape cancels everything.
+
 = Backups and encryption =
 
 - Maintenance, "Create a backup" copies the saved note into the ``backups/`` subfolder.

@@ -59,6 +59,13 @@ Par nom, contenu ou ``#tag``, plus les notes sans ID, dans ce dépôt ou tous. L
 Des fichiers ``.js`` placés dans le sous-dossier ``plugins/`` du dépôt. Menu ⋮, "Greffons" les liste (Ctrl+G avec un clavier). Les réglages permettent de partager ceux d'un dépôt avec tous les autres.
 Dans "Greffons", l'icône de réglage puis "Chercher de nouveaux greffons en ligne" liste ceux publiés sur GitHub et permet de les installer (connexion nécessaire ; un fichier existant n'est jamais remplacé).
 
+= Images =
+
+- JPG, PNG et GIF. "Insérer une image" (menu ⋮) copie le fichier dans le dépôt et écrit le lien.
+- Réglages : lister les images dans les dépôts, les ranger avec la note ou dans ``media/`` à la racine, garder le nom d'origine ou prendre l'ID de la note, taille limite en Ko (redimensionnement proposé, sauf GIF).
+- Appui long sur le nom d'une image dans le texte, "Renommer l'image" : le fichier et les liens de toutes les notes sont mis à jour.
+- Le greffon "Renommer les images" renomme d'un coup toutes celles de la note. Il demande pour chacune (Oui / Non / Tous, avec alors une dernière confirmation) ; Retour ou Échap annule tout.
+
 = Sauvegardes et chiffrement =
 
 - Maintenance, "Créer une sauvegarde" copie la note enregistrée dans le sous-dossier ``backups/``.

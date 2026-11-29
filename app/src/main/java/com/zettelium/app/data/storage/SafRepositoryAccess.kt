@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
+import com.zettelium.app.parser.Attachments
 
 /**
  * Wrapper `DocumentFile` autour d'un dépôt (dossier SAF). Aucun `java.io.File`
@@ -30,14 +31,18 @@ class SafRepositoryAccess(
             ?: return FolderContents(emptyList(), emptyList())
         val folders = mutableListOf<FolderEntry>()
         val files = mutableListOf<NoteFile>()
+        val images = mutableListOf<NoteFile>()
+        val listImages = AppSettings.getInstance(context).listImages.value
         queryChildren(documentId) { id, name, mime, modified ->
             if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
                 if (name != BACKUPS_DIR_NAME) folders.add(FolderEntry(id, name))
+            } else if (Attachments.isImageName(name)) {
+                if (listImages) images.add(NoteFile(DocumentsContract.buildDocumentUriUsingTree(treeUri, id), name, modified))
             } else if (isNoteFileName(name)) {
                 files.add(NoteFile(DocumentsContract.buildDocumentUriUsingTree(treeUri, id), name, modified))
             }
         }
-        return FolderContents(folders.sortedBy { it.name }, files.sortedBy { it.name })
+        return FolderContents(folders.sortedBy { it.name }, files.sortedBy { it.name }, images.sortedBy { it.name })
     }
 
     /**
@@ -282,6 +287,26 @@ class SafRepositoryAccess(
         return currentDocId
     }
 
+    /** Document ID du dossier [name] à la racine, créé au besoin ; `null` en cas d'échec. */
+    fun ensureRootFolder(name: String): String? {
+        folderDocumentId(name)?.let { return it }
+        val rootId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return null
+        val rootUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
+        return runCatching {
+            DocumentsContract.createDocument(context.contentResolver, rootUri, DocumentsContract.Document.MIME_TYPE_DIR, name)
+        }.getOrNull()?.let(DocumentsContract::getDocumentId)
+    }
+
+    /** Fichiers d'un dossier du dépôt : nom exact -> URI. Vide si le dossier n'existe pas. */
+    fun folderFiles(folderPath: String): Map<String, Uri> {
+        val documentId = folderDocumentId(folderPath) ?: return emptyMap()
+        val files = mutableMapOf<String, Uri>()
+        queryChildren(documentId) { id, name, mime, _ ->
+            if (mime != DocumentsContract.Document.MIME_TYPE_DIR) files[name] = DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
+        }
+        return files
+    }
+
     /** Noms (en minuscules) de tout ce que contient un dossier, en une seule requête. */
     fun childNames(documentId: String): Set<String> {
         val names = mutableSetOf<String>()
@@ -318,6 +343,8 @@ class SafRepositoryAccess(
      * exclu séparément (voir `listChildren`/`walk`, un dossier, pas une extension).
      */
     private fun isNoteFileName(name: String): Boolean {
+        // Une image n'est jamais une note, même avec « tous les fichiers » : la lire comme texte plantait.
+        if (Attachments.isImageName(name)) return false
         val settings = AppSettings.getInstance(context)
         if (settings.noteExtensionsFilterDisabled.value) return true
         return settings.noteExtensionsList().any { name.endsWith(it, ignoreCase = true) }
@@ -419,7 +446,7 @@ class SafRepositoryAccess(
 data class FolderEntry(val documentId: String, val name: String)
 
 /** Contenu d'UN niveau de dossier (pas récursif) — voir `SafRepositoryAccess.listChildren`. */
-data class FolderContents(val folders: List<FolderEntry>, val files: List<NoteFile>)
+data class FolderContents(val folders: List<FolderEntry>, val files: List<NoteFile>, val images: List<NoteFile> = emptyList())
 
 /**
  * Fichier note listé dans un dépôt (nom, URI, date de modification, chemin de dossier

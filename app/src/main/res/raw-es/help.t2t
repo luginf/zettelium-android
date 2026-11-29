@@ -59,6 +59,13 @@ Por nombre, contenido o ``#etiqueta``, y además las notas sin ID, en este repos
 Archivos ``.js`` en la subcarpeta ``plugins/`` del repositorio. Menú ⋮, "Complementos" los muestra (Ctrl+G con teclado). En los ajustes se pueden compartir los de un repositorio con todos los demás.
 En la lista de complementos, el icono de ajustes y luego "Buscar nuevos complementos en línea" muestra los publicados en GitHub y permite instalarlos (necesita conexión; nunca se reemplaza un archivo existente).
 
+= Imágenes =
+
+- JPG, PNG y GIF. "Insertar imagen" (menú ⋮) copia el archivo en el repositorio y escribe el enlace.
+- Ajustes: mostrar las imágenes en los repositorios, guardarlas junto a la nota o en ``media/`` en la raíz, conservar el nombre original o usar el ID de la nota, tamaño límite en KB (se ofrece redimensionar, salvo GIF).
+- Pulsación larga sobre el nombre de una imagen en el texto, "Renombrar imagen": se actualizan el archivo y los enlaces de todas las notas.
+- El complemento "Renombrar imágenes" renombra de una vez todas las de la nota. Pregunta por cada una (Sí / No / Todas, con una última confirmación); Atrás o Escape lo cancela todo.
+
 = Copias de seguridad y cifrado =
 
 - Mantenimiento, "Crear una copia de seguridad" copia la nota guardada en la subcarpeta ``backups/``.

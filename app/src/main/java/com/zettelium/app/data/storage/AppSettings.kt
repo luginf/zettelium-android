@@ -391,6 +391,46 @@ class AppSettings private constructor(context: Context) {
     var keepScreenOnEnabled = mutableStateOf(prefs.getBoolean(KEY_KEEP_SCREEN_ON, false))
         private set
 
+    // --- Images jointes (voir `Attachments`) ---
+    var listImages = mutableStateOf(prefs.getBoolean("list_images", false))
+        private set
+
+    fun setListImages(enabled: Boolean) {
+        listImages.value = enabled
+        prefs.edit().putBoolean("list_images", enabled).apply()
+        scheduleDurableExport()
+    }
+
+    /** `note` (dossier de la note) ou `media` (un `media/` à la racine du dépôt). */
+    var imageLocation = mutableStateOf(prefs.getString("image_location", null) ?: "note")
+        private set
+
+    fun setImageLocation(value: String) {
+        imageLocation.value = value
+        prefs.edit().putString("image_location", value).apply()
+        scheduleDurableExport()
+    }
+
+    /** `original` (nom d'origine) ou `id` (ID de la note courante + indice). */
+    var imageNaming = mutableStateOf(prefs.getString("image_naming", null) ?: "original")
+        private set
+
+    fun setImageNaming(value: String) {
+        imageNaming.value = value
+        prefs.edit().putString("image_naming", value).apply()
+        scheduleDurableExport()
+    }
+
+    /** Au-delà (en Ko), un redimensionnement est proposé à l'import ; 0 = jamais. */
+    var imageMaxKb = mutableStateOf(prefs.getInt("image_max_kb", 0))
+        private set
+
+    fun setImageMaxKb(value: Int) {
+        imageMaxKb.value = value.coerceAtLeast(0)
+        prefs.edit().putInt("image_max_kb", imageMaxKb.value).apply()
+        scheduleDurableExport()
+    }
+
     /** Onglets de notes ; désactivés, une seule note est retenue (voir [OpenTabsStore]). */
     var tabsEnabled = mutableStateOf(prefs.getBoolean(KEY_TABS_ENABLED, true))
         private set

@@ -1,0 +1,107 @@
+package com.zettelium.app.parser
+
+/** Images jointes : extensions, noms de fichiers, chemins relatifs et réécriture des liens. Sans E/S. */
+object Attachments {
+    const val MEDIA_DIR = "media"
+    val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "jpe", "jfif", "gif")
+
+    fun isImageName(name: String): Boolean = name.substringAfterLast('.', "").lowercase() in IMAGE_EXTENSIONS
+
+    /** Un contenu avec un octet nul n'est pas une note : ne pas l'ouvrir comme texte. */
+    fun looksBinary(content: String): Boolean = content.take(8000).indexOf('\u0000') >= 0
+
+    /** Nom sans extension utilisable dans un lien : lettres, chiffres, `_ . -` seulement. */
+    fun sanitize(base: String): String = base.trim()
+        .replace(Regex("""[^\p{L}\p{N}_.\-]+"""), "-")
+        .replace(Regex("-{2,}"), "-")
+        .trim('-', '.')
+        .ifEmpty { "image" }
+
+    /** `nom.ext`, sinon `nom-2.ext`, `nom-3.ext`... [taken] : noms en minuscules. */
+    fun freeName(base: String, ext: String, taken: Set<String>): String {
+        val clean = sanitize(base)
+        var candidate = "$clean.$ext"
+        var n = 2
+        while (candidate.lowercase() in taken) candidate = "$clean-${n++}.$ext"
+        return candidate
+    }
+
+    /** `nom.01.ext`, premier indice libre. */
+    fun indexedName(base: String, ext: String, taken: Set<String>): String {
+        val clean = sanitize(base)
+        var n = 1
+        while (true) {
+            val candidate = "$clean.${n.toString().padStart(2, '0')}.$ext"
+            if (candidate.lowercase() !in taken) return candidate
+            n++
+        }
+    }
+
+    /**
+     * Nouveaux noms pour [paths] (relatifs au dépôt) d'après [base], sans collision avec les fichiers
+     * du dossier ([filesIn]) ni entre eux. Une image déjà bien nommée est laissée telle quelle.
+     */
+    fun planRenames(paths: List<String>, base: String, indexed: Boolean, filesIn: (String) -> Set<String>): Map<String, String> {
+        val clean = sanitize(base)
+        val taken = HashMap<String, MutableSet<String>>()
+        val plan = LinkedHashMap<String, String>()
+        for (path in paths) {
+            val folder = path.substringBeforeLast('/', "")
+            val name = path.substringAfterLast('/')
+            val ext = name.substringAfterLast('.').lowercase()
+            val stem = name.substringBeforeLast('.')
+            val done = if (indexed) stem.matches(Regex(Regex.escape(clean) + """\.\d{2,}""")) else stem == clean
+            if (done) continue
+            val used = taken.getOrPut(folder) { filesIn(folder).mapTo(HashSet()) { it.lowercase() } }
+            val newName = if (indexed) indexedName(clean, ext, used) else freeName(clean, ext, used)
+            used.add(newName.lowercase())
+            plan[path] = newName
+        }
+        return plan
+    }
+
+    // Cible d'un lien : après `[`, `(` ou un blanc, avant `]` ou `)`.
+    private val TARGET = Regex(
+        """(?<=[\[(\s])[\p{L}\p{N}_,.+%$#@!?~/\-]+\.(?:png|jpe?g|jpe|jfif|gif)(?=[\])])""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Positions des images locales citées dans [content] (les URL sont ignorées). */
+    fun imageRefs(content: String): List<Pair<IntRange, String>> =
+        TARGET.findAll(content).filter { "//" !in it.value }.map { it.range to it.value }.toList()
+
+    /** Chemin (relatif à la racine du dépôt) visé par [path] depuis le dossier [noteFolder] ; `null` s'il sort du dépôt. */
+    fun resolve(noteFolder: String, path: String): String? {
+        val out = ArrayList<String>()
+        if (!path.startsWith("/")) noteFolder.split('/').filterTo(out) { it.isNotEmpty() }
+        for (segment in path.split('/')) {
+            when (segment) {
+                "", "." -> Unit
+                ".." -> if (out.isEmpty()) return null else out.removeAt(out.lastIndex)
+                else -> out.add(segment)
+            }
+        }
+        return out.joinToString("/")
+    }
+
+    /** Chemin à écrire dans une note de [noteFolder] pour atteindre [targetFolder]/[name]. */
+    fun relativePath(noteFolder: String, targetFolder: String, name: String): String {
+        val from = noteFolder.split('/').filter { it.isNotEmpty() }
+        val to = targetFolder.split('/').filter { it.isNotEmpty() }
+        var common = 0
+        while (common < from.size && common < to.size && from[common] == to[common]) common++
+        return (List(from.size - common) { ".." } + to.drop(common) + name).joinToString("/")
+    }
+
+    /** Remplace le nom de fichier dans chaque lien de [content] visant une clé de [renames] (chemin dépôt -> nouveau nom). */
+    fun rewrite(content: String, noteFolder: String, renames: Map<String, String>): String {
+        val sb = StringBuilder(content)
+        for ((range, path) in imageRefs(content).asReversed()) {
+            val newName = resolve(noteFolder, path)?.let(renames::get) ?: continue
+            sb.replace(range.first, range.last + 1, path.substring(0, path.lastIndexOf('/') + 1) + newName)
+        }
+        return sb.toString()
+    }
+
+    fun syntax(path: String, markdown: Boolean): String = if (markdown) "![]($path)" else "[$path]"
+}

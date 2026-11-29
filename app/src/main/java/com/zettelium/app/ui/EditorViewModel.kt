@@ -9,12 +9,14 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.zettelium.app.parser.Attachments
 import com.zettelium.app.parser.levelOneTitle
 import com.zettelium.app.data.AppDatabase
 import com.zettelium.app.data.Note
 import com.zettelium.app.data.storage.AppSettings
 import com.zettelium.app.data.storage.BackupManager
 import com.zettelium.app.data.storage.DurableConfigSync
+import com.zettelium.app.data.storage.ImageFiles
 import com.zettelium.app.data.storage.Indexer
 import com.zettelium.app.data.storage.LinkRepair
 import com.zettelium.app.data.storage.NoteCursorStore
@@ -160,7 +162,8 @@ class EditorViewModel(
                 runCatching { SafRepositoryAccess.readDocument(app, documentUri) }.getOrNull()
             }
             val mtime = withContext(Dispatchers.IO) { SafRepositoryAccess.lastModified(app, documentUri) }
-            if (content == null) {
+            // Garde-fou : ni image ni autre binaire dans l'éditeur (onglet ou raccourci ancien compris).
+            if (content == null || Attachments.isImageName(fileName) || Attachments.looksBinary(content)) {
                 state = EditorState.Unavailable
             } else {
                 applyLoadedContent(content, mtime)
@@ -686,33 +689,87 @@ class EditorViewModel(
         }
     }
 
-    /**
-     * "Insérer une image" (menu "Plus d'actions") : copie le fichier choisi via le
-     * sélecteur système ([sourceUri], voir `EditorScreen`) dans le MÊME dossier que la note
-     * ouverte ([SafRepositoryAccess.copyFileInto], suffixé par SAF en cas de collision de
-     * nom), puis renvoie la syntaxe txt2tags `[nom]` à insérer au curseur ([Image], voir
-     * `PreviewScreen`/`resolveImagePaths` pour le rendu). `null` en cas d'échec (dépôt/
-     * dossier introuvable, copie impossible) — l'appelant affiche alors un message
-     * d'erreur sans rien insérer.
-     */
-    fun insertImage(sourceUri: Uri, displayName: String, mimeType: String, onResult: (String?) -> Unit) {
+    private suspend fun noteRepository(): Pair<SafRepositoryAccess, String>? = withContext(Dispatchers.IO) {
+        val app = getApplication<Application>()
+        val database = AppDatabase.getInstance(app)
+        val repository = database.repositoryDao().getById(repositoryId) ?: return@withContext null
+        val folder = database.noteDao().getByUri(repositoryId, documentUri.toString())?.folderPath ?: ""
+        SafRepositoryAccess(app, Uri.parse(repository.treeUri)) to folder
+    }
+
+    private val noteStem: String
+        get() = ZettelkastenLinks.stripNoteExtension(fileName, AppSettings.getInstance(getApplication()).noteExtensionsList())
+
+    /** Chemin dépôt de l'image dont le lien contient la sélection, ou `null`. */
+    fun imageAt(content: String, start: Int, end: Int, onResult: (String?) -> Unit) {
+        val path = Attachments.imageRefs(content)
+            .firstOrNull { (range, _) -> minOf(start, end) <= range.last + 1 && maxOf(start, end) >= range.first }?.second
+            ?: return onResult(null)
+        viewModelScope.launch {
+            val folder = noteRepository()?.second ?: return@launch onResult(null)
+            onResult(Attachments.resolve(folder, path))
+        }
+    }
+
+    /** "Insérer une image" : copie dans le dépôt (voir `ImageFiles.import`) ; [onResult] reçoit la syntaxe à insérer. */
+    fun insertImage(bytes: ByteArray, stem: String, ext: String, mimeType: String, onResult: (String?) -> Unit) {
+        val app = getApplication<Application>()
+        val settings = AppSettings.getInstance(app)
+        viewModelScope.launch {
+            val (access, folder) = noteRepository() ?: return@launch onResult(null)
+            val idBase = if (settings.imageNaming.value == "id") zkId ?: noteStem else null
+            val path = withContext(Dispatchers.IO) {
+                runCatching { ImageFiles.import(app, access, folder, bytes, stem, ext, mimeType, idBase) }.getOrNull()
+            }
+            onResult(path?.let { Attachments.syntax(it, settings.markdownPreferred) })
+        }
+    }
+
+    /** Chemins (relatifs au dépôt) des images citées dans [content] et présentes sur le disque. */
+    fun existingImages(content: String, onResult: (List<String>) -> Unit) {
+        viewModelScope.launch {
+            val (access, folder) = noteRepository() ?: return@launch onResult(emptyList())
+            onResult(
+                withContext(Dispatchers.IO) {
+                    val cache = HashMap<String, Set<String>>()
+                    Attachments.imageRefs(content).mapNotNull { Attachments.resolve(folder, it.second) }.distinct().filter { path ->
+                        val dir = path.substringBeforeLast('/', "")
+                        path.substringAfterLast('/') in cache.getOrPut(dir) { access.folderFiles(dir).keys }
+                    }
+                },
+            )
+        }
+    }
+
+    /** Nouveaux noms proposés ; [mode] : `note`, `id` ou `free` (alors [freeName]). [indexed] : suffixe `.NN`. */
+    fun planImageRenames(paths: List<String>, mode: String, freeName: String, indexed: Boolean, onResult: (Map<String, String>) -> Unit) {
+        viewModelScope.launch {
+            val (access, _) = noteRepository() ?: return@launch onResult(emptyMap())
+            val base = when (mode) {
+                "note" -> noteStem
+                "id" -> zkId ?: noteStem
+                else -> freeName
+            }
+            onResult(
+                withContext(Dispatchers.IO) {
+                    Attachments.planRenames(paths, base, indexed) { dir -> access.folderFiles(dir).keys }
+                },
+            )
+        }
+    }
+
+    /** Renomme les fichiers puis les liens : ici via [onRewritten], ailleurs dans le dépôt sur disque. */
+    fun renameImages(renames: Map<String, String>, onDone: (Int) -> Unit) {
         val app = getApplication<Application>()
         viewModelScope.launch {
-            val repository = withContext(Dispatchers.IO) {
-                AppDatabase.getInstance(app).repositoryDao().getById(repositoryId)
-            } ?: return@launch onResult(null)
-            val folderPath = withContext(Dispatchers.IO) {
-                AppDatabase.getInstance(app).noteDao().getByUri(repositoryId, documentUri.toString())?.folderPath ?: ""
+            val (access, folder) = noteRepository() ?: return@launch onDone(0)
+            val done = withContext(Dispatchers.IO) { ImageFiles.renameFiles(app, access, renames) }
+            if (done.isNotEmpty()) {
+                (state as? EditorState.Loaded)?.let { updateContent(Attachments.rewrite(it.content, folder, done)) }
+                save()
+                withContext(Dispatchers.IO) { linkRepair.repairImageLinks(repositoryId, done, documentUri.toString()) }
             }
-            val savedName = withContext(Dispatchers.IO) {
-                runCatching {
-                    app.contentResolver.openInputStream(sourceUri)?.use { input ->
-                        SafRepositoryAccess(app, Uri.parse(repository.treeUri))
-                            .copyFileInto(folderPath, displayName, mimeType, input)
-                    }
-                }.getOrNull()
-            }
-            onResult(savedName?.let { "[$it]" })
+            onDone(done.size)
         }
     }
 

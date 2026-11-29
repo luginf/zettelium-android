@@ -91,6 +91,10 @@ object DurableConfigSync {
             "startup_mode" to settings.startupMode.value,
             "tabs_enabled" to IniConfigStore.yesNo(settings.tabsEnabled.value),
             "markup_preference" to settings.markupPreference.value,
+            "list_images" to IniConfigStore.yesNo(settings.listImages.value),
+            "image_location" to settings.imageLocation.value,
+            "image_naming" to settings.imageNaming.value,
+            "image_max_kb" to settings.imageMaxKb.value.toString(),
             "note_sort_favorites_first" to IniConfigStore.yesNo(settings.noteSortFavoritesFirst.value),
             "id_pattern" to settings.idPattern.value,
             "id_generation_format" to settings.idGenerationFormat.value,
@@ -201,6 +205,10 @@ object DurableConfigSync {
         values["startup_mode"]?.let(settings::setStartupMode)
         IniConfigStore.bool(values["tabs_enabled"])?.let(settings::setTabsEnabled)
         values["markup_preference"]?.let(settings::setMarkupPreference)
+        IniConfigStore.bool(values["list_images"])?.let(settings::setListImages)
+        values["image_location"]?.let(settings::setImageLocation)
+        values["image_naming"]?.let(settings::setImageNaming)
+        values["image_max_kb"]?.toIntOrNull()?.let(settings::setImageMaxKb)
         values["note_sort_order"]?.let { name -> NoteSortOrder.entries.find { it.name == name }?.let(settings::setNoteSortOrder) }
         values["id_pattern"]?.let(settings::setIdPattern)
         values["id_generation_format"]?.let(settings::setIdGenerationFormat)

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
@@ -108,6 +109,7 @@ sealed interface BrowserState {
         val files: List<NoteFile>,
         /** Chemin depuis la racine du dépôt jusqu'au dossier courant (vide = racine) — round 11bis, "gérer les sous-dossiers". */
         val path: List<FolderEntry>,
+        val images: List<NoteFile> = emptyList(),
     ) : BrowserState
 }
 
@@ -187,7 +189,7 @@ class BrowserViewModel(
             val contents = withContext(Dispatchers.IO) {
                 SafRepositoryAccess(app, Uri.parse(repo.treeUri)).listChildren(path.lastOrNull()?.documentId)
             }
-            state = BrowserState.Loaded(repo, contents.folders, contents.files, path)
+            state = BrowserState.Loaded(repo, contents.folders, contents.files, path, contents.images)
         }
     }
 
@@ -546,6 +548,9 @@ fun BrowserScreen(
     var showOptionsRemoveConfirm by remember { mutableStateOf(false) }
     var showNewNoteDialog by remember { mutableStateOf(initialShowNewNoteDialog) }
     var fileForActions by remember { mutableStateOf<NoteFile?>(null) }
+    var imageShown by remember { mutableStateOf<NoteFile?>(null) }
+    val listImages by com.zettelium.app.data.storage.AppSettings.getInstance(androidx.compose.ui.platform.LocalContext.current).listImages
+    androidx.compose.runtime.LaunchedEffect(listImages) { viewModel.refresh() }
     var fileToRename by remember { mutableStateOf<NoteFile?>(null) }
     var fileToMove by remember { mutableStateOf<NoteFile?>(null) }
     var fileToDelete by remember { mutableStateOf<NoteFile?>(null) }
@@ -797,7 +802,7 @@ fun BrowserScreen(
             }
 
             is BrowserState.Loaded -> {
-                if (state.folders.isEmpty() && sortedFiles.isEmpty()) {
+                if (state.folders.isEmpty() && sortedFiles.isEmpty() && state.images.isEmpty()) {
                     Column(
                         modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
                         verticalArrangement = Arrangement.Center,
@@ -857,6 +862,13 @@ fun BrowserScreen(
                                 ),
                             )
                         }
+                        items(state.images, key = { it.uri.toString() }) { image ->
+                            ListItem(
+                                headlineContent = { Text(image.name) },
+                                leadingContent = { Icon(Icons.Filled.Image, contentDescription = null) },
+                                modifier = Modifier.clickable { imageShown = image },
+                            )
+                        }
                     }
                 }
             }
@@ -865,6 +877,8 @@ fun BrowserScreen(
 
     // Menu d'actions du clic long sur un fichier (renommer / supprimer) — demande
     // utilisateur : "rajoute renommer, en plus de supprimer".
+    imageShown?.let { ImageViewerDialog(it) { imageShown = null } }
+
     fileForActions?.let { file ->
         AlertDialog(
             onDismissRequest = { fileForActions = null },

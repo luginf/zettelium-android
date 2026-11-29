@@ -42,6 +42,7 @@ private const val RUN_SCRIPT = """
   if (typeof r === 'string') return 'T\n' + r;
   if (r && typeof r === 'object') {
     if (typeof r.message === 'string') return 'M\n' + r.message;
+    if (typeof r.renameImages === 'string') return 'R\n' + r.renameImages;
     var n = r.newNote;
     if (n && typeof n.name === 'string') return 'N\n' + (n.selectStart | 0) + '\n' + flat(n.name);
     var d = r.display;

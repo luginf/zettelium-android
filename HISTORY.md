@@ -2874,3 +2874,11 @@ mise à jour qui l'ajoute, d'après l'observation sur le téléphone).
 
 `IniConfigStore.yesNo`/`bool` (Android et desktop) : écriture `yes`/`no` comme web et tcl, lecture de
 `true`/`false` conservée. Les versions antérieures (2026-11-29l, desktop 1.2.0) ignorent `yes`/`no`.
+
+## Images jointes (2026-11-29)
+
+- Logique pure `parser/Attachments.kt` (noms, chemins relatifs, réécriture des liens, plan de renommage), commune aux ports.
+- Une image n'est jamais une note (listing et indexation), même avec « tous les fichiers » ; l'éditeur refuse images et contenus avec octet nul.
+- Réglages `list_images`, `image_location` (`note`/`media`, `media/` à la racine), `image_naming` (`original`/`id`), `image_max_kb`.
+- Renommage : menu du texte sur un lien d'image, ou greffon (`renameImages`) ; liens corrigés dans toutes les notes. Les notes chiffrées ne sont pas corrigées.
+- Confirmation par image : « Renommer a en b ? » Oui / Non / Tous (Tous : liste puis dernière confirmation). Échap, Retour ou clic hors du dialogue : rien n'est renommé.

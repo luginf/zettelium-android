@@ -1,5 +1,7 @@
 package com.zettelium.app.ui
 
+import com.zettelium.app.data.storage.ImageFiles
+import com.zettelium.app.parser.Attachments
 import com.zettelium.app.ui.theme.dynamicColorsActive
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import android.app.Application
@@ -167,6 +169,7 @@ private val MENU_ID_CHECKLIST = Menu.FIRST + 14
 private val MENU_ID_INDENT = Menu.FIRST + 15
 private val MENU_ID_DEDENT = Menu.FIRST + 16
 private val MENU_ID_FOLLOW_LINK_TAB = Menu.FIRST + 17
+private val MENU_ID_RENAME_IMAGE = Menu.FIRST + 18
 private const val SYNC_SPANS_MAX_CHARS = 200_000
 
 /**
@@ -269,6 +272,8 @@ fun EditorScreen(
     var tagPickerTags by remember { mutableStateOf<List<Pair<String, Int>>?>(null) }
     var availablePlugins by remember { mutableStateOf<List<com.zettelium.app.plugin.PluginEntry>>(emptyList()) }
     var pluginChoicePending by remember { mutableStateOf<Pair<com.zettelium.app.plugin.PluginEntry, List<com.zettelium.app.plugin.PluginChoice>>?>(null) }
+    var imageRename by remember { mutableStateOf<ImageRenameRequest?>(null) }
+    var bigImage by remember { mutableStateOf<PickedImage?>(null) }
     var pluginDisplay by remember { mutableStateOf<com.zettelium.app.plugin.PluginOutcome.Display?>(null) }
     var pluginNewNote by remember { mutableStateOf<androidx.compose.ui.text.input.TextFieldValue?>(null) }
     var pluginHtml by remember { mutableStateOf<com.zettelium.app.plugin.PluginOutcome.Html?>(null) }
@@ -322,6 +327,8 @@ fun EditorScreen(
     val goToIdNotInBodyText = stringResource(R.string.editor_goto_id_not_in_body)
     val goToIdNoneText = stringResource(R.string.editor_goto_id_none)
     val imageInsertFailedText = stringResource(R.string.editor_insert_image_failed)
+    val imageMissingText = stringResource(R.string.image_missing)
+    val imageRenamedTemplate = stringResource(R.string.image_renamed)
     val coroutineScope = rememberCoroutineScope()
 
     // Référence à la vue native — déclarée ici (avant `handleBack`, qui la lit) plutôt que
@@ -458,6 +465,7 @@ fun EditorScreen(
     val contextMenuCreateRef = remember { arrayOfNulls<(Menu) -> Unit>(1) }
     val contextMenuClickRef = remember { arrayOfNulls<(MenuItem) -> Boolean>(1) }
     val ctxH1Label = stringResource(R.string.editor_ctx_h1)
+    val ctxRenameImageLabel = stringResource(R.string.editor_ctx_rename_image)
     val ctxH2Label = stringResource(R.string.editor_ctx_h2)
     val ctxH3Label = stringResource(R.string.editor_ctx_h3)
     val ctxBoldLabel = stringResource(R.string.editor_ctx_bold)
@@ -511,44 +519,40 @@ fun EditorScreen(
         editor.setSelection(from + text.length)
     }
 
-    // Sélecteur d'image système (menu "Plus d'actions", "Insérer une image") : Photo Picker
-    // (`ActivityResultContracts.PickVisualMedia`), pas d'`ACTION_GET_CONTENT`/`ACTION_PICK` —
-    // aucune permission de stockage nécessaire. Le fichier choisi est COPIÉ dans le dossier
-    // de la note (voir `EditorViewModel.insertImage`/`SafRepositoryAccess.copyFileInto`),
-    // jamais référencé par son URI `content://` d'origine (éphémère, sans permission
-    // persistante) — la note ne référence ensuite qu'un chemin relatif local, comme pour
-    // toute image `[chemin]` déjà présente dans le dépôt.
+    // Sélecteur d'image système (menu "Plus d'actions", "Insérer une image") : Photo Picker,
+    // sans permission de stockage. Le fichier est COPIÉ dans le dépôt (voir `ImageFiles.import`).
+    fun insertPicked(image: PickedImage, resize: Boolean) {
+        coroutineScope.launch {
+            val shrunk = if (resize) {
+                withContext(Dispatchers.IO) {
+                    ImageFiles.shrink(image.bytes, image.ext == "png", appSettings.imageMaxKb.value * 1024)
+                } ?: return@launch run { snackbarHostState.showSnackbar(imageInsertFailedText) }
+            } else {
+                null
+            }
+            val ext = if (shrunk != null && image.ext != "png") "jpg" else image.ext
+            val mime = when (ext) { "png" -> "image/png"; "gif" -> "image/gif"; else -> "image/jpeg" }
+            viewModel.insertImage(shrunk ?: image.bytes, image.stem, ext, mime) { syntax ->
+                if (syntax != null) {
+                    insertAtCursor(syntax)
+                } else {
+                    coroutineScope.launch { snackbarHostState.showSnackbar(imageInsertFailedText) }
+                }
+            }
+        }
+    }
+
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val resolver = application.contentResolver
-        var displayName: String? = null
-        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (index >= 0) displayName = cursor.getString(index)
-            }
-        }
-        val mimeType = resolver.getType(uri) ?: "image/jpeg"
-        // Extensions reconnues par le parseur (voir `Txt2TagsRegexes.IMG_EXTENSIONS`) : un
-        // nom fourni par le Photo Picker sans une de ces extensions ne serait pas reconnu
-        // comme image une fois inséré dans le texte — on en génère alors un nouveau à partir
-        // du mimetype plutôt que de garder un nom inutilisable.
-        val hasRecognizedExtension = displayName?.let {
-            Regex(""".*\.(?:png|jpe?g|gif|eps|bmp|svg)$""", RegexOption.IGNORE_CASE).matches(it)
-        } ?: false
-        val name = if (hasRecognizedExtension) {
-            displayName!!
-        } else {
-            val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType) ?: "jpg"
-            "image_${System.currentTimeMillis()}.$ext"
-        }
-        viewModel.insertImage(uri, name, mimeType) { syntax ->
-            if (syntax != null) {
-                insertAtCursor(syntax)
-            } else {
-                coroutineScope.launch { snackbarHostState.showSnackbar(imageInsertFailedText) }
+        coroutineScope.launch {
+            val image = withContext(Dispatchers.IO) { readPickedImage(application, uri) }
+            val maxKb = appSettings.imageMaxKb.value
+            when {
+                image == null -> snackbarHostState.showSnackbar(imageInsertFailedText)
+                maxKb > 0 && image.bytes.size > maxKb * 1024 -> bigImage = image
+                else -> insertPicked(image, resize = false)
             }
         }
     }
@@ -1397,6 +1401,13 @@ fun EditorScreen(
                                 menu.add(Menu.NONE, MENU_ID_FOLLOW_LINK, 0, ctxFollowLinkLabel)
                                 if (tabsEnabled) menu.add(Menu.NONE, MENU_ID_FOLLOW_LINK_TAB, 0, ctxFollowLinkTabLabel)
                             }
+                            if (Attachments.imageRefs(editorText).any { (range, _) ->
+                                    minOf(editText.selectionStart, editText.selectionEnd) <= range.last + 1 &&
+                                        maxOf(editText.selectionStart, editText.selectionEnd) >= range.first
+                                }
+                            ) {
+                                menu.add(Menu.NONE, MENU_ID_RENAME_IMAGE, 0, ctxRenameImageLabel)
+                            }
                             menu.add(Menu.NONE, MENU_ID_SPELLCHECK, 1, if (spellCheckEnabled) ctxSpellCheckDisableLabel else ctxSpellCheckEnableLabel)
                             menu.add(Menu.NONE, MENU_ID_H1, 2, ctxH1Label)
                             menu.add(Menu.NONE, MENU_ID_H2, 3, ctxH2Label)
@@ -1457,6 +1468,15 @@ fun EditorScreen(
                                                     snackbarHostState.showSnackbar(String.format(noNoteForIdTemplate, link.zkId))
                                                 }
                                             }
+                                        }
+                                    }
+                                    true
+                                }
+                                MENU_ID_RENAME_IMAGE -> {
+                                    viewModel.imageAt(text, selStart, selEnd) { path ->
+                                        if (path != null) viewModel.existingImages(text) { present ->
+                                            if (path in present) imageRename = ImageRenameRequest(listOf(path))
+                                            else coroutineScope.launch { snackbarHostState.showSnackbar(imageMissingText) }
                                         }
                                     }
                                     true
@@ -1620,6 +1640,17 @@ fun EditorScreen(
                 }
                 is com.zettelium.app.plugin.PluginOutcome.Display -> pluginDisplay = outcome
                 is com.zettelium.app.plugin.PluginOutcome.Html -> pluginHtml = outcome
+                // Le greffon ne fait que désigner des images de la note : noms et confirmation à l'hôte.
+                is com.zettelium.app.plugin.PluginOutcome.RenameImages -> {
+                    val content = (viewModel.state as? EditorState.Loaded)?.content.orEmpty()
+                    viewModel.existingImages(content) { present ->
+                        if (present.isEmpty()) {
+                            coroutineScope.launch { snackbarHostState.showSnackbar(imageMissingText) }
+                        } else {
+                            imageRename = ImageRenameRequest(present, outcome.mode, bulk = true)
+                        }
+                    }
+                }
                 null -> coroutineScope.launch { snackbarHostState.showSnackbar(pluginFailedText) }
             }
         }
@@ -1683,6 +1714,31 @@ fun EditorScreen(
 
     pluginHtml?.let { page ->
         PluginHtmlOverlay(title = page.title, html = page.html, onDismiss = { pluginHtml = null })
+    }
+
+    bigImage?.let { image ->
+        ImageTooBigDialog(
+            sizeKb = image.bytes.size / 1024,
+            maxKb = appSettings.imageMaxKb.value,
+            canResize = image.ext != "gif",
+            onResize = { bigImage = null; insertPicked(image, resize = true) },
+            onKeep = { bigImage = null; insertPicked(image, resize = false) },
+            onDismiss = { bigImage = null },
+        )
+    }
+
+    imageRename?.let { request ->
+        ImageRenameDialog(
+            request = request,
+            plan = { paths, mode, name, indexed, onResult -> viewModel.planImageRenames(paths, mode, name, indexed, onResult) },
+            onConfirm = { renames ->
+                imageRename = null
+                viewModel.renameImages(renames) { count ->
+                    coroutineScope.launch { snackbarHostState.showSnackbar(String.format(imageRenamedTemplate, count)) }
+                }
+            },
+            onDismiss = { imageRename = null },
+        )
     }
 
     pluginDisplay?.let { display ->
@@ -1819,3 +1875,23 @@ private fun moveShareLast(menu: Menu) {
     // Ordre maximal : des entrées système (traduire...) s'ajoutent après ce callback.
     menu.add(Menu.NONE, android.R.id.shareText, 0xFFFF, title).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
 }
+
+private class PickedImage(val bytes: ByteArray, val stem: String, val ext: String)
+
+/** Image choisie ; un format non reconnu par l'appli (HEIC, WebP...) est converti en JPEG. */
+private fun readPickedImage(context: android.content.Context, uri: Uri): PickedImage? = runCatching {
+    val resolver = context.contentResolver
+    var displayName: String? = null
+    resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) displayName = cursor.getString(0)
+    }
+    var bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+    var ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(resolver.getType(uri) ?: "image/jpeg") ?: "jpg"
+    if (ext == "jpeg") ext = "jpg"
+    if (ext !in setOf("jpg", "png", "gif")) {
+        bytes = ImageFiles.shrink(bytes, png = false, maxBytes = Int.MAX_VALUE) ?: return null
+        ext = "jpg"
+    }
+    val stem = displayName?.substringBeforeLast('.') ?: "image_${System.currentTimeMillis()}"
+    PickedImage(bytes, stem, ext)
+}.getOrNull()
