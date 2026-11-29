@@ -2882,3 +2882,10 @@ mise à jour qui l'ajoute, d'après l'observation sur le téléphone).
 - Réglages `list_images`, `image_location` (`note`/`media`, `media/` à la racine), `image_naming` (`original`/`id`), `image_max_kb`.
 - Renommage : menu du texte sur un lien d'image, ou greffon (`renameImages`) ; liens corrigés dans toutes les notes. Les notes chiffrées ne sont pas corrigées.
 - Confirmation par image : « Renommer a en b ? » Oui / Non / Tous (Tous : liste puis dernière confirmation). Échap, Retour ou clic hors du dialogue : rien n'est renommé.
+
+## À étudier plus tard : titre coupé dans l'éditeur
+
+Constaté le 2026-11-29 (visible sur `docs/screenshot.png`) : avec le compteur d'onglets et les icônes,
+le nom du fichier de la barre du haut se réduit à « tes / t.ze ». Non urgent. Piste d'Alan : le nom
+affiché dans l'onglet suffit peut-être (retirer le titre du haut) ; sans onglets multiples, garder
+quand même le nom en bas.
