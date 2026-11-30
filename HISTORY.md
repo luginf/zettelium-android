@@ -2889,3 +2889,21 @@ Constaté le 2026-11-29 (visible sur `docs/screenshot.png`) : avec le compteur d
 le nom du fichier de la barre du haut se réduit à « tes / t.ze ». Non urgent. Piste d'Alan : le nom
 affiché dans l'onglet suffit peut-être (retirer le titre du haut) ; sans onglets multiples, garder
 quand même le nom en bas.
+
+## 2026-11-30 - consommation de batterie
+
+Signalement : 8 % pour 14 min d'usage (non reproduit ni vérifié après coup).
+
+- `DocumentFile.findFile` (une requête SAF par fichier) remplacé par `SafRepositoryAccess.findChild`
+  (une requête par dossier) : écriture sécurisée, `backups/`, `zettelium.ini`/état. Une requête en
+  échec lève une exception au lieu de passer pour « absent », pour ne pas créer de doublon « (1) ».
+- Éditeur : analyse complète, liens et images en aperçu seulement ; table des matières calculée hors
+  fil principal après 300 ms.
+- Réparation des backlinks : une fois par (ID, cible) et par éditeur ouvert, plus à chaque sauvegarde.
+
+Mesuré sur téléphone, note courte, dépôt de quelques centaines de fichiers : au repos et en arrière-plan,
+CPU nul avant comme après ; frappe sans différence ; 10 sauvegardes, CPU total (appli, fournisseur de
+fichiers, indexeur de médias) de 13,9 s à 10,2-11,5 s. L'indexeur de médias reste le premier poste
+(écriture double de sécurité, conservée). « Garder l'écran allumé » reste inchangé (voulu).
+
+Non essayé sur appareil : réparation des backlinks, lecture du `.ini`/état à l'ajout d'un dépôt.

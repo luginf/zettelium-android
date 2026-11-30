@@ -92,6 +92,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -290,10 +291,17 @@ fun EditorScreen(
     val loadedContent = (state as? EditorState.Loaded)?.content
     val markupPreference by appSettings.markupPreference
     val markdown = markupPreference == "markdown"
-    val blocks = remember(loadedContent, markdown) { loadedContent?.let { Txt2TagsParser.parse(it, keepBlankLines = true, markdown = markdown) } ?: emptyList() }
-    val tocEntries = remember(loadedContent, markdown) { loadedContent?.let { Txt2TagsToc.build(it, markdown) } ?: emptyList() }
+    // Analyse complète pour l'aperçu seulement : pas à chaque frappe.
+    val blocks = remember(loadedContent, markdown, previewMode) { loadedContent?.takeIf { previewMode }?.let { Txt2TagsParser.parse(it, keepBlankLines = true, markdown = markdown) } ?: emptyList() }
+    val tocStarted = remember { booleanArrayOf(false) }
+    val tocEntries by produceState(emptyList<com.zettelium.app.parser.TocEntry>(), loadedContent, markdown) {
+        val content = loadedContent ?: return@produceState
+        if (tocStarted[0]) delay(300)
+        value = withContext(Dispatchers.Default) { Txt2TagsToc.build(content, markdown) }
+        tocStarted[0] = true
+    }
     val showLinkTitles by appSettings.previewLinkTitles
-    val linkIds = remember(loadedContent) { loadedContent?.let { c -> ZettelkastenLinks.findLinks(c).map { it.zkId }.toSet() } ?: emptySet() }
+    val linkIds = remember(loadedContent, previewMode, showLinkTitles) { loadedContent?.takeIf { previewMode && showLinkTitles }?.let { c -> ZettelkastenLinks.findLinks(c).map { it.zkId }.toSet() } ?: emptySet() }
     var linkTitles by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     LaunchedEffect(linkIds, previewMode, showLinkTitles, markdown) {
         if (previewMode && showLinkTitles) viewModel.resolveLinkTitles(linkIds, markdown) { linkTitles = it } else linkTitles = emptyMap()
@@ -305,10 +313,12 @@ fun EditorScreen(
     val checklistIndices = remember(blocks) { Txt2TagsChecklist.assignIndices(blocks) }
     // Rendu réel des images dans l'aperçu (voir `PreviewScreen`, doc de `PreviewContent`) :
     // résolution des chemins relatifs en URI SAF hors thread principal, mémoïsée par
-    // contenu — pas recalculée à chaque recomposition (bascule aperçu/édition incluse).
+    // contenu — pas recalculée à chaque recomposition. Refaite à chaque retour en aperçu seulement si les
+    // chemins ont changé ou si une image manquait.
     val imagePaths = remember(blocks) { collectImagePaths(blocks) }
     var resolvedImages by remember { mutableStateOf<Map<String, Uri>>(emptyMap()) }
-    LaunchedEffect(imagePaths) {
+    LaunchedEffect(imagePaths, previewMode) {
+        if (!previewMode || (imagePaths.isNotEmpty() && resolvedImages.size == imagePaths.size && imagePaths.all { it in resolvedImages })) return@LaunchedEffect
         if (imagePaths.isEmpty()) {
             resolvedImages = emptyMap()
         } else {

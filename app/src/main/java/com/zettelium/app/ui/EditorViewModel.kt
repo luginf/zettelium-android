@@ -100,6 +100,7 @@ class EditorViewModel(
     }
     private val indexer = Indexer(application)
     private val linkRepair = LinkRepair(application)
+    private var repairedLinkKey: Pair<String, String>? = null
 
     /** ID Zettelkasten de la note ouverte, détecté dans le nom de fichier ou le contenu (nul si absent). */
     var zkId: String? by mutableStateOf(null)
@@ -313,7 +314,11 @@ class EditorViewModel(
         withContext(Dispatchers.IO) {
             val extensions = AppSettings.getInstance(app).noteExtensionsList()
             val currentTarget = ZettelkastenLinks.linkTarget(fileName, includeExtensionInLinks, extensions)
-            linkRepair.repairBacklinksFor(repositoryId, id, currentTarget, documentUri.toString())
+            // Relit toutes les notes liées : une fois par (ID, cible), pas à chaque sauvegarde.
+            if (repairedLinkKey != id to currentTarget) {
+                linkRepair.repairBacklinksFor(repositoryId, id, currentTarget, documentUri.toString())
+                repairedLinkKey = id to currentTarget
+            }
         }
         backlinks = withContext(Dispatchers.IO) {
             AppDatabase.getInstance(app).linkDao().backlinksForZkId(repositoryId, id)

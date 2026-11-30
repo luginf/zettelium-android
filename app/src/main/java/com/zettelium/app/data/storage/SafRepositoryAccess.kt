@@ -418,26 +418,63 @@ class SafRepositoryAccess(
             fileName: String,
             content: String,
         ): Boolean {
-            val staging = repositoryTreeUri?.let { createStagingFile(context, it, fileName) }
+            val staging = repositoryTreeUri?.let { runCatching { createStagingFile(context, it, fileName) }.getOrNull() }
                 ?: return runCatching { writeDocument(context, documentUri, content) }.isSuccess
-            if (runCatching { writeDocument(context, staging.uri, content) }.isFailure) {
-                staging.delete()
+            if (runCatching { writeDocument(context, staging, content) }.isFailure) {
+                deleteDocument(context, staging)
                 return runCatching { writeDocument(context, documentUri, content) }.isSuccess
             }
             val mainWritten = runCatching { writeDocument(context, documentUri, content) }.isSuccess
-            if (mainWritten) staging.delete()
+            if (mainWritten) deleteDocument(context, staging)
             return mainWritten
         }
 
-        private fun createStagingFile(context: Context, repositoryTreeUri: Uri, fileName: String): DocumentFile? {
-            val root = DocumentFile.fromTreeUri(context, repositoryTreeUri) ?: return null
-            val backupsDir = root.findFile(BACKUPS_DIR_NAME)?.takeIf { it.isDirectory }
-                ?: root.createDirectory(BACKUPS_DIR_NAME) ?: return null
+        private fun createStagingFile(context: Context, repositoryTreeUri: Uri, fileName: String): Uri? {
+            val backupsDir = findOrCreateBackupsDir(context, repositoryTreeUri) ?: return null
             val stagingName = ".staging-$fileName"
             // Trace d'un crash précédent pendant l'écriture principale (voir kdoc ci-dessus) :
             // repartir d'un fichier de secours neuf plutôt que d'écraser l'ancien in-place.
-            backupsDir.findFile(stagingName)?.delete()
-            return backupsDir.createFile("application/octet-stream", stagingName)
+            findChild(context, backupsDir, stagingName)?.let { deleteDocument(context, it.first) }
+            return DocumentsContract.createDocument(context.contentResolver, backupsDir, "application/octet-stream", stagingName)
+        }
+
+        private fun deleteDocument(context: Context, uri: Uri) {
+            runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+        }
+
+        fun rootDocumentUri(treeUri: Uri): Uri =
+            DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
+
+        fun findOrCreateBackupsDir(context: Context, treeUri: Uri): Uri? {
+            val root = rootDocumentUri(treeUri)
+            val found = findChild(context, root, BACKUPS_DIR_NAME)
+            if (found != null && found.second) return found.first
+            return DocumentsContract.createDocument(
+                context.contentResolver, root, DocumentsContract.Document.MIME_TYPE_DIR, BACKUPS_DIR_NAME,
+            )
+        }
+
+        /**
+         * Enfant [name] du dossier [parent] (URI, est-un-dossier) en une seule requête :
+         * `DocumentFile.findFile` en relance une par enfant. `null` = absent ; une requête en
+         * échec lève une exception, pour ne jamais créer de doublon « (1) ».
+         */
+        fun findChild(context: Context, parent: Uri, name: String): Pair<Uri, Boolean>? {
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(parent, DocumentsContract.getDocumentId(parent))
+            val projection = arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+            )
+            val cursor = checkNotNull(context.contentResolver.query(childrenUri, projection, null, null, null))
+            cursor.use {
+                while (cursor.moveToNext()) {
+                    if (cursor.getString(1) != name) continue
+                    return DocumentsContract.buildDocumentUriUsingTree(parent, cursor.getString(0)) to
+                        (cursor.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR)
+                }
+            }
+            return null
         }
     }
 }

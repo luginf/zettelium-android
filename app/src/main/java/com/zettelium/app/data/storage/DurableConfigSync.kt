@@ -3,7 +3,7 @@ package com.zettelium.app.data.storage
 import android.content.Context
 import android.net.Uri
 import android.util.Log
-import androidx.documentfile.provider.DocumentFile
+import android.provider.DocumentsContract
 import com.zettelium.app.data.AppDatabase
 import com.zettelium.app.data.Repository
 import kotlinx.coroutines.CoroutineScope
@@ -237,18 +237,20 @@ object DurableConfigSync {
     // durable en vol (settings ET state), pas seulement les appels au même fichier — voir
     // le commentaire sur [writeMutex] plus haut pour l'historique du bug que ça corrige.
     private suspend fun writeRootFile(context: Context, treeUri: Uri, fileName: String, content: String) = writeMutex.withLock {
-        val root = DocumentFile.fromTreeUri(context, treeUri) ?: return@withLock
         runCatching {
-            val target = root.findFile(fileName) ?: root.createFile("application/octet-stream", fileName) ?: return@withLock
-            context.contentResolver.openOutputStream(target.uri, "wt")?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+            val root = SafRepositoryAccess.rootDocumentUri(treeUri)
+            val target = SafRepositoryAccess.findChild(context, root, fileName)?.first
+                ?: DocumentsContract.createDocument(context.contentResolver, root, "application/octet-stream", fileName)
+                ?: return@withLock
+            context.contentResolver.openOutputStream(target, "wt")?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
         }.onFailure { Log.w(TAG, "Échec de l'export durable ($fileName)", it) }
     }
 
     private fun readRootFile(context: Context, treeUri: Uri, fileName: String): String? {
-        val root = DocumentFile.fromTreeUri(context, treeUri) ?: return null
-        val file = root.findFile(fileName) ?: return null
         return runCatching {
-            context.contentResolver.openInputStream(file.uri)?.use { it.bufferedReader(Charsets.UTF_8).readText() }
+            val file = SafRepositoryAccess.findChild(context, SafRepositoryAccess.rootDocumentUri(treeUri), fileName)?.first
+                ?: return null
+            context.contentResolver.openInputStream(file)?.use { it.bufferedReader(Charsets.UTF_8).readText() }
         }.getOrNull()
     }
 }
