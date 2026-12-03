@@ -309,6 +309,13 @@
     <string name="tag_picker_add">#%1$s hinzufügen</string>
     <string name="tag_picker_empty">Keine Tags in diesem Repository</string>
     <string name="plugins_search_online">Online nach neuen Plugins suchen</string>
+    <string name="plugins_online_update">Aktualisieren</string>
+    <string name="plugins_update_title">Plugin aktualisieren</string>
+    <string name="plugins_update_confirm">plugins/%1$s durch die veröffentlichte Version%2$s ersetzen? Von Hand gemachte Änderungen in dieser Datei gehen verloren.</string>
+    <string name="plugins_remove">Entfernen</string>
+    <string name="plugins_remove_title">Plugin entfernen</string>
+    <string name="plugins_remove_confirm">„%1$s“ löschen? Die Datei plugins/%2$s wird gelöscht.</string>
+    <string name="plugins_repository">Repository: %1$s</string>
     <string name="plugins_online_title">Online-Plugins</string>
     <string name="plugins_online_loading">Suche…</string>
     <string name="plugins_online_error">Suche fehlgeschlagen: Verbindung oder Berechtigungen prüfen.</string>

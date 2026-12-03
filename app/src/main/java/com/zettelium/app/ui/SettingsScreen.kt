@@ -58,6 +58,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -794,6 +795,7 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                     }
                 }
             }
+            PluginsManagerButton(application, repositories, globalPluginsRepositoryId)
             }
         }
     }
@@ -943,3 +945,64 @@ private const val MAX_LINE_SPACING = 3.0f
 private const val LINE_SPACING_STEP = 0.1f
 private const val MIN_HEADING_SCALE = 0.5f
 private const val MAX_HEADING_SCALE = 3.0f
+
+/** Gestion des greffons d'un dépôt : partagés, sinon dernier dépôt ouvert, sinon le premier. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PluginsManagerButton(
+    application: Application,
+    repositories: List<com.zettelium.app.data.Repository>,
+    globalPluginsRepositoryId: Long?,
+) {
+    val settings = AppSettings.getInstance(application)
+    val repository = repositories.find { it.id == globalPluginsRepositoryId }
+        ?: settings.lastOpenedNote()?.let { last -> repositories.find { it.id == last.repositoryId } }
+        ?: repositories.firstOrNull()
+        ?: return
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var plugins by remember { mutableStateOf<List<com.zettelium.app.plugin.PluginEntry>?>(null) }
+    fun reload() {
+        scope.launch {
+            plugins = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.zettelium.app.plugin.PluginFiles.list(application, repository)
+            }
+        }
+    }
+    TextButton(onClick = { reload() }, modifier = Modifier.padding(horizontal = 4.dp)) {
+        Text(stringResource(R.string.editor_plugins_manage))
+    }
+    plugins?.let { list ->
+        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { plugins = null }) {
+            PluginRunSheet(
+                plugins = list,
+                disabled = settings.disabledPlugins.value,
+                onToggleDisabled = { plugin, off -> settings.setPluginDisabled(plugin.fileName, off) },
+                order = settings.pluginOrder.value,
+                onReorder = { settings.setPluginOrder(it) },
+                colors = settings.pluginColors.value,
+                onColorChange = { plugin, hex -> settings.setPluginColor(plugin.fileName, hex) },
+                onSelect = {},
+                onInstall = { plugin, done ->
+                    scope.launch {
+                        val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            com.zettelium.app.plugin.PluginFiles.install(application, repository, plugin.fileName, plugin.source)
+                        }
+                        if (ok) reload()
+                        done(ok)
+                    }
+                },
+                onRemove = { plugin ->
+                    scope.launch {
+                        val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            com.zettelium.app.plugin.PluginFiles.delete(application, plugin)
+                        }
+                        if (ok) com.zettelium.app.plugin.PluginFiles.forget(application, plugin.fileName)
+                        reload()
+                    }
+                },
+                manageOnly = true,
+                subtitle = stringResource(R.string.plugins_repository, repository.displayName),
+            )
+        }
+    }
+}

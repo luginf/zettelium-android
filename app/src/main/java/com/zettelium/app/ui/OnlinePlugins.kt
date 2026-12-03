@@ -19,23 +19,56 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.zettelium.app.R
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import com.zettelium.app.plugin.PluginCatalog
+import com.zettelium.app.plugin.PluginEntry
+import com.zettelium.app.plugin.PluginFiles
+import com.zettelium.app.plugin.PluginVersion
+import kotlinx.coroutines.launch
 import com.zettelium.app.plugin.RemotePlugin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Greffons publiés en ligne ; [installed] = noms de fichiers déjà présents. */
+/** Greffons publiés en ligne ; [installed] = greffons présents (nom de fichier = déjà installé). */
 @Composable
 fun OnlinePlugins(
-    installed: Set<String>,
+    installed: List<PluginEntry>,
     onInstall: (RemotePlugin, (Boolean) -> Unit) -> Unit,
     onBack: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var result by remember { mutableStateOf<Result<List<RemotePlugin>>?>(null) }
     var failed by remember { mutableStateOf(false) }
+    // Nom de fichier -> source locale, relue avec la liste.
+    var local by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var pendingUpdate by remember { mutableStateOf<RemotePlugin?>(null) }
     LaunchedEffect(Unit) {
         val lang = java.util.Locale.getDefault().language
-        result = withContext(Dispatchers.IO) { runCatching { PluginCatalog.fetch(lang) } }
+        result = withContext(Dispatchers.IO) {
+            local = installed.associate { it.fileName to PluginFiles.readSource(context, it) }
+            runCatching { PluginCatalog.fetch(lang) }
+        }
+    }
+    pendingUpdate?.let { plugin ->
+        AlertDialog(
+            onDismissRequest = { pendingUpdate = null },
+            title = { Text(stringResource(R.string.plugins_update_title)) },
+            text = { Text(stringResource(R.string.plugins_update_confirm, plugin.fileName, PluginVersion.read(plugin.source)?.let { " ($it)" } ?: "")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingUpdate = null
+                    val entry = installed.firstOrNull { it.fileName == plugin.fileName }
+                    scope.launch {
+                        val ok = entry != null && withContext(Dispatchers.IO) { PluginFiles.update(context, entry, plugin.source) }
+                        if (ok) local = local + (plugin.fileName to plugin.source) else failed = true
+                    }
+                }) { Text(stringResource(R.string.plugins_online_update)) }
+            },
+            dismissButton = { TextButton(onClick = { pendingUpdate = null }) { Text(stringResource(android.R.string.cancel)) } },
+        )
     }
     Column(Modifier.fillMaxWidth()) {
         TextButton(onClick = onBack, modifier = Modifier.padding(horizontal = 4.dp)) {
@@ -60,15 +93,19 @@ fun OnlinePlugins(
                     ListItem(
                         headlineContent = { Text(plugin.name) },
                         supportingContent = {
-                            Text(if (plugin.description.isEmpty()) plugin.fileName else plugin.description + "\n" + plugin.fileName)
+                            val file = listOfNotNull(plugin.fileName, PluginVersion.read(plugin.source)).joinToString("  ")
+                            Text(if (plugin.description.isEmpty()) file else plugin.description + "\n" + file)
                         },
                         trailingContent = {
-                            if (plugin.fileName in installed) {
-                                Text(stringResource(R.string.plugins_online_installed))
-                            } else {
-                                TextButton(onClick = { onInstall(plugin) { ok -> failed = !ok } }) {
-                                    Text(stringResource(R.string.plugins_online_install))
-                                }
+                            val localSource = local[plugin.fileName]
+                            when {
+                                localSource == null ->
+                                    TextButton(onClick = { onInstall(plugin) { ok -> failed = !ok } }) {
+                                        Text(stringResource(R.string.plugins_online_install))
+                                    }
+                                PluginVersion.updateAvailable(localSource, plugin.source) ->
+                                    TextButton(onClick = { pendingUpdate = plugin }) { Text(stringResource(R.string.plugins_online_update)) }
+                                else -> Text(stringResource(R.string.plugins_online_installed))
                             }
                         },
                     )

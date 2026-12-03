@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,12 +65,28 @@ fun PluginRunSheet(
     onColorChange: (PluginEntry, String?) -> Unit,
     onSelect: (Uri) -> Unit,
     onInstall: (RemotePlugin, (Boolean) -> Unit) -> Unit,
+    onRemove: (PluginEntry) -> Unit,
     modifier: Modifier = Modifier,
+    // Réglages : gestion seule, sans lancement ; [subtitle] = dépôt concerné.
+    manageOnly: Boolean = false,
+    subtitle: String? = null,
 ) {
-    var manage by remember { mutableStateOf(false) }
+    var manage by remember { mutableStateOf(manageOnly) }
+    var pendingRemove by remember { mutableStateOf<PluginEntry?>(null) }
+    pendingRemove?.let { plugin ->
+        AlertDialog(
+            onDismissRequest = { pendingRemove = null },
+            title = { Text(stringResource(R.string.plugins_remove_title)) },
+            text = { Text(stringResource(R.string.plugins_remove_confirm, plugin.displayName, plugin.fileName)) },
+            confirmButton = {
+                TextButton(onClick = { pendingRemove = null; onRemove(plugin) }) { Text(stringResource(R.string.plugins_remove)) }
+            },
+            dismissButton = { TextButton(onClick = { pendingRemove = null }) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
     var online by remember { mutableStateOf(false) }
     if (online) {
-        OnlinePlugins(plugins.map { it.fileName }.toSet(), onInstall) { online = false }
+        OnlinePlugins(plugins, onInstall) { online = false }
         return
     }
     val sorted = plugins.sortedWith(
@@ -85,7 +103,7 @@ fun PluginRunSheet(
                 stringResource(if (manage) R.string.editor_plugins_manage_title else R.string.editor_plugins_title),
                 style = MaterialTheme.typography.titleMedium,
             )
-            if (plugins.isNotEmpty()) {
+            if (plugins.isNotEmpty() && !manageOnly) {
                 if (manage) {
                     TextButton(onClick = { manage = false }) { Text(stringResource(R.string.editor_plugins_manage_done)) }
                 } else {
@@ -94,6 +112,9 @@ fun PluginRunSheet(
                     }
                 }
             }
+        }
+        if (subtitle != null) {
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
         }
         if (plugins.isEmpty()) {
             Text(
@@ -133,6 +154,9 @@ fun PluginRunSheet(
                                     Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.editor_plugins_move_down))
                                 }
                                 Checkbox(checked = enabled, onCheckedChange = { onToggleDisabled(plugin, !it) })
+                                IconButton(onClick = { pendingRemove = plugin }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.plugins_remove))
+                                }
                             }
                         }) else null,
                         modifier = Modifier.clickable {

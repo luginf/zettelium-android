@@ -309,6 +309,13 @@
     <string name="tag_picker_add">Add #%1$s</string>
     <string name="tag_picker_empty">No tag in this repository</string>
     <string name="plugins_search_online">Search for new plugins online</string>
+    <string name="plugins_online_update">Update</string>
+    <string name="plugins_update_title">Update plugin</string>
+    <string name="plugins_update_confirm">Replace plugins/%1$s with the published version%2$s? Changes made by hand in this file will be lost.</string>
+    <string name="plugins_remove">Remove</string>
+    <string name="plugins_remove_title">Remove plugin</string>
+    <string name="plugins_remove_confirm">Delete \"%1$s\"? The file plugins/%2$s will be erased.</string>
+    <string name="plugins_repository">Repository: %1$s</string>
     <string name="plugins_online_title">Online plugins</string>
     <string name="plugins_online_loading">Searching…</string>
     <string name="plugins_online_error">Search failed: check the connection or the permissions.</string>

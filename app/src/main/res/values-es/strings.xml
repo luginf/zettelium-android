@@ -309,6 +309,13 @@
     <string name="tag_picker_add">Añadir #%1$s</string>
     <string name="tag_picker_empty">No hay etiquetas en este repositorio</string>
     <string name="plugins_search_online">Buscar nuevos complementos en línea</string>
+    <string name="plugins_online_update">Actualizar</string>
+    <string name="plugins_update_title">Actualizar el complemento</string>
+    <string name="plugins_update_confirm">¿Reemplazar plugins/%1$s por la versión publicada%2$s? Se perderán los cambios hechos a mano en este archivo.</string>
+    <string name="plugins_remove">Quitar</string>
+    <string name="plugins_remove_title">Quitar el complemento</string>
+    <string name="plugins_remove_confirm">¿Eliminar «%1$s»? Se borrará el archivo plugins/%2$s.</string>
+    <string name="plugins_repository">Repositorio: %1$s</string>
     <string name="plugins_online_title">Complementos en línea</string>
     <string name="plugins_online_loading">Buscando…</string>
     <string name="plugins_online_error">La búsqueda falló: comprueba la conexión o los permisos.</string>

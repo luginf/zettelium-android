@@ -2,7 +2,11 @@ package com.zettelium.app.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,10 +51,26 @@ fun HelpScreen(onBack: () -> Unit) {
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            PreviewContent(blocks = blocks, onOpenZkLink = {}, onOpenTag = {}, modifier = Modifier.weight(1f))
+            PreviewContent(blocks = blocks, onOpenZkLink = {}, onOpenTag = {}, modifier = Modifier.weight(1f), header = { HelpLogo() })
             TextButton(onClick = { uriHandler.openUri(PROJECT_URL) }) { Text(stringResource(R.string.help_project)) }
             TextButton(onClick = { uriHandler.openUri(DESKTOP_URL) }) { Text("Zettelium Desktop (GitHub)") }
             TextButton(onClick = { uriHandler.openUri(WEB_URL) }) { Text("Zettelium Web (GitHub)") }
         }
+    }
+}
+
+/** Logo et nom en haut de l'aide. */
+@Composable
+private fun HelpLogo() {
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 16.dp),
+        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+    ) {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(R.drawable.zettelium_logo),
+            contentDescription = null,
+            modifier = Modifier.size(112.dp),
+        )
+        Text("Zettelium", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 8.dp))
     }
 }

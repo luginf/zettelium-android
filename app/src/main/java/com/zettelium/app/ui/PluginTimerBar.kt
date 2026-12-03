@@ -2,7 +2,7 @@ package com.zettelium.app.ui
 
 import android.media.AudioManager
 import android.media.ToneGenerator
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -66,9 +66,11 @@ fun PluginTimerTicker() {
     }
 }
 
-/** Bande sous la barre de l'éditeur : appui = pause/reprise, croix = arrêt. */
+/** Bande sous la barre de l'éditeur : appui = pause/reprise, appui long = insérer le temps, croix = arrêt. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun PluginTimerBar() {
+fun PluginTimerBar(onInsert: (String) -> Unit) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val timer = PluginTimerState.timer ?: return
     val now = PluginTimerState.now
     val pos = timer.position(now)
@@ -83,9 +85,16 @@ fun PluginTimerBar() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f).clickable(enabled = !pos.finished) {
-                    timer.toggle(System.currentTimeMillis())
-                    PluginTimerState.now = System.currentTimeMillis()
+                modifier = Modifier.weight(1f).combinedClickable(
+                    onLongClick = {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        onInsert(time)
+                    },
+                ) {
+                    if (!pos.finished) {
+                        timer.toggle(System.currentTimeMillis())
+                        PluginTimerState.now = System.currentTimeMillis()
+                    }
                 }.padding(horizontal = 16.dp, vertical = 6.dp),
             ) {
                 Icon(

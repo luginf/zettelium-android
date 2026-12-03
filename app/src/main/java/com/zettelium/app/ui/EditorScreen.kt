@@ -1031,7 +1031,7 @@ fun EditorScreen(
                     }
                 },
             )
-            PluginTimerBar()
+            PluginTimerBar(onInsert = { if (!previewMode) insertAtCursor(it) })
             if (showSearch) {
                 EditorSearchBar(
                     query = searchQuery,
@@ -1697,6 +1697,13 @@ fun EditorScreen(
                     viewModel.installPlugin(plugin.fileName, plugin.source) { ok ->
                         if (ok) viewModel.loadPlugins { availablePlugins = it }
                         done(ok)
+                    }
+                },
+                onRemove = { plugin ->
+                    coroutineScope.launch {
+                        val ok = withContext(Dispatchers.IO) { com.zettelium.app.plugin.PluginFiles.delete(application, plugin) }
+                        if (ok) com.zettelium.app.plugin.PluginFiles.forget(application, plugin.fileName)
+                        viewModel.loadPlugins { availablePlugins = it }
                     }
                 },
                 onSelect = { pluginUri ->

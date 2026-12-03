@@ -58,6 +58,7 @@ Por nombre, contenido o ``#etiqueta``, y además las notas sin ID, en este repos
 
 Archivos ``.js`` en la subcarpeta ``plugins/`` del repositorio. Menú ⋮, "Complementos" los muestra (Ctrl+G con teclado). En los ajustes se pueden compartir los de un repositorio con todos los demás.
 En la lista de complementos, el icono de ajustes y luego "Buscar nuevos complementos en línea" muestra los publicados en GitHub y permite instalarlos (necesita conexión; nunca se reemplaza un archivo existente).
+La papelera quita un complemento (se borra el archivo). En la lista en línea, "Actualizar" reemplaza un complemento instalado por una versión publicada más reciente. Ajustes, "Gestionar complementos": la misma gestión para el repositorio de complementos compartidos o, si no, el último abierto. Un complemento temporizador aparece arriba del editor: clic para pausar, pulsación larga para insertar el tiempo en la nota.
 
 = Imágenes =
 

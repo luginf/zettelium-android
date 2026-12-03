@@ -309,6 +309,13 @@
     <string name="tag_picker_add">Ajouter #%1$s</string>
     <string name="tag_picker_empty">Aucun tag dans ce dépôt</string>
     <string name="plugins_search_online">Chercher de nouveaux greffons en ligne</string>
+    <string name="plugins_online_update">Mettre à jour</string>
+    <string name="plugins_update_title">Mettre à jour le greffon</string>
+    <string name="plugins_update_confirm">Remplacer plugins/%1$s par la version publiée%2$s ? Les modifications faites à la main dans ce fichier seront perdues.</string>
+    <string name="plugins_remove">Retirer</string>
+    <string name="plugins_remove_title">Retirer le greffon</string>
+    <string name="plugins_remove_confirm">Supprimer « %1$s » ? Le fichier plugins/%2$s sera effacé.</string>
+    <string name="plugins_repository">Dépôt : %1$s</string>
     <string name="plugins_online_title">Greffons en ligne</string>
     <string name="plugins_online_loading">Recherche…</string>
     <string name="plugins_online_error">Recherche impossible : vérifiez la connexion ou les autorisations.</string>

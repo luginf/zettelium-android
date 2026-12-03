@@ -58,6 +58,7 @@ Par nom, contenu ou ``#tag``, plus les notes sans ID, dans ce dépôt ou tous. L
 
 Des fichiers ``.js`` placés dans le sous-dossier ``plugins/`` du dépôt. Menu ⋮, "Greffons" les liste (Ctrl+G avec un clavier). Les réglages permettent de partager ceux d'un dépôt avec tous les autres.
 Dans "Greffons", l'icône de réglage puis "Chercher de nouveaux greffons en ligne" liste ceux publiés sur GitHub et permet de les installer (connexion nécessaire ; un fichier existant n'est jamais remplacé).
+La corbeille retire un greffon (le fichier est effacé). Dans la liste en ligne, "Mettre à jour" remplace un greffon installé par une version publiée plus récente. Réglages, "Gérer les greffons" : la même gestion pour le dépôt des greffons partagés, sinon le dernier dépôt ouvert. Un greffon minuteur s'affiche en haut de l'éditeur : clic pour la pause, appui long pour insérer le temps dans la note.
 
 = Images =
 

@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" alt="Zettelium" width="128"></p>
+
 # Zettelium for Android
 
 *[Version française](README.fr.md)*

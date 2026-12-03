@@ -58,6 +58,7 @@ Nach Name, Inhalt oder ``#tag``, außerdem Notizen ohne ID, in diesem Repository
 
 ``.js``-Dateien im Unterordner ``plugins/`` des Repositorys. Menü ⋮, "Plugins" listet sie auf (Strg+G mit Tastatur). In den Einstellungen lassen sich die Plugins eines Repositorys mit allen anderen teilen.
 In der Plugin-Liste zeigen das Einstellungssymbol und dann "Online nach neuen Plugins suchen" die auf GitHub veröffentlichten Plugins und können sie installieren (Verbindung nötig; vorhandene Dateien werden nie ersetzt).
+Der Papierkorb entfernt ein Plugin (die Datei wird gelöscht). In der Online-Liste ersetzt "Aktualisieren" ein installiertes Plugin durch eine neuere veröffentlichte Version. Einstellungen, "Plugins verwalten": dieselbe Verwaltung für das Repository der geteilten Plugins, sonst das zuletzt geöffnete. Ein Timer-Plugin erscheint oben im Editor: Klick pausiert, langes Drücken fügt die Zeit in die Notiz ein.
 
 = Bilder =
 
