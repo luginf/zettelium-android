@@ -27,7 +27,8 @@ Nécessite le SDK Android (`ANDROID_HOME`) et un JDK 17 ou plus récent.
 ## Autres versions
 
 - [Zettelium Desktop](https://github.com/luginf/zettelium-desktop) (Linux, Windows)
-- [Zettelium Web](https://github.com/luginf/zettelium-web) (dans le navigateur)
+- [Zettelium Web](https://github.com/luginf/zettelium-web) (dans le navigateur, [essayer en ligne](https://luginf.github.io/zettelium-web/zettelium.html))
+- [Zettelium Plugins](https://github.com/luginf/zettelium-plugins) (greffons JavaScript pour toutes les versions)
 
 ## Licence
 

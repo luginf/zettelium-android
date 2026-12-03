@@ -346,4 +346,8 @@
     <string name="settings_image_naming_original">Original name</string>
     <string name="settings_image_naming_id">Current note ID + number</string>
     <string name="settings_image_max_kb">Size limit in KB (0: none)</string>
+    <string name="timer_pause">"Pause the timer"</string>
+    <string name="timer_resume">"Resume the timer"</string>
+    <string name="timer_stop">"Stop the timer"</string>
+    <string name="timer_done">"Done"</string>
 </resources>

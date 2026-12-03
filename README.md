@@ -27,7 +27,8 @@ Requires the Android SDK (`ANDROID_HOME`) and JDK 17 or later.
 ## Other versions
 
 - [Zettelium Desktop](https://github.com/luginf/zettelium-desktop) (Linux, Windows)
-- [Zettelium Web](https://github.com/luginf/zettelium-web) (in the browser)
+- [Zettelium Web](https://github.com/luginf/zettelium-web) (in the browser, [try it online](https://luginf.github.io/zettelium-web/zettelium.html))
+- [Zettelium Plugins](https://github.com/luginf/zettelium-plugins) (JavaScript plugins for all versions)
 
 The design notes (`CLAUDE.md`, `PLAN.md`, `HISTORY.md`) are in French.
 

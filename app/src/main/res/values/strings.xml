@@ -346,4 +346,8 @@
     <string name="settings_image_naming_original">Nom d\'origine</string>
     <string name="settings_image_naming_id">ID de la note courante + indice</string>
     <string name="settings_image_max_kb">Taille limite en Ko (0 : aucune)</string>
+    <string name="timer_pause">"Mettre le minuteur en pause"</string>
+    <string name="timer_resume">"Reprendre le minuteur"</string>
+    <string name="timer_stop">"Arrêter le minuteur"</string>
+    <string name="timer_done">"Terminé"</string>
 </resources>

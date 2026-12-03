@@ -43,6 +43,12 @@ private const val RUN_SCRIPT = """
   if (r && typeof r === 'object') {
     if (typeof r.message === 'string') return 'M\n' + r.message;
     if (typeof r.renameImages === 'string') return 'R\n' + r.renameImages;
+    var t = r.timer;
+    if (t && typeof t === 'object') {
+      var out = 'C\n' + (t.repeat ? '1' : '0') + '\n' + flat(t.title), ph = t.phases || [];
+      for (var i = 0; i < ph.length; i++) out += '\n' + Math.round(+ph[i].seconds || 0) + '\t' + flat(ph[i].label).replace(/\t/g, ' ');
+      return out;
+    }
     var n = r.newNote;
     if (n && typeof n.name === 'string') return 'N\n' + (n.selectStart | 0) + '\n' + flat(n.name);
     var d = r.display;

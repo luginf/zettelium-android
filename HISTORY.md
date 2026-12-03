@@ -2907,3 +2907,17 @@ fichiers, indexeur de médias) de 13,9 s à 10,2-11,5 s. L'indexeur de médias r
 (écriture double de sécurité, conservée). « Garder l'écran allumé » reste inchangé (voulu).
 
 Non essayé sur appareil : réparation des backlinks, lecture du `.ini`/état à l'ajout d'un dépôt.
+
+## Logo et minuteur de greffon (2026-12-03)
+
+- Icône : logo de `../logo/zettelium_logo.png`. Icône adaptative : fond blanc
+  (`ic_launcher_background`), premier plan et monochrome = traits noirs en PNG
+  (`drawable-{m,h,xh,xxh,xxxh}dpi`, logo sur 64 dp des 108 dp, dans la zone sûre de 66 dp). Les anciens
+  vecteurs `ic_launcher_foreground.xml`/`ic_launcher_monochrome.xml` sont supprimés. APK release
+  construit, pas installé (téléphone non branché) : rognage par le lanceur non vu.
+- Minuteur de greffon (`plugin/PluginTimer.kt`, identique au desktop ; `ui/PluginTimerBar.kt`) : bande
+  sous la barre de l'éditeur, horloge montée dans `AppNavigation` (`PluginTimerTicker`), état global
+  `PluginTimerState`, bip `ToneGenerator`. Demande explicite de l'utilisateur, malgré la règle « pas de
+  minuteur » du CLAUDE.md (qui visait l'app elle-même : ici c'est un greffon). Compilé, `PluginTimerTest`
+  vert ; non essayé sur téléphone.
+

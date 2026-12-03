@@ -346,4 +346,8 @@
     <string name="settings_image_naming_original">Ursprünglicher Name</string>
     <string name="settings_image_naming_id">ID der aktuellen Notiz + Nummer</string>
     <string name="settings_image_max_kb">Größengrenze in KB (0: keine)</string>
+    <string name="timer_pause">"Timer pausieren"</string>
+    <string name="timer_resume">"Timer fortsetzen"</string>
+    <string name="timer_stop">"Timer beenden"</string>
+    <string name="timer_done">"Fertig"</string>
 </resources>

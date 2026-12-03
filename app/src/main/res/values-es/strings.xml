@@ -346,4 +346,8 @@
     <string name="settings_image_naming_original">Nombre original</string>
     <string name="settings_image_naming_id">ID de la nota actual + número</string>
     <string name="settings_image_max_kb">Tamaño límite en KB (0: ninguno)</string>
+    <string name="timer_pause">"Pausar el temporizador"</string>
+    <string name="timer_resume">"Reanudar el temporizador"</string>
+    <string name="timer_stop">"Detener el temporizador"</string>
+    <string name="timer_done">"Terminado"</string>
 </resources>

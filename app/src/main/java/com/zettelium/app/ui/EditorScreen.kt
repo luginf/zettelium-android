@@ -1031,6 +1031,7 @@ fun EditorScreen(
                     }
                 },
             )
+            PluginTimerBar()
             if (showSearch) {
                 EditorSearchBar(
                     query = searchQuery,
@@ -1649,6 +1650,7 @@ fun EditorScreen(
                     )
                 }
                 is com.zettelium.app.plugin.PluginOutcome.Display -> pluginDisplay = outcome
+                is com.zettelium.app.plugin.PluginOutcome.Timer -> PluginTimerState.start(outcome.spec)
                 is com.zettelium.app.plugin.PluginOutcome.Html -> pluginHtml = outcome
                 // Le greffon ne fait que désigner des images de la note : noms et confirmation à l'hôte.
                 is com.zettelium.app.plugin.PluginOutcome.RenameImages -> {
