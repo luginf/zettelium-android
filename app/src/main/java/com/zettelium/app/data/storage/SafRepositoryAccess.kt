@@ -220,7 +220,7 @@ class SafRepositoryAccess(
      */
     fun resolveRelativeImage(noteFolderPath: String, relativePath: String): Uri? {
         val noteSegments = if (noteFolderPath.isEmpty()) emptyList() else noteFolderPath.split("/")
-        val relSegments = relativePath.split("/").filter { it.isNotEmpty() }
+        val relSegments = com.zettelium.app.parser.Attachments.decode(relativePath).split("/").filter { it.isNotEmpty() }
         val fileName = relSegments.lastOrNull() ?: return null
         val dirSegments = ArrayDeque(noteSegments)
         for (segment in relSegments.dropLast(1)) {

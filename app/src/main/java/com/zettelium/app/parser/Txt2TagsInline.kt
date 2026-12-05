@@ -71,7 +71,7 @@ object Txt2TagsInline {
             consider(Txt2TagsRegexes.img, m.range) { Image(m.namedGroup("path") ?: "") }
         }
         Txt2TagsRegexes.markdownImg.find(text)?.let { m ->
-            consider(Txt2TagsRegexes.markdownImg, m.range) { Image(m.namedGroup("path") ?: "") }
+            consider(Txt2TagsRegexes.markdownImg, m.range) { Image(m.namedGroup("path") ?: m.namedGroup("apath") ?: "") }
         }
         Txt2TagsRegexes.link.find(text)?.let { m ->
             consider(Txt2TagsRegexes.link, m.range) { Link(listOf(Text(m.value)), m.value) }

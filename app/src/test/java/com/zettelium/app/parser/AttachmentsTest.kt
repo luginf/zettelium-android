@@ -47,4 +47,28 @@ class AttachmentsTest {
         )
         assertEquals(mapOf("x.jpg" to "libre-2.jpg"), Attachments.planRenames(listOf("x.jpg"), "libre", false) { setOf("libre.jpg") })
     }
+
+    @Test
+    fun `decomposed accents and percent-encoded spaces`() {
+        val nfd = "e\u0301te\u0301"
+        assertEquals(listOf("$nfd.png"), Attachments.imageRefs("[$nfd.png]").map { it.second })
+        assertEquals("$nfd.png", Txt2TagsRegexes.img.find("[$nfd.png]")?.groups?.get("path")?.value)
+        assertEquals("$nfd-1", Attachments.sanitize("$nfd 1"))
+        assertEquals("tag$nfd", Txt2TagsRegexes.hashTag.find("#tag$nfd")?.groups?.get("name")?.value)
+        assertEquals("media/photo été.png", Attachments.resolve("", "media/photo%20%C3%A9t%C3%A9.png"))
+        assertEquals("100%.png", Attachments.resolve("", "100%.png"))
+        assertEquals("a+b.png", Attachments.decode("a+b.png"))
+    }
+
+    @Test
+    fun `angle-bracket markdown image with spaces`() {
+        val text = "voir ![photo](<media/photo été.png>) et [b.png]"
+        assertEquals("media/photo été.png", Txt2TagsRegexes.markdownImg.find(text)?.groups?.get("apath")?.value)
+        assertEquals(listOf("media/photo été.png", "b.png"), Attachments.imageRefs(text).map { it.second })
+        assertEquals(
+            "voir ![photo](<media/note-1.png>) et [b.png]",
+            Attachments.rewrite(text, "", mapOf("media/photo été.png" to "note-1.png")),
+        )
+        assertEquals(null, Txt2TagsRegexes.markdownImg.find("![](photo été.png)"))
+    }
 }

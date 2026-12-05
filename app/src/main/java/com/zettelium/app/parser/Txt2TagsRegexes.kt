@@ -89,13 +89,13 @@ object Txt2TagsRegexes {
 
     // [image.ext] — groupe nommé "path" pour extraire le chemin sans compter les indices
     // à la main (alternative d'extension volontairement non capturante).
-    private val PATT_IMG = """\[(?<path>[\p{L}\p{N}\w_,.+%$#@!?+~/-]+\.(?:$IMG_EXTENSIONS))\]"""
+    private val PATT_IMG = """\[(?<path>[\p{L}\p{M}\p{N}\w_,.+%$#@!?+~/-]+\.(?:$IMG_EXTENSIONS))\]"""
 
     // Extension Zettelium (pas dans txt2tags d'origine) : image markdown `![alt](chemin)`, en
     // plus du `[chemin]` txt2tags natif ci-dessus — demande explicite (voir CLAUDE.md,
     // "Décisions structurantes"). Le texte alternatif est ignoré : l'AST `Image` ne porte
-    // qu'un chemin, comme pour [PATT_IMG].
-    private val PATT_MARKDOWN_IMG = """!\[[^\]]*\]\((?<path>[\p{L}\p{N}\w_,.+%$#@!?+~/-]+\.(?:$IMG_EXTENSIONS))\)"""
+    // qu'un chemin, comme pour [PATT_IMG]. `![](<nom avec espaces.png>)` : forme CommonMark.
+    private val PATT_MARKDOWN_IMG = """!\[[^\]]*\]\((?:<(?<apath>[^<>\n]+\.(?:$IMG_EXTENSIONS))>|(?<path>[\p{L}\p{M}\p{N}\w_,.+%$#@!?+~/-]+\.(?:$IMG_EXTENSIONS)))\)"""
 
     // nom[:mot_de_passe] @
     private val urlLoginPatt = """([$URL_LOGIN]+(:$URL_PASS)?@)?"""
@@ -136,5 +136,5 @@ object Txt2TagsRegexes {
     // `#` ne doit être précédé ni d'un caractère de mot ni d'un autre `#` — exclut les
     // ancres d'URL (`page#section`) et les titres markdown (`## Titre`, qui ont de toute
     // façon un espace juste après le `#`, hors du groupe nommé).
-    val hashTag = Regex("""(?<![\w#])#(?<name>[\p{L}0-9_-]+)""")
+    val hashTag = Regex("""(?<![\w#])#(?<name>[\p{L}\p{M}0-9_-]+)""")
 }

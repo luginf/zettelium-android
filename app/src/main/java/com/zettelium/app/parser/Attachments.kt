@@ -12,7 +12,7 @@ object Attachments {
 
     /** Nom sans extension utilisable dans un lien : lettres, chiffres, `_ . -` seulement. */
     fun sanitize(base: String): String = base.trim()
-        .replace(Regex("""[^\p{L}\p{N}_.\-]+"""), "-")
+        .replace(Regex("""[^\p{L}\p{M}\p{N}_.\-]+"""), "-")
         .replace(Regex("-{2,}"), "-")
         .trim('-', '.')
         .ifEmpty { "image" }
@@ -60,9 +60,10 @@ object Attachments {
         return plan
     }
 
-    // Cible d'un lien : après `[`, `(` ou un blanc, avant `]` ou `)`.
+    // Cible d'un lien : après `[`, `(` ou un blanc, avant `]` ou `)` ; ou entre `(<` et `>)`.
     private val TARGET = Regex(
-        """(?<=[\[(\s])[\p{L}\p{N}_,.+%$#@!?~/\-]+\.(?:png|jpe?g|jpe|jfif|gif)(?=[\])])""",
+        """(?<=[\[(\s])[\p{L}\p{M}\p{N}_,.+%$#@!?~/\-]+\.(?:png|jpe?g|jpe|jfif|gif)(?=[\])])""" +
+            """|(?<=\(<)[^<>\n]+\.(?:png|jpe?g|jpe|jfif|gif)(?=>\))""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -74,7 +75,7 @@ object Attachments {
     fun resolve(noteFolder: String, path: String): String? {
         val out = ArrayList<String>()
         if (!path.startsWith("/")) noteFolder.split('/').filterTo(out) { it.isNotEmpty() }
-        for (segment in path.split('/')) {
+        for (segment in decode(path).split('/')) {
             when (segment) {
                 "", "." -> Unit
                 ".." -> if (out.isEmpty()) return null else out.removeAt(out.lastIndex)
@@ -102,6 +103,10 @@ object Attachments {
         }
         return sb.toString()
     }
+
+    /** `%20` et autres `%XX` d'un chemin (forme markdown d'un nom avec espace) ; tel quel si invalide. */
+    fun decode(path: String): String =
+        if ('%' !in path) path else runCatching { java.net.URLDecoder.decode(path.replace("+", "%2B"), "UTF-8") }.getOrDefault(path)
 
     fun syntax(path: String, markdown: Boolean): String = if (markdown) "![]($path)" else "[$path]"
 }

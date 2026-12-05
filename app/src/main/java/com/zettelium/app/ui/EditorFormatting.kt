@@ -249,7 +249,7 @@ object EditorFormatting {
     /** Saisie libre réduite à un nom de `#tag` valide (sans le `#`), `null` s'il n'en reste rien. */
     fun cleanTagName(input: String): String? =
         input.trim().trimStart('#').trim().replace(Regex("\\s+"), "-")
-            .replace(Regex("[^\\p{L}0-9_-]"), "")
+            .replace(Regex("[^\\p{L}\\p{M}0-9_-]"), "")
             .takeIf { it.isNotEmpty() }
 
     /** `#name` à insérer à la place de [from]..[to], avec les espaces qui le gardent reconnu comme tag. */
