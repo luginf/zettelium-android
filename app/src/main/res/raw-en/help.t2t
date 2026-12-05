@@ -65,6 +65,7 @@ The bin removes a plugin (the file is deleted). In the online list, "Update" rep
 - JPG, PNG and GIF. "Insert image" (⋮ menu) copies the file into the repository and writes the link.
 - Settings: list images in repositories, store them next to the note or in ``media/`` at the root, keep the original name or use the note ID, size limit in KB. For a heavier image: keep it, or reduce it below a size in KB or to a longest side in pixels, chosen for each image (except GIF).
 - Tap an image in the preview to open it full screen. Pinch to zoom, drag to move, double tap to go back.
+- Settings, "Show images in the editor, below their link": a line holding only an image shows it just below, the text is unchanged. A tap opens it full screen.
 - Long-press on an image name in the text, "Rename image": the file and the links in all notes are updated.
 - The "Rename images" plugin renames all the images of the note at once. It asks for each one (Yes / No / All, then one last confirmation); Back or Escape cancels everything.
 

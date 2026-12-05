@@ -92,6 +92,7 @@ object DurableConfigSync {
             "tabs_enabled" to IniConfigStore.yesNo(settings.tabsEnabled.value),
             "markup_preference" to settings.markupPreference.value,
             "list_images" to IniConfigStore.yesNo(settings.listImages.value),
+            "editor_image_preview" to IniConfigStore.yesNo(settings.editorImagePreview.value),
             "image_location" to settings.imageLocation.value,
             "image_naming" to settings.imageNaming.value,
             "image_max_kb" to settings.imageMaxKb.value.toString(),
@@ -206,6 +207,7 @@ object DurableConfigSync {
         IniConfigStore.bool(values["tabs_enabled"])?.let(settings::setTabsEnabled)
         values["markup_preference"]?.let(settings::setMarkupPreference)
         IniConfigStore.bool(values["list_images"])?.let(settings::setListImages)
+        IniConfigStore.bool(values["editor_image_preview"])?.let(settings::setEditorImagePreview)
         values["image_location"]?.let(settings::setImageLocation)
         values["image_naming"]?.let(settings::setImageNaming)
         values["image_max_kb"]?.toIntOrNull()?.let(settings::setImageMaxKb)

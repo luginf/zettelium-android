@@ -81,4 +81,14 @@ class AttachmentsTest {
         assertEquals(600, Attachments.suggestedSide(800))
         assertEquals(1, Attachments.suggestedSide(1))
     }
+    @Test
+    fun `lines reduced to one image`() {
+        val text = "titre\n[a.png]\n  ![x](<media/b c.jpg>)  \nvoir [a.png] ici\n[a.png] [b.png]\n![](d.gif)"
+        assertEquals(
+            listOf(Attachments.ImageLine(6, 13, "a.png"), Attachments.ImageLine(14, 39, "media/b c.jpg"), Attachments.ImageLine(73, 83, "d.gif")),
+            Attachments.imageLines(text),
+        )
+        assertEquals(emptyList<Attachments.ImageLine>(), Attachments.imageLines(""))
+    }
+
 }

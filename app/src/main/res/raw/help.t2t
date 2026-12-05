@@ -65,6 +65,7 @@ La corbeille retire un greffon (le fichier est effacé). Dans la liste en ligne,
 - JPG, PNG et GIF. "Insérer une image" (menu ⋮) copie le fichier dans le dépôt et écrit le lien.
 - Réglages : lister les images dans les dépôts, les ranger avec la note ou dans ``media/`` à la racine, garder le nom d'origine ou prendre l'ID de la note, taille limite en Ko. Une image plus lourde : la garder, ou la réduire sous une taille en Ko ou à un grand côté en pixels, choisis pour chaque image (sauf GIF).
 - Appui sur une image de l'aperçu : elle s'ouvre en plein écran. Pincer pour zoomer, glisser pour déplacer, double appui pour revenir.
+- Réglages, "Afficher les images dans l'éditeur, sous leur lien" : une ligne qui ne contient qu'une image la montre juste en dessous, le texte ne change pas. Un appui l'ouvre en plein écran.
 - Appui long sur le nom d'une image dans le texte, "Renommer l'image" : le fichier et les liens de toutes les notes sont mis à jour.
 - Le greffon "Renommer les images" renomme d'un coup toutes celles de la note. Il demande pour chacune (Oui / Non / Tous, avec alors une dernière confirmation) ; Retour ou Échap annule tout.
 

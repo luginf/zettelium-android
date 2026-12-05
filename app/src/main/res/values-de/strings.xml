@@ -350,6 +350,7 @@
     <string name="image_close">Schließen</string>
     <string name="settings_images_header">Bilder</string>
     <string name="settings_list_images">Bilder in Repositorys anzeigen</string>
+    <string name="settings_editor_image_preview">Bilder im Editor unter ihrem Link anzeigen</string>
     <string name="settings_image_location">Ablage eingefügter Bilder</string>
     <string name="settings_image_location_note">Ordner der Notiz</string>
     <string name="settings_image_location_media">Ordner media/ im Stammverzeichnis</string>

@@ -235,6 +235,7 @@ fun ZoomableImageUri(uri: android.net.Uri, title: String, onDismiss: () -> Unit)
 @Composable
 fun ImageSettings(settings: AppSettings) {
     val listImages by settings.listImages
+    val editorImagePreview by settings.editorImagePreview
     val location by settings.imageLocation
     val naming by settings.imageNaming
     var maxKb by remember { mutableStateOf(settings.imageMaxKb.value.toString()) }
@@ -242,6 +243,10 @@ fun ImageSettings(settings: AppSettings) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.settings_list_images), Modifier.weight(1f))
         Switch(checked = listImages, onCheckedChange = { settings.setListImages(it) })
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.settings_editor_image_preview), Modifier.weight(1f))
+        Switch(checked = editorImagePreview, onCheckedChange = { settings.setEditorImagePreview(it) })
     }
     @Composable
     fun choice(selected: Boolean, label: Int, onClick: () -> Unit) {

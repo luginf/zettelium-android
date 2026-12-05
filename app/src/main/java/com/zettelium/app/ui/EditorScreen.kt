@@ -345,6 +345,11 @@ fun EditorScreen(
     // plus bas avec le reste du câblage `AndroidView`, Kotlin n'autorisant pas la référence
     // anticipée à un `val` local pas encore déclaré dans la même fonction.
     val editorRef = remember { arrayOfNulls<FlingEditText>(1) }
+    // Images affichées dans l'éditeur (réglage `editor_image_preview`), par chemin tel qu'écrit.
+    val editorImagePreview by appSettings.editorImagePreview
+    val editorBitmaps = remember { HashMap<String, android.graphics.Bitmap>() }
+    val editorImageUris = remember { HashMap<String, Uri>() }
+    var zoomedEditorImage by remember { mutableStateOf<Pair<Uri, String>?>(null) }
     // Dernière position de sélection connue, mise à jour à chaque déplacement du curseur
     // (`selectionChangeListener` de `FlingEditText`, câblé dans le `factory` plus bas) —
     // PAS relue directement sur `editorRef[0]` au moment de sauvegarder (voir
@@ -1097,7 +1102,7 @@ fun EditorScreen(
                 // recrée un `FlingEditText` neuf sans aucun span — sans cette clé, l'effet ne
                 // se relance pas juste parce qu'on revient en édition (contenu/couleurs
                 // inchangés), et la coloration restait vide jusqu'à la prochaine frappe.
-                LaunchedEffect(state.content, headingColor, commentColor, markupColor, previewMode, markdown) {
+                LaunchedEffect(state.content, headingColor, commentColor, markupColor, previewMode, markdown, editorImagePreview) {
                     val snapshot = state.content
                     delay(300)
                     if ((viewModel.state as? EditorState.Loaded)?.content != snapshot) return@LaunchedEffect
@@ -1105,6 +1110,32 @@ fun EditorScreen(
                         computeSyntaxSpans(snapshot, headingColor, commentColor, markupColor, markdown)
                     }
                     editorRef[0]?.editableText?.let { applySyntaxSpansToEditable(it, spans) }
+                    // Images sous leur ligne : chargées une fois par chemin, puis posées en spans.
+                    val paths = if (editorImagePreview && !previewMode) {
+                        withContext(Dispatchers.Default) { Attachments.imageLines(snapshot).mapTo(HashSet()) { it.path } }
+                    } else {
+                        emptySet()
+                    }
+                    val missing = paths - editorImageUris.keys
+                    if (missing.isNotEmpty()) {
+                        val uris = kotlin.coroutines.suspendCoroutine { cont -> viewModel.resolveImagePaths(missing) { cont.resumeWith(Result.success(it)) } }
+                        for ((path, uri) in uris) {
+                            val bitmap = withContext(Dispatchers.IO) { ImageFiles.decode(application, uri, EDITOR_IMAGE_DECODE_SIDE) } ?: continue
+                            editorImageUris[path] = uri
+                            editorBitmaps[path] = bitmap
+                        }
+                    }
+                    val editor = editorRef[0] ?: return@LaunchedEffect
+                    val editable = editor.editableText ?: return@LaunchedEffect
+                    val shown = if (paths.isEmpty()) emptyMap() else editorBitmaps.filterKeys { it in paths }
+                    if (shown.isEmpty() && editable.getSpans(0, editable.length, EditorImageSpan::class.java).isEmpty()) return@LaunchedEffect
+                    if (editable.toString() != snapshot) return@LaunchedEffect
+                    applyEditorImageSpans(
+                        editable, shown,
+                        maxWidthPx = editor.width - editor.totalPaddingLeft - editor.totalPaddingRight,
+                        maxHeightPx = (240 * editor.resources.displayMetrics.density).toInt(),
+                        gapPx = (4 * editor.resources.displayMetrics.density).toInt(),
+                    )
                 }
 
                 // Résultat de recherche de CONTENU cliqué depuis SearchScreen : ouvre la
@@ -1238,6 +1269,9 @@ fun EditorScreen(
                             // déclaration plus haut pour pourquoi `editorRef[0]?.selectionStart`
                             // seul n'est pas fiable à la fermeture de l'éditeur.
                             selectionChangeListener = { lastKnownSelection[0] = selectionStart }
+                            imageTapListener = { span ->
+                                zoomedEditorImage = editorImageUris[span.path]?.let { it to Attachments.decode(span.path).substringAfterLast('/') }
+                            }
                             pluginShortcutListener = {
                                 viewModel.loadPlugins { plugins ->
                                     availablePlugins = plugins
@@ -1736,6 +1770,8 @@ fun EditorScreen(
         PluginHtmlOverlay(title = page.title, html = page.html, onDismiss = { pluginHtml = null })
     }
 
+    zoomedEditorImage?.let { (uri, title) -> ZoomableImageUri(uri, title) { zoomedEditorImage = null } }
+
     bigImage?.let { image ->
         ImageTooBigDialog(
             sizeKb = image.bytes.size / 1024,
@@ -1916,3 +1952,6 @@ private fun readPickedImage(context: android.content.Context, uri: Uri): PickedI
     val stem = displayName?.substringBeforeLast('.') ?: "image_${System.currentTimeMillis()}"
     PickedImage(bytes, stem, ext)
 }.getOrNull()
+
+/** Grand côté des images décodées pour l'éditeur (affichées au plus à la largeur du texte). */
+private const val EDITOR_IMAGE_DECODE_SIDE = 1024

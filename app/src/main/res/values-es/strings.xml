@@ -350,6 +350,7 @@
     <string name="image_close">Cerrar</string>
     <string name="settings_images_header">Imágenes</string>
     <string name="settings_list_images">Mostrar las imágenes en los repositorios</string>
+    <string name="settings_editor_image_preview">Mostrar las imágenes en el editor, debajo de su enlace</string>
     <string name="settings_image_location">Destino de las imágenes insertadas</string>
     <string name="settings_image_location_note">Carpeta de la nota</string>
     <string name="settings_image_location_media">Carpeta media/ en la raíz del repositorio</string>

@@ -401,6 +401,16 @@ class AppSettings private constructor(context: Context) {
         scheduleDurableExport()
     }
 
+    /** Image affichée sous sa ligne dans l'éditeur (hors aperçu). */
+    var editorImagePreview = mutableStateOf(prefs.getBoolean("editor_image_preview", false))
+        private set
+
+    fun setEditorImagePreview(enabled: Boolean) {
+        editorImagePreview.value = enabled
+        prefs.edit().putBoolean("editor_image_preview", enabled).apply()
+        scheduleDurableExport()
+    }
+
     /** `note` (dossier de la note) ou `media` (un `media/` à la racine du dépôt). */
     var imageLocation = mutableStateOf(prefs.getString("image_location", null) ?: "note")
         private set

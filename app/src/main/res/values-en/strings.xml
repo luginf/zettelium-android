@@ -350,6 +350,7 @@
     <string name="image_close">Close</string>
     <string name="settings_images_header">Images</string>
     <string name="settings_list_images">List images in repositories</string>
+    <string name="settings_editor_image_preview">Show images in the editor, below their link</string>
     <string name="settings_image_location">Where inserted images go</string>
     <string name="settings_image_location_note">The note\'s folder</string>
     <string name="settings_image_location_media">media/ folder at the repository root</string>

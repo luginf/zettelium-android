@@ -280,7 +280,29 @@ class FlingEditText(context: Context) : EditText(context) {
         invalidate()
     }
 
+    /** Appui sur une image affichée dans le texte (voir [EditorImageSpan]). */
+    var imageTapListener: ((EditorImageSpan) -> Unit)? = null
+    private var imageTapped = false
+
+    private fun imageAt(x: Float, y: Float): EditorImageSpan? {
+        val layout = layout ?: return null
+        val text = editableText ?: return null
+        val lx = x - totalPaddingLeft + scrollX
+        val ly = y - totalPaddingTop + scrollY
+        return text.getSpans(0, text.length, EditorImageSpan::class.java).firstOrNull { span ->
+            val bottom = layout.getLineBottom(layout.getLineForOffset((text.getSpanEnd(span) - 1).coerceAtLeast(0)))
+            lx in 0f..span.widthPx.toFloat() && ly in (bottom - span.heightPx - span.gapPx).toFloat()..(bottom - span.gapPx).toFloat()
+        }
+    }
+
     private val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onSingleTapUp(e: MotionEvent): Boolean {
+            val span = imageAt(e.x, e.y) ?: return false
+            imageTapped = true
+            imageTapListener?.invoke(span)
+            return true
+        }
+
         override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
             if (hasSelection()) return false
             val layout = layout ?: return false
@@ -318,6 +340,14 @@ class FlingEditText(context: Context) : EditText(context) {
             blankMenu?.finish()
         }
         gestureDetector.onTouchEvent(event)
+        // Appui sur une image : ni curseur déplacé ni clavier ouvert.
+        if (event.actionMasked == MotionEvent.ACTION_UP && imageTapped) {
+            imageTapped = false
+            val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+            super.onTouchEvent(cancel)
+            cancel.recycle()
+            return true
+        }
         return super.onTouchEvent(event)
     }
 

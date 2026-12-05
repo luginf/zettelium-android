@@ -110,6 +110,26 @@ object Attachments {
     fun decode(path: String): String =
         if ('%' !in path) path else runCatching { java.net.URLDecoder.decode(path.replace("+", "%2B"), "UTF-8") }.getOrDefault(path)
 
+    /** Ligne réduite à une seule image : [start] et [end] (fin de ligne, `\n` non compris), chemin tel qu'écrit. */
+    data class ImageLine(val start: Int, val end: Int, val path: String)
+
+    /** Lignes qui ne contiennent qu'une image, `[chemin]` ou `![alt](chemin)` (même règle que l'aperçu). */
+    fun imageLines(text: String): List<ImageLine> {
+        val result = ArrayList<ImageLine>()
+        var start = 0
+        while (start <= text.length) {
+            val end = text.indexOf('\n', start).let { if (it < 0) text.length else it }
+            val line = text.substring(start, end).trim()
+            if (line.length > 6 && (line[0] == '[' || line[0] == '!')) {
+                val match = Txt2TagsRegexes.img.matchEntire(line) ?: Txt2TagsRegexes.markdownImg.matchEntire(line)
+                val path = match?.let { it.groups["path"]?.value ?: it.groups["apath"]?.value }
+                if (path != null) result.add(ImageLine(start, end, path))
+            }
+            start = end + 1
+        }
+        return result
+    }
+
     /** Taille ramenée pour que le grand côté ne dépasse pas [maxSide] (proportions gardées). */
     fun fitSide(width: Int, height: Int, maxSide: Int): Pair<Int, Int> {
         val longest = maxOf(width, height)

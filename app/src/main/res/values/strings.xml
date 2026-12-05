@@ -350,6 +350,7 @@
     <string name="image_close">Fermer</string>
     <string name="settings_images_header">Images</string>
     <string name="settings_list_images">Lister les images dans les dépôts</string>
+    <string name="settings_editor_image_preview">Afficher les images dans l\'éditeur, sous leur lien</string>
     <string name="settings_image_location">Emplacement des images insérées</string>
     <string name="settings_image_location_note">Dossier de la note</string>
     <string name="settings_image_location_media">Dossier media/ à la racine du dépôt</string>
