@@ -36,6 +36,7 @@ import com.zettelium.app.R
 import com.zettelium.app.data.storage.AppSettings
 import com.zettelium.app.data.storage.ImageFiles
 import com.zettelium.app.data.storage.NoteFile
+import com.zettelium.app.parser.Attachments
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -153,16 +154,60 @@ fun ImageRenameDialog(
     )
 }
 
+/**
+ * Image plus lourde que la limite : garder, ou réduire au choix sous [maxKb] Ko ou à un grand côté en
+ * pixels ([dimensions] connues). `onResize(maxKb, maxSide)` : un seul des deux est > 0.
+ */
 @Composable
-fun ImageTooBigDialog(sizeKb: Int, maxKb: Int, canResize: Boolean, onResize: () -> Unit, onKeep: () -> Unit, onDismiss: () -> Unit) {
+fun ImageTooBigDialog(
+    sizeKb: Int,
+    maxKb: Int,
+    dimensions: Pair<Int, Int>?,
+    canResize: Boolean,
+    onResize: (maxKb: Int, maxSide: Int) -> Unit,
+    onKeep: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val longest = dimensions?.let { maxOf(it.first, it.second) } ?: 0
+    var byPixels by remember { mutableStateOf(false) }
+    var kb by remember { mutableStateOf(maxKb.toString()) }
+    var side by remember { mutableStateOf(Attachments.suggestedSide(longest).toString()) }
+    val value = (if (byPixels) side else kb).toIntOrNull() ?: 0
+    val useful = value > 0 && value < (if (byPixels) longest else sizeKb)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.image_too_big_title)) },
-        text = { Text(stringResource(if (canResize) R.string.image_too_big else R.string.image_too_big_gif, sizeKb, maxKb)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(if (canResize) R.string.image_too_big else R.string.image_too_big_gif, sizeKb, maxKb))
+                dimensions?.let { (w, h) -> Text(stringResource(R.string.image_dimensions, w, h), Modifier.padding(top = 4.dp)) }
+                if (canResize) {
+                    @Composable
+                    fun limit(pixels: Boolean, label: Int, text: String, onText: (String) -> Unit) {
+                        Row(Modifier.padding(top = 8.dp).clickable { byPixels = pixels }, verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = byPixels == pixels, onClick = { byPixels = pixels })
+                            OutlinedTextField(
+                                value = text,
+                                onValueChange = { onText(it.filter(Char::isDigit).take(6)); byPixels = pixels },
+                                label = { Text(stringResource(label)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                            )
+                        }
+                    }
+                    limit(false, R.string.image_limit_kb, kb) { kb = it }
+                    if (longest > 0) limit(true, R.string.image_limit_px, side) { side = it }
+                }
+            }
+        },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onKeep) { Text(stringResource(R.string.image_keep)) }
-                if (canResize) TextButton(onClick = onResize) { Text(stringResource(R.string.image_resize)) }
+                if (canResize) {
+                    TextButton(enabled = useful, onClick = { if (byPixels) onResize(0, value) else onResize(value, 0) }) {
+                        Text(stringResource(R.string.image_resize))
+                    }
+                }
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
@@ -172,17 +217,19 @@ fun ImageTooBigDialog(sizeKb: Int, maxKb: Int, canResize: Boolean, onResize: () 
 /** Image listée dans le navigateur. */
 @Composable
 fun ImageViewerDialog(file: NoteFile, onDismiss: () -> Unit) {
+    ZoomableImageUri(file.uri, file.name, onDismiss)
+}
+
+/** Visionneur plein écran d'une image SAF, décodée plus grande que dans l'aperçu pour le zoom. */
+@Composable
+fun ZoomableImageUri(uri: android.net.Uri, title: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    var bitmap by remember(file.uri) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(file.uri) {
-        bitmap = withContext(Dispatchers.IO) { ImageFiles.decode(context, file.uri)?.asImageBitmap() }
+    var bitmap by remember(uri) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(uri) {
+        bitmap = withContext(Dispatchers.IO) { ImageFiles.decode(context, uri, ImageFiles.MAX_SIDE)?.asImageBitmap() }
+            ?: return@LaunchedEffect onDismiss()
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(file.name) },
-        text = { bitmap?.let { Image(it, contentDescription = file.name, modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.Fit) } },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.ok)) } },
-    )
+    bitmap?.let { ZoomableImageDialog(it, title, onDismiss) }
 }
 
 @Composable

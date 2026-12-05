@@ -71,4 +71,14 @@ class AttachmentsTest {
         )
         assertEquals(null, Txt2TagsRegexes.markdownImg.find("![](photo été.png)"))
     }
+    @Test
+    fun `fit longest side and suggested side`() {
+        assertEquals(1600 to 1200, Attachments.fitSide(4000, 3000, 1600))
+        assertEquals(900 to 1600, Attachments.fitSide(1800, 3200, 1600))
+        assertEquals(800 to 600, Attachments.fitSide(800, 600, 1600))
+        assertEquals(800 to 600, Attachments.fitSide(800, 600, 0))
+        assertEquals(1600, Attachments.suggestedSide(4000))
+        assertEquals(600, Attachments.suggestedSide(800))
+        assertEquals(1, Attachments.suggestedSide(1))
+    }
 }

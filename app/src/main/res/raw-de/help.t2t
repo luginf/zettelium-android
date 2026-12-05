@@ -63,7 +63,8 @@ Der Papierkorb entfernt ein Plugin (die Datei wird gelöscht). In der Online-Lis
 = Bilder =
 
 - JPG, PNG und GIF. "Bild einfügen" (Menü ⋮) kopiert die Datei ins Repository und schreibt den Link.
-- Einstellungen: Bilder in Repositorys anzeigen, sie bei der Notiz oder in ``media/`` im Stammverzeichnis ablegen, ursprünglichen Namen behalten oder die Notiz-ID verwenden, Größengrenze in KB (Verkleinern wird angeboten, außer bei GIF).
+- Einstellungen: Bilder in Repositorys anzeigen, sie bei der Notiz oder in ``media/`` im Stammverzeichnis ablegen, ursprünglichen Namen behalten oder die Notiz-ID verwenden, Größengrenze in KB. Bei einem größeren Bild: behalten oder verkleinern, auf eine Größe in KB oder eine längste Seite in Pixel, für jedes Bild wählbar (außer GIF).
+- Tippen auf ein Bild in der Vorschau öffnet es im Vollbild. Zwei-Finger-Geste zum Zoomen, Ziehen zum Verschieben, Doppeltippen zum Zurücksetzen.
 - Lange drücken auf einem Bildnamen im Text, "Bild umbenennen": Datei und Links in allen Notizen werden angepasst.
 - Das Plugin "Bilder umbenennen" benennt alle Bilder der Notiz auf einmal um. Es fragt bei jedem (Ja / Nein / Alle, dann eine letzte Bestätigung); Zurück oder Escape bricht alles ab.
 

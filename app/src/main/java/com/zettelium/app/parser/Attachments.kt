@@ -1,5 +1,7 @@
 package com.zettelium.app.parser
 
+import kotlin.math.roundToInt
+
 /** Images jointes : extensions, noms de fichiers, chemins relatifs et réécriture des liens. Sans E/S. */
 object Attachments {
     const val MEDIA_DIR = "media"
@@ -107,6 +109,17 @@ object Attachments {
     /** `%20` et autres `%XX` d'un chemin (forme markdown d'un nom avec espace) ; tel quel si invalide. */
     fun decode(path: String): String =
         if ('%' !in path) path else runCatching { java.net.URLDecoder.decode(path.replace("+", "%2B"), "UTF-8") }.getOrDefault(path)
+
+    /** Taille ramenée pour que le grand côté ne dépasse pas [maxSide] (proportions gardées). */
+    fun fitSide(width: Int, height: Int, maxSide: Int): Pair<Int, Int> {
+        val longest = maxOf(width, height)
+        if (maxSide <= 0 || longest <= maxSide) return width to height
+        val ratio = maxSide.toDouble() / longest
+        return (width * ratio).roundToInt().coerceAtLeast(1) to (height * ratio).roundToInt().coerceAtLeast(1)
+    }
+
+    /** Grand côté proposé pour une image trop lourde : 1600 px au plus, sinon les trois quarts. */
+    fun suggestedSide(longest: Int): Int = minOf(1600, longest * 3 / 4).coerceAtLeast(1)
 
     fun syntax(path: String, markdown: Boolean): String = if (markdown) "![]($path)" else "[$path]"
 }

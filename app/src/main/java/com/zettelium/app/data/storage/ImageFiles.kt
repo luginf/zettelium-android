@@ -14,7 +14,7 @@ import kotlin.math.sqrt
 
 /** Lecture (orientation EXIF comprise), réduction, import et renommage des images d'un dépôt. */
 object ImageFiles {
-    private const val MAX_SIDE = 4096
+    const val MAX_SIDE = 4096
 
     /** Bitmap dont le grand côté ne dépasse pas [maxSide], redressé selon l'EXIF. */
     fun decode(bytes: ByteArray, maxSide: Int = 2048): Bitmap? {
@@ -39,14 +39,31 @@ object ImageFiles {
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
     }
 
-    fun decode(context: Context, uri: Uri): Bitmap? = runCatching {
-        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.let { decode(it) }
+    fun decode(context: Context, uri: Uri, maxSide: Int = 2048): Bitmap? = runCatching {
+        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.let { decode(it, maxSide) }
     }.getOrNull()
 
-    /** Version d'au plus [maxBytes] (JPEG, ou PNG si [png]) ; `null` si impossible. Pas pour les GIF. */
-    fun shrink(bytes: ByteArray, png: Boolean, maxBytes: Int): ByteArray? {
+    /** Largeur et hauteur affichées (EXIF compris), sans décoder l'image ; `null` si illisible. */
+    fun dimensions(bytes: ByteArray): Pair<Int, Int>? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val orientation = runCatching { ExifInterface(ByteArrayInputStream(bytes)).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) }.getOrDefault(1)
+        return if (orientation in 5..8) bounds.outHeight to bounds.outWidth else bounds.outWidth to bounds.outHeight
+    }
+
+    /**
+     * Version d'au plus [maxBytes] (JPEG, ou PNG si [png]) ; `null` si impossible. Pas pour les GIF.
+     * [maxSide] > 0 : grand côté ramené à [maxSide] pixels, un seul encodage, [maxBytes] ignoré.
+     */
+    fun shrink(bytes: ByteArray, png: Boolean, maxBytes: Int, maxSide: Int = 0): ByteArray? {
         var bitmap = decode(bytes, MAX_SIDE) ?: return null
         val format = if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
+        if (maxSide > 0) {
+            val (width, height) = Attachments.fitSide(bitmap.width, bitmap.height, maxSide)
+            if (width != bitmap.width) bitmap = Bitmap.createScaledBitmap(bitmap, width, height, true)
+            return ByteArrayOutputStream().also { bitmap.compress(format, 85, it) }.toByteArray()
+        }
         repeat(10) {
             val out = ByteArrayOutputStream()
             bitmap.compress(format, 85, out)

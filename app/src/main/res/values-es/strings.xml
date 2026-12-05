@@ -344,6 +344,10 @@
     <string name="image_too_big_gif">Este GIF ocupa %1$d KB (límite: %2$d KB). No se puede redimensionar.</string>
     <string name="image_keep">Conservar</string>
     <string name="image_resize">Redimensionar</string>
+    <string name="image_dimensions">%1$d × %2$d píxeles</string>
+    <string name="image_limit_kb">Tamaño máximo (KB)</string>
+    <string name="image_limit_px">Lado mayor máximo (píxeles)</string>
+    <string name="image_close">Cerrar</string>
     <string name="settings_images_header">Imágenes</string>
     <string name="settings_list_images">Mostrar las imágenes en los repositorios</string>
     <string name="settings_image_location">Destino de las imágenes insertadas</string>

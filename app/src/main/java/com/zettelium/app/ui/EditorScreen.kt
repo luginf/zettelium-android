@@ -531,11 +531,12 @@ fun EditorScreen(
 
     // Sélecteur d'image système (menu "Plus d'actions", "Insérer une image") : Photo Picker,
     // sans permission de stockage. Le fichier est COPIÉ dans le dépôt (voir `ImageFiles.import`).
-    fun insertPicked(image: PickedImage, resize: Boolean) {
+    // [maxKb] ou [maxSide] > 0 : réduire l'image avant de l'importer.
+    fun insertPicked(image: PickedImage, maxKb: Int = 0, maxSide: Int = 0) {
         coroutineScope.launch {
-            val shrunk = if (resize) {
+            val shrunk = if (maxKb > 0 || maxSide > 0) {
                 withContext(Dispatchers.IO) {
-                    ImageFiles.shrink(image.bytes, image.ext == "png", appSettings.imageMaxKb.value * 1024)
+                    ImageFiles.shrink(image.bytes, image.ext == "png", maxKb * 1024, maxSide)
                 } ?: return@launch run { snackbarHostState.showSnackbar(imageInsertFailedText) }
             } else {
                 null
@@ -562,7 +563,7 @@ fun EditorScreen(
             when {
                 image == null -> snackbarHostState.showSnackbar(imageInsertFailedText)
                 maxKb > 0 && image.bytes.size > maxKb * 1024 -> bigImage = image
-                else -> insertPicked(image, resize = false)
+                else -> insertPicked(image)
             }
         }
     }
@@ -1739,9 +1740,10 @@ fun EditorScreen(
         ImageTooBigDialog(
             sizeKb = image.bytes.size / 1024,
             maxKb = appSettings.imageMaxKb.value,
+            dimensions = remember(image) { ImageFiles.dimensions(image.bytes) },
             canResize = image.ext != "gif",
-            onResize = { bigImage = null; insertPicked(image, resize = true) },
-            onKeep = { bigImage = null; insertPicked(image, resize = false) },
+            onResize = { kb, side -> bigImage = null; insertPicked(image, kb, side) },
+            onKeep = { bigImage = null; insertPicked(image) },
             onDismiss = { bigImage = null },
         )
     }

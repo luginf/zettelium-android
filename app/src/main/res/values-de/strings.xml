@@ -344,6 +344,10 @@
     <string name="image_too_big_gif">Dieses GIF hat %1$d KB (Grenze: %2$d KB). Es kann nicht verkleinert werden.</string>
     <string name="image_keep">Beibehalten</string>
     <string name="image_resize">Verkleinern</string>
+    <string name="image_dimensions">%1$d × %2$d Pixel</string>
+    <string name="image_limit_kb">Maximale Größe (KB)</string>
+    <string name="image_limit_px">Maximale längste Seite (Pixel)</string>
+    <string name="image_close">Schließen</string>
     <string name="settings_images_header">Bilder</string>
     <string name="settings_list_images">Bilder in Repositorys anzeigen</string>
     <string name="settings_image_location">Ablage eingefügter Bilder</string>

@@ -66,6 +66,7 @@ import com.zettelium.app.parser.HashTag
 import com.zettelium.app.parser.Heading
 import com.zettelium.app.parser.HorizontalRule
 import com.zettelium.app.data.storage.ImageFiles
+import com.zettelium.app.parser.Attachments
 import com.zettelium.app.parser.Image
 import com.zettelium.app.parser.Inline
 import com.zettelium.app.parser.Italic
@@ -273,7 +274,7 @@ fun collectImagePaths(blocks: List<Block>): Set<String> {
 
 /** Charge et affiche un bitmap SAF (hors thread principal) — voir [collectImagePaths]. */
 @Composable
-private fun PreviewImageView(uri: Uri, modifier: Modifier = Modifier) {
+private fun PreviewImageView(uri: Uri, title: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var bitmap by remember(uri) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     LaunchedEffect(uri) {
@@ -281,14 +282,16 @@ private fun PreviewImageView(uri: Uri, modifier: Modifier = Modifier) {
             ImageFiles.decode(context, uri)?.asImageBitmap()
         }
     }
+    var zoomed by remember(uri) { mutableStateOf(false) }
     bitmap?.let {
         ComposeImage(
             bitmap = it,
             contentDescription = null,
-            modifier = modifier.fillMaxWidth(),
+            modifier = modifier.fillMaxWidth().pointerInput(uri) { detectTapGestures(onTap = { zoomed = true }) },
             contentScale = ContentScale.FillWidth,
         )
     }
+    if (zoomed) ZoomableImageUri(uri, title) { zoomed = false }
 }
 
 /**
@@ -397,7 +400,7 @@ private fun BlockView(
             val onlyImage = block.inlines.singleOrNull() as? Image
             val resolvedUri = onlyImage?.let { resolvedImages[it.path] }
             if (onlyImage != null && resolvedUri != null) {
-                PreviewImageView(resolvedUri, modifier = Modifier.padding(vertical = 4.dp))
+                PreviewImageView(resolvedUri, Attachments.decode(onlyImage.path).substringAfterLast('/'), modifier = Modifier.padding(vertical = 4.dp))
             } else {
                 InlineText(
                     text = buildInlineAnnotatedString(block.inlines, colors),
