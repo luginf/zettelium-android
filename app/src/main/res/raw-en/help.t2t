@@ -68,6 +68,7 @@ The bin removes a plugin (the file is deleted). In the online list, "Update" rep
 - Settings, "Show images in the editor, below their link": a line holding only an image shows it just below, the text is unchanged. A tap opens it full screen.
 - Long-press on an image name in the text, "Rename image": the file and the links in all notes are updated.
 - The "Rename images" plugin renames all the images of the note at once. It asks for each one (Yes / No / All, then one last confirmation); Back or Escape cancels everything.
+- ⋮ menu, Maintenance, "Manage images" (repository: ⋮ menu, "Orphan images"): lists the images of the note, to delete one by one (the link is removed from the note, can be undone), and the orphan images of the repository that no note mentions (check boxes, none checked in advance). The file is deleted permanently after confirmation. Detection is cautious: an image name written anywhere in a note, even without a link, counts as used; encrypted or unreadable notes cannot be scanned (a warning is shown).
 
 = Backups and encryption =
 

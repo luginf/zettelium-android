@@ -347,6 +347,7 @@ fun EditorScreen(
     val editorRef = remember { arrayOfNulls<FlingEditText>(1) }
     // Images affichées dans l'éditeur (réglage `editor_image_preview`), par chemin tel qu'écrit.
     val editorImagePreview by appSettings.editorImagePreview
+    var imageManager by remember { mutableStateOf<Triple<Uri, String, String>?>(null) }
     val editorBitmaps = remember { HashMap<String, android.graphics.Bitmap>() }
     val editorImageUris = remember { HashMap<String, Uri>() }
     var zoomedEditorImage by remember { mutableStateOf<Pair<Uri, String>?>(null) }
@@ -868,6 +869,14 @@ fun EditorScreen(
                                     onClick = {
                                         showOverflowMenu = false
                                         showRenameDialog = true
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.image_manager_menu_note)) },
+                                    leadingIcon = { Icon(Icons.Filled.Image, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        viewModel.imageManagerInfo { tree, folder, path -> imageManager = Triple(tree, folder, path) }
                                     },
                                 )
                                 DropdownMenuItem(
@@ -1781,6 +1790,20 @@ fun EditorScreen(
             onResize = { kb, side -> bigImage = null; insertPicked(image, kb, side) },
             onKeep = { bigImage = null; insertPicked(image) },
             onDismiss = { bigImage = null },
+        )
+    }
+
+    imageManager?.let { (tree, folder, notePath) ->
+        ImageManagerDialog(
+            treeUri = tree,
+            note = ImageManagerNote(notePath, folder) { (viewModel.state as? EditorState.Loaded)?.content ?: "" },
+            onNoteImageDeleted = { path ->
+                viewModel.removeImageLines(folder, path)
+                editorBitmaps.clear()
+                editorImageUris.clear()
+            },
+            onChanged = {},
+            onClose = { imageManager = null },
         )
     }
 

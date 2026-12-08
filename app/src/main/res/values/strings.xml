@@ -362,4 +362,26 @@
     <string name="timer_resume">"Reprendre le minuteur"</string>
     <string name="timer_stop">"Arrêter le minuteur"</string>
     <string name="timer_done">"Terminé"</string>
+    <string name="image_manager_title">Gérer les images</string>
+    <string name="image_manager_this_note">Cette note</string>
+    <string name="image_manager_orphans">Orphelines</string>
+    <string name="image_manager_scanning">Analyse des notes : %1$d</string>
+    <string name="image_manager_none_note">Aucune image dans cette note.</string>
+    <string name="image_manager_none_orphans">Aucune image orpheline.</string>
+    <string name="image_manager_missing">Fichier introuvable</string>
+    <string name="image_manager_used_elsewhere">Aussi utilisée dans : %1$s</string>
+    <string name="image_manager_encrypted_warning">%1$d note(s) chiffrée(s) ou illisible(s) n\'ont pas pu être analysées : une image qu\'elles utilisent peut apparaître orpheline.</string>
+    <string name="image_manager_delete">Effacer</string>
+    <string name="image_manager_delete_one">Effacer %1$s ?</string>
+    <string name="image_manager_remove_link">Le lien est retiré de cette note (annulable). Les liens des autres notes restent.</string>
+    <string name="image_manager_still_used">Elle est aussi utilisée dans : %1$s</string>
+    <string name="image_manager_permanent">Le fichier est effacé définitivement.</string>
+    <string name="image_manager_delete_many">Effacer %1$d image(s), %2$d Ko ?</string>
+    <string name="image_manager_delete_checked">Effacer la sélection (%1$d)</string>
+    <string name="image_manager_select_all">Tout cocher</string>
+    <string name="image_manager_select_none">Rien</string>
+    <string name="image_manager_deleted">%1$d image(s) effacée(s)</string>
+    <string name="image_manager_orphans_hint">Images qu\'aucune note ne cite, ni par un lien ni par son nom.</string>
+    <string name="image_manager_menu_note">Gérer les images</string>
+    <string name="image_manager_menu_repo">Images orphelines</string>
 </resources>

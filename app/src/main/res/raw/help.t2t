@@ -68,6 +68,7 @@ La corbeille retire un greffon (le fichier est effacé). Dans la liste en ligne,
 - Réglages, "Afficher les images dans l'éditeur, sous leur lien" : une ligne qui ne contient qu'une image la montre juste en dessous, le texte ne change pas. Un appui l'ouvre en plein écran.
 - Appui long sur le nom d'une image dans le texte, "Renommer l'image" : le fichier et les liens de toutes les notes sont mis à jour.
 - Le greffon "Renommer les images" renomme d'un coup toutes celles de la note. Il demande pour chacune (Oui / Non / Tous, avec alors une dernière confirmation) ; Retour ou Échap annule tout.
+- Menu ⋮, Maintenance, "Gérer les images" (dépôt : menu ⋮, "Images orphelines") : liste les images de la note, à effacer une à une (le lien est retiré de la note, annulable), et les images orphelines du dépôt, qu'aucune note ne cite (cases à cocher, aucune cochée d'avance). Le fichier est effacé définitivement après confirmation. La détection est prudente : un nom d'image écrit n'importe où dans une note, même sans lien, compte comme une utilisation ; les notes chiffrées ou illisibles ne peuvent pas être analysées (avertissement affiché).
 
 = Sauvegardes et chiffrement =
 

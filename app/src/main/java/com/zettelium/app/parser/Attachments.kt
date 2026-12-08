@@ -110,6 +110,44 @@ object Attachments {
     fun decode(path: String): String =
         if ('%' !in path) path else runCatching { java.net.URLDecoder.decode(path.replace("+", "%2B"), "UTF-8") }.getOrDefault(path)
 
+    private val IMAGE_MENTION = Regex("""\.(?:png|jpe?g|jpe|jfif|gif)(?![\p{L}\p{N}])""", RegexOption.IGNORE_CASE)
+
+    /** Nom de fichier comparable : `%XX` décodés, NFC, minuscules. */
+    fun normalizedName(name: String): String =
+        java.text.Normalizer.normalize(decode(name), java.text.Normalizer.Form.NFC).lowercase()
+
+    /**
+     * Noms d'images (voir [normalizedName]) cités dans [text], liens reconnus ou non : tout nom se
+     * terminant par une extension d'image, sans le dossier, et aussi chaque fin de nom après une
+     * espace (un nom écrit en clair dans une phrase). Large exprès : citer à tort une image ne coûte
+     * rien, la déclarer orpheline à tort la fait effacer.
+     */
+    fun mentionedImageNames(text: String): Set<String> {
+        val names = HashSet<String>()
+        for (match in IMAGE_MENTION.findAll(text)) {
+            val lineStart = text.lastIndexOf('\n', match.range.first) + 1
+            var start = match.range.first
+            while (start > lineStart && match.range.first - start < 300 && text[start - 1] !in "[]()<>|\"'\t") start--
+            val base = text.substring(start, match.range.last + 1).substringAfterLast('/')
+            names.add(normalizedName(base))
+            var space = base.indexOf(' ')
+            while (space >= 0) {
+                if (space + 1 < base.length) names.add(normalizedName(base.substring(space + 1)))
+                space = base.indexOf(' ', space + 1)
+            }
+        }
+        return names
+    }
+
+    /** [text] sans les lignes réduites à l'image [repoPath] (relatif au dépôt) ; une citation dans une phrase reste. */
+    fun removeImageLines(text: String, noteFolder: String, repoPath: String): String {
+        val lines = imageLines(text).filter { resolve(noteFolder, it.path) == repoPath }
+        if (lines.isEmpty()) return text
+        val out = StringBuilder(text)
+        for (line in lines.asReversed()) out.delete(line.start, if (line.end < out.length) line.end + 1 else line.end)
+        return out.toString()
+    }
+
     /** Ligne réduite à une seule image : [start] et [end] (fin de ligne, `\n` non compris), chemin tel qu'écrit. */
     data class ImageLine(val start: Int, val end: Int, val path: String)
 

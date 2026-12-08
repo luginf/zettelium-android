@@ -362,4 +362,26 @@
     <string name="timer_resume">"Resume the timer"</string>
     <string name="timer_stop">"Stop the timer"</string>
     <string name="timer_done">"Done"</string>
+    <string name="image_manager_title">Manage images</string>
+    <string name="image_manager_this_note">This note</string>
+    <string name="image_manager_orphans">Orphans</string>
+    <string name="image_manager_scanning">Scanning notes: %1$d</string>
+    <string name="image_manager_none_note">No image in this note.</string>
+    <string name="image_manager_none_orphans">No orphan image.</string>
+    <string name="image_manager_missing">File not found</string>
+    <string name="image_manager_used_elsewhere">Also used in: %1$s</string>
+    <string name="image_manager_encrypted_warning">%1$d encrypted or unreadable note(s) could not be scanned: an image they use may appear as an orphan.</string>
+    <string name="image_manager_delete">Delete</string>
+    <string name="image_manager_delete_one">Delete %1$s?</string>
+    <string name="image_manager_remove_link">The link is removed from this note (can be undone). Links in other notes stay.</string>
+    <string name="image_manager_still_used">It is also used in: %1$s</string>
+    <string name="image_manager_permanent">The file is deleted permanently.</string>
+    <string name="image_manager_delete_many">Delete %1$d image(s), %2$d KB?</string>
+    <string name="image_manager_delete_checked">Delete selection (%1$d)</string>
+    <string name="image_manager_select_all">Check all</string>
+    <string name="image_manager_select_none">None</string>
+    <string name="image_manager_deleted">%1$d image(s) deleted</string>
+    <string name="image_manager_orphans_hint">Images no note mentions, neither by a link nor by name.</string>
+    <string name="image_manager_menu_note">Manage images</string>
+    <string name="image_manager_menu_repo">Orphan images</string>
 </resources>

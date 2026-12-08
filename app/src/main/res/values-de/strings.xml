@@ -362,4 +362,26 @@
     <string name="timer_resume">"Timer fortsetzen"</string>
     <string name="timer_stop">"Timer beenden"</string>
     <string name="timer_done">"Fertig"</string>
+    <string name="image_manager_title">Bilder verwalten</string>
+    <string name="image_manager_this_note">Diese Notiz</string>
+    <string name="image_manager_orphans">Verwaiste</string>
+    <string name="image_manager_scanning">Notizen werden analysiert: %1$d</string>
+    <string name="image_manager_none_note">Kein Bild in dieser Notiz.</string>
+    <string name="image_manager_none_orphans">Kein verwaistes Bild.</string>
+    <string name="image_manager_missing">Datei nicht gefunden</string>
+    <string name="image_manager_used_elsewhere">Auch verwendet in: %1$s</string>
+    <string name="image_manager_encrypted_warning">%1$d verschlüsselte oder unlesbare Notiz(en) konnten nicht analysiert werden: ein Bild, das sie verwenden, kann als verwaist erscheinen.</string>
+    <string name="image_manager_delete">Löschen</string>
+    <string name="image_manager_delete_one">%1$s löschen?</string>
+    <string name="image_manager_remove_link">Der Link wird aus dieser Notiz entfernt (rückgängig möglich). Links in anderen Notizen bleiben.</string>
+    <string name="image_manager_still_used">Auch verwendet in: %1$s</string>
+    <string name="image_manager_permanent">Die Datei wird endgültig gelöscht.</string>
+    <string name="image_manager_delete_many">%1$d Bild(er), %2$d KB löschen?</string>
+    <string name="image_manager_delete_checked">Auswahl löschen (%1$d)</string>
+    <string name="image_manager_select_all">Alle markieren</string>
+    <string name="image_manager_select_none">Keine</string>
+    <string name="image_manager_deleted">%1$d Bild(er) gelöscht</string>
+    <string name="image_manager_orphans_hint">Bilder, die keine Notiz nennt, weder per Link noch per Name.</string>
+    <string name="image_manager_menu_note">Bilder verwalten</string>
+    <string name="image_manager_menu_repo">Verwaiste Bilder</string>
 </resources>

@@ -74,6 +74,53 @@ class SafRepositoryAccess(
         }
     }
 
+    /** Image du dépôt : [path] relatif à la racine, avec `/`. */
+    class RepoImage(val uri: Uri, val path: String, val sizeBytes: Long) {
+        val name: String get() = path.substringAfterLast('/')
+    }
+
+    /** Images et notes de tout le dépôt, une requête par dossier ; ni `backups/` ni `plugins/`. */
+    class RepoScan(val images: List<RepoImage>, val notes: List<NoteFile>)
+
+    fun scanImagesAndNotes(): RepoScan {
+        val rootId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return RepoScan(emptyList(), emptyList())
+        val images = mutableListOf<RepoImage>()
+        val notes = mutableListOf<NoteFile>()
+        fun walkAll(documentId: String, folderPath: String) {
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, documentId)
+            val projection = arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                DocumentsContract.Document.COLUMN_SIZE,
+            )
+            val folders = mutableListOf<Pair<String, String>>()
+            runCatching {
+                context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val id = cursor.getString(0)
+                        val name = cursor.getString(1) ?: continue
+                        val mime = cursor.getString(2)
+                        val modified = cursor.getLong(3)
+                        val size = if (cursor.isNull(4)) 0L else cursor.getLong(4)
+                        val path = if (folderPath.isEmpty()) name else "$folderPath/$name"
+                        if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                            if (name != BACKUPS_DIR_NAME && name != PLUGINS_DIR_NAME) folders.add(id to path)
+                        } else if (Attachments.isImageName(name)) {
+                            images.add(RepoImage(DocumentsContract.buildDocumentUriUsingTree(treeUri, id), path, size))
+                        } else if (isNoteFileName(name)) {
+                            notes.add(NoteFile(DocumentsContract.buildDocumentUriUsingTree(treeUri, id), name, modified, folderPath, size))
+                        }
+                    }
+                }
+            }
+            for ((id, path) in folders) walkAll(id, path)
+        }
+        walkAll(rootId, "")
+        return RepoScan(images.sortedBy { it.path.lowercase() }, notes)
+    }
+
     /**
      * Requête SQL unique par dossier (nom, mimetype, date de modification) — jamais
      * `DocumentFile.listFiles()` + les getters `.name`/`.isFile`/`.lastModified()`, qui
@@ -493,4 +540,4 @@ data class FolderContents(val folders: List<FolderEntry>, val files: List<NoteFi
  * la racine du dépôt, non utilisé par `listChildren` (un seul niveau, le dossier courant
  * est déjà connu du contexte d'appel).
  */
-data class NoteFile(val uri: Uri, val name: String, val lastModified: Long, val folderPath: String = "")
+data class NoteFile(val uri: Uri, val name: String, val lastModified: Long, val folderPath: String = "", val sizeBytes: Long = 0)

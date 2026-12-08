@@ -68,6 +68,7 @@ Der Papierkorb entfernt ein Plugin (die Datei wird gelöscht). In der Online-Lis
 - Einstellungen, "Bilder im Editor unter ihrem Link anzeigen": Eine Zeile, die nur ein Bild enthält, zeigt es direkt darunter, der Text bleibt unverändert. Tippen öffnet es im Vollbild.
 - Lange drücken auf einem Bildnamen im Text, "Bild umbenennen": Datei und Links in allen Notizen werden angepasst.
 - Das Plugin "Bilder umbenennen" benennt alle Bilder der Notiz auf einmal um. Es fragt bei jedem (Ja / Nein / Alle, dann eine letzte Bestätigung); Zurück oder Escape bricht alles ab.
+- Menü ⋮, Wartung, "Bilder verwalten" (Repository: Menü ⋮, "Verwaiste Bilder"): listet die Bilder der Notiz, einzeln zu löschen (der Link wird aus der Notiz entfernt, rückgängig möglich), und die verwaisten Bilder des Repositorys, die keine Notiz nennt (Kontrollkästchen, keines vorab markiert). Die Datei wird nach Bestätigung endgültig gelöscht. Die Erkennung ist vorsichtig: ein Bildname irgendwo in einer Notiz, auch ohne Link, gilt als verwendet; verschlüsselte oder unlesbare Notizen können nicht analysiert werden (Warnung).
 
 = Sicherungen und Verschlüsselung =
 

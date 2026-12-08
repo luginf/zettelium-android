@@ -544,6 +544,7 @@ fun BrowserScreen(
     var showSortMenu by remember { mutableStateOf(false) }
     var showOptionsMenu by remember { mutableStateOf(false) }
     var showOptionsRename by remember { mutableStateOf(false) }
+    var showImageManager by remember { mutableStateOf(false) }
     var showOptionsColorPicker by remember { mutableStateOf(false) }
     var showOptionsRemoveConfirm by remember { mutableStateOf(false) }
     var showNewNoteDialog by remember { mutableStateOf(initialShowNewNoteDialog) }
@@ -728,6 +729,11 @@ fun BrowserScreen(
                                             }
                                         }
                                     },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.image_manager_menu_repo)) },
+                                    leadingIcon = { Icon(Icons.Filled.Image, contentDescription = null) },
+                                    onClick = entry { showImageManager = true },
                                 )
                                 // La case reste dans le menu ouvert, pour voir son nouvel état.
                                 DropdownMenuItem(
@@ -1080,6 +1086,12 @@ fun BrowserScreen(
     }
 
     val loadedRepository = (state as? BrowserState.Loaded)?.repository
+    if (showImageManager && loadedRepository != null) {
+        ImageManagerDialog(
+            treeUri = Uri.parse(loadedRepository.treeUri), note = null, onNoteImageDeleted = {},
+            onChanged = { viewModel.refresh() }, onClose = { showImageManager = false },
+        )
+    }
     if (showOptionsRename && loadedRepository != null) {
         var nameInput by remember(loadedRepository.id) { mutableStateOf(loadedRepository.displayName) }
         AlertDialog(

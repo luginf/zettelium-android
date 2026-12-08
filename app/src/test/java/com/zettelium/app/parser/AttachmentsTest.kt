@@ -91,4 +91,26 @@ class AttachmentsTest {
         assertEquals(emptyList<Attachments.ImageLine>(), Attachments.imageLines(""))
     }
 
+
+    @Test
+    fun `mentioned image names are collected generously`() {
+        val text = "voir [photo%20été.png] et ![x](<../media/Ma Photo.JPG>) et ![](a/b/c.gif)\nj'ai mis mon image vacances.jpeg ici\n[nfd.png]"
+        val names = Attachments.mentionedImageNames(text)
+        assertTrue("photo été.png" in names)
+        assertTrue("ma photo.jpg" in names)
+        assertTrue("photo.jpg" in names)
+        assertTrue("c.gif" in names)
+        assertTrue("vacances.jpeg" in names)
+        assertTrue("mon image vacances.jpeg" in names)
+        assertTrue(Attachments.normalizedName("Photo%20e\u0301te\u0301.PNG") in Attachments.mentionedImageNames("[Photo été.png]"))
+        assertTrue("fichier.png" !in Attachments.mentionedImageNames("rien ici\nfichier.pngx"))
+    }
+
+    @Test
+    fun `removing the lines of one image`() {
+        val text = "a\n[x.png]\nvoir [x.png] ici\n![](<../media/y z.png>)\n[x.png]"
+        assertEquals("a\nvoir [x.png] ici\n![](<../media/y z.png>)\n", Attachments.removeImageLines(text, "n", "n/x.png"))
+        assertEquals("a\n[x.png]\nvoir [x.png] ici\n[x.png]", Attachments.removeImageLines(text, "n", "media/y z.png"))
+        assertEquals(text, Attachments.removeImageLines(text, "n", "autre.png"))
+    }
 }

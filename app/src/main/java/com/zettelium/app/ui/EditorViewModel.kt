@@ -763,6 +763,25 @@ class EditorViewModel(
         }
     }
 
+    /** Dépôt (URI de l'arbre), dossier et chemin de la note pour la gestion des images. */
+    fun imageManagerInfo(onResult: (Uri, String, String) -> Unit) {
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val info = withContext(Dispatchers.IO) {
+                val database = AppDatabase.getInstance(app)
+                val repository = database.repositoryDao().getById(repositoryId) ?: return@withContext null
+                val folder = database.noteDao().getByUri(repositoryId, documentUri.toString())?.folderPath ?: ""
+                Triple(Uri.parse(repository.treeUri), folder, if (folder.isEmpty()) fileName else "$folder/$fileName")
+            } ?: return@launch
+            onResult(info.first, info.second, info.third)
+        }
+    }
+
+    /** Retire du texte les lignes qui ne contiennent que l'image [path] (annulable comme une frappe). */
+    fun removeImageLines(folder: String, path: String) {
+        (state as? EditorState.Loaded)?.let { updateContent(Attachments.removeImageLines(it.content, folder, path)) }
+    }
+
     /** Renomme les fichiers puis les liens : ici via [onRewritten], ailleurs dans le dépôt sur disque. */
     fun renameImages(renames: Map<String, String>, onDone: (Int) -> Unit) {
         val app = getApplication<Application>()

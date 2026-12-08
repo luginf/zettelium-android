@@ -27,6 +27,7 @@ import com.zettelium.app.parser.Txt2TagsParser
 
 private const val PROJECT_URL = "https://github.com/luginf/zettelium-android"
 private const val WEB_URL = "https://github.com/luginf/zettelium-web"
+private const val PLUGINS_URL = "https://github.com/luginf/zettelium-plugins"
 private const val DESKTOP_URL = "https://github.com/luginf/zettelium-desktop"
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,6 +56,7 @@ fun HelpScreen(onBack: () -> Unit) {
             TextButton(onClick = { uriHandler.openUri(PROJECT_URL) }) { Text(stringResource(R.string.help_project)) }
             TextButton(onClick = { uriHandler.openUri(DESKTOP_URL) }) { Text("Zettelium Desktop (GitHub)") }
             TextButton(onClick = { uriHandler.openUri(WEB_URL) }) { Text("Zettelium Web (GitHub)") }
+            TextButton(onClick = { uriHandler.openUri(PLUGINS_URL) }) { Text("Zettelium Plugins (GitHub)") }
         }
     }
 }

@@ -68,6 +68,7 @@ La papelera quita un complemento (se borra el archivo). En la lista en línea, "
 - Ajustes, "Mostrar las imágenes en el editor, debajo de su enlace": una línea que solo contiene una imagen la muestra justo debajo, el texto no cambia. Un toque la abre a pantalla completa.
 - Pulsación larga sobre el nombre de una imagen en el texto, "Renombrar imagen": se actualizan el archivo y los enlaces de todas las notas.
 - El complemento "Renombrar imágenes" renombra de una vez todas las de la nota. Pregunta por cada una (Sí / No / Todas, con una última confirmación); Atrás o Escape lo cancela todo.
+- Menú ⋮, Mantenimiento, "Gestionar imágenes" (repositorio: menú ⋮, "Imágenes huérfanas"): lista las imágenes de la nota, para borrarlas una a una (el enlace se quita de la nota, se puede deshacer), y las imágenes huérfanas del repositorio que ninguna nota cita (casillas, ninguna marcada de antemano). El archivo se borra definitivamente tras confirmar. La detección es prudente: un nombre de imagen escrito en cualquier parte de una nota, aunque sin enlace, cuenta como usado; las notas cifradas o ilegibles no se pueden analizar (se muestra un aviso).
 
 = Copias de seguridad y cifrado =
 

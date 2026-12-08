@@ -362,4 +362,26 @@
     <string name="timer_resume">"Reanudar el temporizador"</string>
     <string name="timer_stop">"Detener el temporizador"</string>
     <string name="timer_done">"Terminado"</string>
+    <string name="image_manager_title">Gestionar imágenes</string>
+    <string name="image_manager_this_note">Esta nota</string>
+    <string name="image_manager_orphans">Huérfanas</string>
+    <string name="image_manager_scanning">Analizando notas: %1$d</string>
+    <string name="image_manager_none_note">Ninguna imagen en esta nota.</string>
+    <string name="image_manager_none_orphans">Ninguna imagen huérfana.</string>
+    <string name="image_manager_missing">Archivo no encontrado</string>
+    <string name="image_manager_used_elsewhere">También usada en: %1$s</string>
+    <string name="image_manager_encrypted_warning">%1$d nota(s) cifrada(s) o ilegible(s) no se pudieron analizar: una imagen que usen puede aparecer como huérfana.</string>
+    <string name="image_manager_delete">Borrar</string>
+    <string name="image_manager_delete_one">¿Borrar %1$s?</string>
+    <string name="image_manager_remove_link">El enlace se quita de esta nota (se puede deshacer). Los enlaces de otras notas se quedan.</string>
+    <string name="image_manager_still_used">También se usa en: %1$s</string>
+    <string name="image_manager_permanent">El archivo se borra definitivamente.</string>
+    <string name="image_manager_delete_many">¿Borrar %1$d imagen(es), %2$d KB?</string>
+    <string name="image_manager_delete_checked">Borrar la selección (%1$d)</string>
+    <string name="image_manager_select_all">Marcar todo</string>
+    <string name="image_manager_select_none">Ninguna</string>
+    <string name="image_manager_deleted">%1$d imagen(es) borrada(s)</string>
+    <string name="image_manager_orphans_hint">Imágenes que ninguna nota cita, ni por enlace ni por nombre.</string>
+    <string name="image_manager_menu_note">Gestionar imágenes</string>
+    <string name="image_manager_menu_repo">Imágenes huérfanas</string>
 </resources>

@@ -11,12 +11,15 @@ import android.text.Spannable
 import android.text.Spanned
 import android.text.style.LineBackgroundSpan
 import android.text.style.LineHeightSpan
+import android.text.style.UpdateLayout
 import com.zettelium.app.parser.Attachments
 
 /**
  * Image affichée dans l'éditeur sous une ligne réduite à un lien d'image (réglage
  * `editor_image_preview`) : la dernière ligne couverte reçoit [heightPx] + 2 [gapPx] de plus en
  * bas, et l'image y est dessinée. Le texte n'est pas modifié. [path] : chemin tel qu'écrit.
+ * [UpdateLayout] : sans lui, poser ou retirer le span ne remesure pas les lignes, et l'image
+ * serait dessinée sur le texte voisin jusqu'à la prochaine frappe.
  */
 class EditorImageSpan(
     val path: String,
@@ -24,7 +27,7 @@ class EditorImageSpan(
     val widthPx: Int,
     val heightPx: Int,
     val gapPx: Int,
-) : LineHeightSpan, LineBackgroundSpan {
+) : LineHeightSpan, LineBackgroundSpan, UpdateLayout {
     private val extra get() = heightPx + 2 * gapPx
     private val src = Rect(0, 0, bitmap.width, bitmap.height)
     private val dst = RectF()
