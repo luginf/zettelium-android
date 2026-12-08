@@ -384,4 +384,5 @@
     <string name="image_manager_orphans_hint">Images no note mentions, neither by a link nor by name.</string>
     <string name="image_manager_menu_note">Manage images</string>
     <string name="image_manager_menu_repo">Orphan images</string>
+    <string name="settings_editor_toolbar">"Formatting toolbar in the editor"</string>
 </resources>

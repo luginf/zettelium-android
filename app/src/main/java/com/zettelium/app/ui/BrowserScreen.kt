@@ -638,6 +638,7 @@ fun BrowserScreen(
                     onSelect = onOpenTab,
                     onClose = { tab -> tabsStore.close(tab.documentUri) },
                     onNew = null,
+                    onCloseOthers = { tab -> tabsStore.closeOthers(tab.documentUri) },
                 )
             }
         },

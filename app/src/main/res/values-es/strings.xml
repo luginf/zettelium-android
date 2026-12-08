@@ -384,4 +384,5 @@
     <string name="image_manager_orphans_hint">Imágenes que ninguna nota cita, ni por enlace ni por nombre.</string>
     <string name="image_manager_menu_note">Gestionar imágenes</string>
     <string name="image_manager_menu_repo">Imágenes huérfanas</string>
+    <string name="settings_editor_toolbar">"Barra de formato en el editor"</string>
 </resources>

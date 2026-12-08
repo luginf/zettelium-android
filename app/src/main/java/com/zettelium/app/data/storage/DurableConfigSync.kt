@@ -90,6 +90,7 @@ object DurableConfigSync {
             "note_sort_order" to settings.noteSortOrder.value.name,
             "startup_mode" to settings.startupMode.value,
             "tabs_enabled" to IniConfigStore.yesNo(settings.tabsEnabled.value),
+            "editor_toolbar" to IniConfigStore.yesNo(settings.editorToolbar.value),
             "markup_preference" to settings.markupPreference.value,
             "list_images" to IniConfigStore.yesNo(settings.listImages.value),
             "editor_image_preview" to IniConfigStore.yesNo(settings.editorImagePreview.value),
@@ -205,6 +206,7 @@ object DurableConfigSync {
         IniConfigStore.bool(values["note_sort_favorites_first"])?.let(settings::setNoteSortFavoritesFirst)
         values["startup_mode"]?.let(settings::setStartupMode)
         IniConfigStore.bool(values["tabs_enabled"])?.let(settings::setTabsEnabled)
+        IniConfigStore.bool(values["editor_toolbar"])?.let(settings::setEditorToolbar)
         values["markup_preference"]?.let(settings::setMarkupPreference)
         IniConfigStore.bool(values["list_images"])?.let(settings::setListImages)
         IniConfigStore.bool(values["editor_image_preview"])?.let(settings::setEditorImagePreview)

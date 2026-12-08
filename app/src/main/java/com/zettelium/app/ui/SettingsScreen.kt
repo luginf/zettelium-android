@@ -459,6 +459,15 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 Text(stringResource(R.string.settings_tabs_enabled), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 Switch(checked = tabsEnabled, onCheckedChange = { settings.setTabsEnabled(it) })
             }
+            val editorToolbar by settings.editorToolbar
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                Text(stringResource(R.string.settings_editor_toolbar), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Switch(checked = editorToolbar, onCheckedChange = { settings.setEditorToolbar(it) })
+            }
 
             // --- Aperçu : rendu de la prévisualisation, indépendant de l'éditeur.
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))

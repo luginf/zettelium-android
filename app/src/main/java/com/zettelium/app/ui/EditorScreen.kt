@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -581,7 +582,17 @@ fun EditorScreen(
         val editor = editorRef[0] ?: return
         val editable = editor.editableText ?: return
         val (newText, newStart, newEnd) = result
-        editable.replace(0, editable.length, newText)
+        // Seule la plage modifiée est remplacée : tout le texte relayé faisait sauter l'affichage.
+        val oldLen = editable.length
+        var prefix = 0
+        val maxPrefix = minOf(oldLen, newText.length)
+        while (prefix < maxPrefix && editable[prefix] == newText[prefix]) prefix++
+        var suffix = 0
+        val maxSuffix = maxPrefix - prefix
+        while (suffix < maxSuffix && editable[oldLen - 1 - suffix] == newText[newText.length - 1 - suffix]) suffix++
+        val scrollBefore = editor.scrollY
+        editable.replace(prefix, oldLen - suffix, newText, prefix, newText.length - suffix)
+        editor.scrollTo(editor.scrollX, scrollBefore)
         editor.setSelection(newStart.coerceIn(0, newText.length), newEnd.coerceIn(0, newText.length))
     }
 
@@ -1072,6 +1083,10 @@ fun EditorScreen(
                     onClose = { tab ->
                         if (tab.documentUri == documentUri.toString()) requestLeave { onCloseTab(tab) } else onCloseTab(tab)
                     },
+                    onCloseOthers = { tab ->
+                        if (tab.documentUri == documentUri.toString()) tabsStore.closeOthers(tab.documentUri)
+                        else requestLeave { tabsStore.closeOthers(tab.documentUri); onSwitchTab(tab) }
+                    },
                 )
             }
         },
@@ -1111,7 +1126,7 @@ fun EditorScreen(
                 // recrée un `FlingEditText` neuf sans aucun span — sans cette clé, l'effet ne
                 // se relance pas juste parce qu'on revient en édition (contenu/couleurs
                 // inchangés), et la coloration restait vide jusqu'à la prochaine frappe.
-                LaunchedEffect(state.content, headingColor, commentColor, markupColor, previewMode, markdown, editorImagePreview) {
+                LaunchedEffect(state.content, headingColor, commentColor, markupColor, previewMode, markdown, editorImagePreview, editorLineSpacing) {
                     val snapshot = state.content
                     delay(300)
                     if ((viewModel.state as? EditorState.Loaded)?.content != snapshot) return@LaunchedEffect
@@ -1144,6 +1159,7 @@ fun EditorScreen(
                         maxWidthPx = editor.width - editor.totalPaddingLeft - editor.totalPaddingRight,
                         maxHeightPx = (240 * editor.resources.displayMetrics.density).toInt(),
                         gapPx = (4 * editor.resources.displayMetrics.density).toInt(),
+                        spacing = editorLineSpacing,
                     )
                 }
 
@@ -1242,8 +1258,14 @@ fun EditorScreen(
                 val scaffoldBottomPx = with(density) { padding.calculateBottomPadding().roundToPx() }
                 val extraBottomPx = (settledImeBottomPx - scaffoldBottomPx).coerceAtLeast(0)
 
+                // Barre d'outils : le Column suit le clavier (imePadding) et l'éditeur natif n'ajoute plus de marge basse.
+                val toolbarOn by appSettings.editorToolbar
+                Column(
+                    Modifier.fillMaxSize().padding(padding)
+                        .then(if (toolbarOn) Modifier.consumeWindowInsets(padding).imePadding() else Modifier),
+                ) {
                 AndroidView(
-                    modifier = Modifier.fillMaxSize().padding(padding),
+                    modifier = if (toolbarOn) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxSize(),
                     factory = { ctx ->
                         // Nouvelle vue (ex. retour d'aperçu à l'édition) : `lastNativeStyle`/
                         // `lastImeBottomPx` survivent à la vue précédente, donc `update` croirait
@@ -1262,6 +1284,11 @@ fun EditorScreen(
                             typeface = CustomFonts.typeface(ctx, editorFontFamily)
                             textSize = editorFontSizeSp.toFloat()
                             setBlockCursor(false, textColor, surfaceColor)
+                            // Très gros texte : Android bâtit la mise en page au premier `onPreDraw`, AVANT que
+                            // Compose ait mesuré cette vue (largeur 0, donc des dizaines de milliers de lignes),
+                            // puis la refait à la bonne largeur (ANR de 6 s sur 560 Ko). On donne donc tout de
+                            // suite la largeur de l'écran : la mise en page n'est bâtie qu'une fois.
+                            if (state.content.length > SYNC_SPANS_MAX_CHARS) layout(0, 0, ctx.resources.displayMetrics.widthPixels, 0)
                             setText(state.content)
                             // Styles tout de suite (pas après le debounce de 300 ms de la frappe) : sinon le
                             // texte s'affiche brut un instant à chaque ouverture/changement d'onglet. Limité
@@ -1399,7 +1426,7 @@ fun EditorScreen(
                         // l'inset clavier stabilisé (`extraBottomPx`, voir `settledImeBottomPx`
                         // plus haut) a changé — jamais à chaque frappe.
                         if (nativeStyleChanged || lastImeBottomPx[0] != extraBottomPx) {
-                            editText.setPadding(marginHorizontalPx, marginVerticalPx, marginHorizontalPx, marginVerticalPx + extraBottomPx)
+                            editText.setPadding(marginHorizontalPx, marginVerticalPx, marginHorizontalPx, marginVerticalPx + if (toolbarOn) 0 else extraBottomPx)
                         }
                         // Remonte le curseur au-dessus du clavier quand celui-ci surgit (retour
                         // utilisateur : taper dans la partie basse de l'écran laissait le curseur
@@ -1586,6 +1613,27 @@ fun EditorScreen(
                     // haut ("en mode aperçu, `editorRef[0]` est nul").
                     onRelease = { editorRef[0] = null },
                 )
+                if (toolbarOn) {
+                    val md = appSettings.markdownPreferred
+                    EditorToolbar(
+                        listOf(
+                            "H1" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.toggleHeading(e.text.toString(), e.selectionStart, e.selectionEnd, 1, md)) } },
+                            "H2" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.toggleHeading(e.text.toString(), e.selectionStart, e.selectionEnd, 2, md)) } },
+                            "H3" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.toggleHeading(e.text.toString(), e.selectionStart, e.selectionEnd, 3, md)) } },
+                            "B" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.wrapInline(e.text.toString(), e.selectionStart, e.selectionEnd, "**")) } },
+                            "I" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.toggleItalic(e.text.toString(), e.selectionStart, e.selectionEnd, md)) } },
+                            "U" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.wrapInline(e.text.toString(), e.selectionStart, e.selectionEnd, "__")) } },
+                            "S" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.wrapInline(e.text.toString(), e.selectionStart, e.selectionEnd, if (md) "~~" else "--")) } },
+                            "%" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.toggleComment(e.text.toString(), e.selectionStart, e.selectionEnd, md)) } },
+                            "-" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.toggleLinePrefix(e.text.toString(), e.selectionStart, e.selectionEnd, "- ")) } },
+                            "[ ]" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.toggleLinePrefix(e.text.toString(), e.selectionStart, e.selectionEnd, "- [ ] ")) } },
+                            ">" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.indentListLines(e.text.toString(), e.selectionStart, e.selectionEnd)) } },
+                            "<" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.dedentListLines(e.text.toString(), e.selectionStart, e.selectionEnd)) } },
+                            "@" to { insertAtCursor(java.time.LocalDate.now().toString()) },
+                        ),
+                    )
+                }
+                }
             }
         }
     }

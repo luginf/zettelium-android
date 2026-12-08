@@ -1,8 +1,12 @@
 package com.zettelium.app.ui
 
 import android.text.Editable
+import android.text.TextUtils
 import android.text.Spannable
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.text.style.ForegroundColorSpan
+import android.text.style.ReplacementSpan
 import android.text.style.RelativeSizeSpan
 import com.zettelium.app.parser.Txt2TagsRegexes
 import com.zettelium.app.parser.isCommentLine
@@ -131,6 +135,23 @@ fun computeSyntaxSpans(
     return spans
 }
 
+/** Tabulation visible : le pas de tabulation d'Android (20 px) est invisible en gros corps ; flèche sur 4 espaces. */
+class TabArrowSpan : ReplacementSpan() {
+    override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int =
+        (4 * paint.measureText(" ")).toInt()
+
+    override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+        val width = 4 * paint.measureText(" ")
+        val arrowWidth = paint.measureText("\u2192")
+        val color = paint.color
+        paint.color = (color and 0x00FFFFFF) or (0x80 shl 24)
+        canvas.drawText("\u2192", x + (width - arrowWidth) / 2, y.toFloat(), paint)
+        paint.color = color
+    }
+}
+
+private const val MAX_TAB_SPANS = 3000
+
 fun applySyntaxSpansToEditable(editable: Editable, spans: List<SyntaxSpanData>) {
     // Retire TOUT `ForegroundColorSpan`/`RelativeSizeSpan` (pas seulement nos propres
     // sous-classes `SyntaxXxxSpan`) avant de réappliquer : l'éditeur ne doit jamais porter
@@ -161,5 +182,12 @@ fun applySyntaxSpansToEditable(editable: Editable, spans: List<SyntaxSpanData>) 
             }
             if (proportion != 1.0f) editable.setSpan(SyntaxSizeSpan(proportion), s, e, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
+    }
+    editable.getSpans(0, editable.length, TabArrowSpan::class.java).forEach { editable.removeSpan(it) }
+    var tab = TextUtils.indexOf(editable, '\t')
+    var count = 0
+    while (tab >= 0 && count++ < MAX_TAB_SPANS) {
+        editable.setSpan(TabArrowSpan(), tab, tab + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        tab = TextUtils.indexOf(editable, '\t', tab + 1)
     }
 }

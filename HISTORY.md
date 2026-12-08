@@ -2952,3 +2952,12 @@ Non essayé sur appareil : réparation des backlinks, lecture du `.ini`/état à
 - Effacement définitif, après confirmation. Détection volontairement prudente (`Attachments.mentionedImageNames` : un nom d'image cité n'importe où, même sans lien ou après une espace, compte comme utilisé). Fichiers réels analysés (pas l'index), `backups/` et `plugins/` ignorés. Notes chiffrées ou illisibles comptées, avertissement affiché.
 - Correctif d'images décalées dans l'éditeur : Android, `EditorImageSpan` implémente `UpdateLayout` (sinon les lignes ne sont pas remesurées à la pose du span) ; desktop, l'overlay attend que le layout porte tous les `ParagraphStyle`.
 - Vérifié : desktop sous xvfb (dialogue, effacement d'une image, orphelines, cases, confirmation) ; web par CDP sur un dépôt OPFS ; Android : compilé et testé, pas essayé sur téléphone.
+
+
+## Round - Tabulations, barre d'outils, menu d'onglet (2026-12-08)
+
+- Tabulations : `TabArrowSpan` (`SyntaxHighlighting.kt`) dessine une flèche grise sur 4 espaces, 3000 spans au plus par note.
+- Réglage `editor_toolbar` (non par défaut) : `EditorToolbar.kt` au-dessus du clavier ; le Column suit l'IME (`imePadding`) et l'éditeur natif n'ajoute plus de marge basse dans ce mode.
+- `applyFormatting` ne remplace plus que la plage modifiée (préfixe/suffixe communs) et rétablit `scrollY` : le texte ne saute plus. Vérifié par Alan sur téléphone.
+- Appui long sur un onglet : "Fermer tous les autres onglets" (éditeur et navigateur).
+- Démarrage avec une note de 500 Ko active : `layout(0, 0, largeur écran, 0)` avant `setText` évite le double calcul de `DynamicLayout` (6 s vers 1,3 s). Image sous son lien : espace compensé par l'interligne, ancrage sur la ligne de base.

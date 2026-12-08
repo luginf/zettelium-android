@@ -384,4 +384,5 @@
     <string name="image_manager_orphans_hint">Bilder, die keine Notiz nennt, weder per Link noch per Name.</string>
     <string name="image_manager_menu_note">Bilder verwalten</string>
     <string name="image_manager_menu_repo">Verwaiste Bilder</string>
+    <string name="settings_editor_toolbar">"Formatierungsleiste im Editor"</string>
 </resources>

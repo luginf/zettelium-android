@@ -290,8 +290,9 @@ class FlingEditText(context: Context) : EditText(context) {
         val lx = x - totalPaddingLeft + scrollX
         val ly = y - totalPaddingTop + scrollY
         return text.getSpans(0, text.length, EditorImageSpan::class.java).firstOrNull { span ->
-            val bottom = layout.getLineBottom(layout.getLineForOffset((text.getSpanEnd(span) - 1).coerceAtLeast(0)))
-            lx in 0f..span.widthPx.toFloat() && ly in (bottom - span.heightPx - span.gapPx).toFloat()..(bottom - span.gapPx).toFloat()
+            val line = layout.getLineForOffset((text.getSpanEnd(span) - 1).coerceAtLeast(0))
+            val top = layout.getLineBaseline(line) + paint.descent() + span.gapPx
+            lx in 0f..span.widthPx.toFloat() && ly in top..(top + span.heightPx)
         }
     }
 

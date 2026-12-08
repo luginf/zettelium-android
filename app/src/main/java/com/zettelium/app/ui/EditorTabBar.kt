@@ -1,7 +1,9 @@
 package com.zettelium.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,12 +21,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -36,7 +43,8 @@ import androidx.compose.ui.unit.dp
 import com.zettelium.app.R
 import com.zettelium.app.data.storage.OpenTabsStore
 
-/** Bande d'onglets en bas de l'éditeur (masquée par l'appelant quand le clavier est ouvert). */
+/** Bande d'onglets en bas de l'éditeur (masquée par l'appelant quand le clavier est ouvert). Appui long : menu « fermer les autres onglets ». */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun EditorTabBar(
     tabs: List<OpenTabsStore.Tab>,
@@ -45,6 +53,7 @@ fun EditorTabBar(
     onClose: (OpenTabsStore.Tab) -> Unit,
     onNew: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onCloseOthers: ((OpenTabsStore.Tab) -> Unit)? = null,
 ) {
     val scroll = rememberScrollState()
     LaunchedEffect(activeUri, tabs.size) {
@@ -61,14 +70,26 @@ fun EditorTabBar(
     ) {
         tabs.forEach { tab ->
             val active = tab.documentUri == activeUri
+            var menuOpen by remember { mutableStateOf(false) }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .height(36.dp)
                     .background(if (active) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
-                    .clickable { if (!active) onSelect(tab) }
+                    .combinedClickable(
+                        onClick = { if (!active) onSelect(tab) },
+                        onLongClick = if (onCloseOthers != null && tabs.size > 1) ({ menuOpen = true }) else null,
+                    )
                     .padding(start = 12.dp),
             ) {
+                if (onCloseOthers != null) {
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.editor_tab_close_others)) },
+                            onClick = { menuOpen = false; onCloseOthers(tab) },
+                        )
+                    }
+                }
                 Text(
                     tab.documentName,
                     style = MaterialTheme.typography.labelLarge,

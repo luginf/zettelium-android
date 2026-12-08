@@ -451,6 +451,16 @@ class AppSettings private constructor(context: Context) {
         scheduleDurableExport()
     }
 
+    /** Barre de mise en forme au-dessus du clavier, dans l'éditeur. */
+    var editorToolbar = mutableStateOf(prefs.getBoolean(KEY_EDITOR_TOOLBAR, false))
+        private set
+
+    fun setEditorToolbar(enabled: Boolean) {
+        editorToolbar.value = enabled
+        prefs.edit().putBoolean(KEY_EDITOR_TOOLBAR, enabled).apply()
+        scheduleDurableExport()
+    }
+
     /** Aperçu : titre de la note liée devant un lien Zettelkasten. */
     var previewLinkTitles = mutableStateOf(prefs.getBoolean(KEY_PREVIEW_LINK_TITLES, true))
         private set
@@ -684,6 +694,7 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_AUTOSAVE = "autosave_enabled"
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on_enabled"
         private const val KEY_TABS_ENABLED = "tabs_enabled"
+        private const val KEY_EDITOR_TOOLBAR = "editor_toolbar"
         private const val KEY_ID_PATTERN = "id_pattern"
         private const val KEY_ID_GENERATION_FORMAT = "id_generation_format"
         private const val KEY_SORT_ORDER = "note_sort_order"
