@@ -100,6 +100,8 @@
     <string name="editor_search_next_desc">"Nächster Treffer"</string>
     <string name="editor_search_match_count">"%1$d/%2$d"</string>
     <string name="editor_toc_empty">"Dieses Dokument hat keine Überschriften."</string>
+    <string name="editor_toc_pin">"Rechts anheften"</string>
+    <string name="editor_toc_unpin">"Inhaltsverzeichnis lösen"</string>
     <string name="editor_create_backup">"Sicherung erstellen"</string>
     <string name="editor_backup_created">"Sicherung erstellt: %1$s"</string>
     <string name="editor_backup_failed">"Sicherung fehlgeschlagen."</string>
@@ -266,7 +268,7 @@
     <string name="scheme_tab_light">"Hell"</string>
     <string name="scheme_save">"Speichern"</string>
     <string name="settings_id_pattern_label">"Muster zur ID-Erkennung (Regex)"</string>
-    <string name="settings_id_pattern_help">"Wird zuerst im Dateinamen, dann im Inhalt gesucht. Standard: id20260702x143012 oder ein 14-stelliger Zeitstempel (20260702143012). Nutzen deine Notizen ein anderes ID-Format (z. B. id20260702x143012, erzeugt mit id%Y%M%Dx%h%m%s), passe das Muster hier an, sonst finden Backlinks und Linkreparatur deine IDs nicht."</string>
+    <string name="settings_id_pattern_help">"Wird zuerst im Dateinamen, dann im Inhalt gesucht. Standard: id20260702x143012. Nutzen deine Notizen ein anderes ID-Format (z. B. id20260702x143012, erzeugt mit id%Y%M%Dx%h%m%s), passe das Muster hier an, sonst finden Backlinks und Linkreparatur deine IDs nicht."</string>
     <string name="settings_id_pattern_invalid">"Ungültiges Regex-Muster. Vorerst wird das Standardmuster (%1$s) verwendet."</string>
     <string name="settings_id_generation_format_label">"Format für neue IDs"</string>
     <string name="settings_id_generation_format_help">"Wird von \"ID einfügen\" im Editor verwendet. Platzhalter: %1$s = Jahr, %2$s = Monat, %3$s = Tag, %4$s = Stunde, %5$s = Minute, %6$s = Sekunde; alle anderen Zeichen werden unverändert übernommen."</string>
@@ -385,4 +387,12 @@
     <string name="image_manager_menu_note">Bilder verwalten</string>
     <string name="image_manager_menu_repo">Verwaiste Bilder</string>
     <string name="settings_editor_toolbar">"Formatierungsleiste im Editor"</string>
+    <string name="graph_title">"Linkgraph"</string>
+    <string name="graph_back">"Zurück"</string>
+    <string name="graph_mode_graph">"Graph"</string>
+    <string name="graph_mode_tree">"Baum"</string>
+    <string name="graph_depth">"Tiefe"</string>
+    <string name="graph_unindexed">"Diese Notiz ist noch nicht indexiert. Aktualisiere das Repository."</string>
+    <string name="graph_no_links">"Diese Notiz hat keine ein- oder ausgehenden Links."</string>
+    <string name="editor_open_graph">"Linkgraph"</string>
 </resources>

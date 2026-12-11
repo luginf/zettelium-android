@@ -100,6 +100,8 @@
     <string name="editor_search_next_desc">"Correspondance suivante"</string>
     <string name="editor_search_match_count">"%1$d/%2$d"</string>
     <string name="editor_toc_empty">"Ce document n\'a pas de titres."</string>
+    <string name="editor_toc_pin">"Épingler à droite"</string>
+    <string name="editor_toc_unpin">"Détacher la table des matières"</string>
     <string name="editor_create_backup">"Créer une sauvegarde"</string>
     <string name="editor_backup_created">"Sauvegarde créée : %1$s"</string>
     <string name="editor_backup_failed">"Échec de la sauvegarde."</string>
@@ -266,7 +268,7 @@
     <string name="scheme_tab_light">"Clair"</string>
     <string name="scheme_save">"Enregistrer"</string>
     <string name="settings_id_pattern_label">"Motif de détection d\'ID (regex)"</string>
-    <string name="settings_id_pattern_help">"Cherché d\'abord dans le nom de fichier, puis dans le contenu. Par défaut : id20260702x143012 ou un horodatage à 14 chiffres (20260702143012). Si vos notes utilisent un autre format d\'ID (ex. id20260702x143012 généré par id%Y%M%Dx%h%m%s), adaptez le motif ici — sinon les backlinks et la réparation de liens ne trouveront pas vos ID existants."</string>
+    <string name="settings_id_pattern_help">"Cherché d\'abord dans le nom de fichier, puis dans le contenu. Par défaut : id20260702x143012. Si vos notes utilisent un autre format d\'ID (ex. id20260702x143012 généré par id%Y%M%Dx%h%m%s), adaptez le motif ici — sinon les backlinks et la réparation de liens ne trouveront pas vos ID existants."</string>
     <string name="settings_id_pattern_invalid">"Motif regex invalide — le motif par défaut (%1$s) est utilisé en attendant."</string>
     <string name="settings_id_generation_format_label">"Format de génération d\'un nouvel ID"</string>
     <string name="settings_id_generation_format_help">"Utilisé par \"Insérer un ID\" dans l\'éditeur. Tokens : %1$s = année, %2$s = mois, %3$s = jour, %4$s = heure, %5$s = minute, %6$s = seconde ; tout autre caractère est recopié tel quel."</string>
@@ -385,4 +387,12 @@
     <string name="image_manager_menu_note">Gérer les images</string>
     <string name="image_manager_menu_repo">Images orphelines</string>
     <string name="settings_editor_toolbar">"Barre d\'outils de mise en forme dans l\'éditeur"</string>
+    <string name="graph_title">"Graphe des liens"</string>
+    <string name="graph_back">"Retour"</string>
+    <string name="graph_mode_graph">"Graphe"</string>
+    <string name="graph_mode_tree">"Arbre"</string>
+    <string name="graph_depth">"Profondeur"</string>
+    <string name="graph_unindexed">"Cette note n\'est pas encore indexée. Actualisez le dépôt."</string>
+    <string name="graph_no_links">"Cette note n\'a aucun lien entrant ou sortant."</string>
+    <string name="editor_open_graph">"Graphe des liens"</string>
 </resources>

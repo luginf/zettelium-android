@@ -87,3 +87,7 @@ l'historique de conversation. Répartition entre les trois fichiers :
 ## Langues (2026-11-28)
 
 Interface en FR, EN, ES, DE (traductions ES/DE non relues par un natif). Chaînes : `res/values{,-en,-es,-de}/strings.xml` et `AppLanguage`. Glossaire commun : CLAUDE.md de zettelium-desktop.
+
+## TOC épinglée (2026-12-11)
+
+Épingle dans la feuille TOC : panneau `PinnedTocPanel` à droite (édition et aperçu), 40 % de la largeur, borné 140-220dp. Réglage `toc_pinned` (même clé que desktop). Une fois épinglée, le bouton TOC masque/réaffiche (`tocHidden`, non persisté). Section en cours surlignée ; un titre choisi monte en haut de la vue ; un clavier fermé le reste. Installé et validé sur téléphone le 2026-12-11.

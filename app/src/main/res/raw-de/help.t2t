@@ -16,6 +16,7 @@ Ein **Repository** ist ein Ordner auf deinem Datenträger. Jede **Notiz** ist ei
 - Langes Drücken in den Text: Überschriften, fett, kursiv, Listen, Einrückung, Datum, Berechnung, Rechtschreibprüfung.
 - Menü ⋮: rückgängig, wiederholen, suchen, Zettelkasten (ID und Links), Bild, Plugins, Wartung (umbenennen, Sicherungen, Favorit, Verschlüsselung), Bildschirm an, Einstellungen, Hilfe.
 - Einstellungen, "Bevorzugtes Markup": mit Markdown schreibt das Menü beim langen Drücken ``# Titel``, ``*kursiv*``, ``~~durchgestrichen~~`` und ``<!-- Kommentar -->``. Die Vorschau folgt derselben Wahl: mit Markdown werden txt2tags-Zeichen (``= Titel =``, ``//``, ``--``, ``%``) nicht mehr ausgewertet.
+- Inhaltsverzeichnis (Symbol oben): Die Stecknadel heftet es rechts neben der Notiz an; dasselbe Symbol blendet es aus oder ein.
 
 = Syntax =
 

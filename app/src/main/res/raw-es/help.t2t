@@ -16,6 +16,7 @@ Un **repositorio** es una carpeta de tu disco. Cada **nota** es un archivo de te
 - Pulsación larga en el texto: títulos, negrita, cursiva, listas, sangría, fecha, cálculo, corrector.
 - Menú ⋮: deshacer, rehacer, buscar, Zettelkasten (ID y enlaces), imagen, complementos, Mantenimiento (renombrar, copias de seguridad, favorito, cifrado), pantalla encendida, ajustes, ayuda.
 - Ajustes, "Marcado preferido": con Markdown, el menú de pulsación larga escribe ``# título``, ``*cursiva*``, ``~~tachado~~`` y ``<!-- comentario -->``. La vista previa sigue la misma elección: con Markdown, las marcas txt2tags (``= título =``, ``//``, ``--``, ``%``) ya no se interpretan.
+- Índice (icono de arriba): la chincheta lo fija a la derecha de la nota; el mismo icono lo oculta o lo muestra.
 
 = Sintaxis =
 

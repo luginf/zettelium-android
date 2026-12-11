@@ -25,6 +25,7 @@ import com.zettelium.app.data.storage.OpenTabsStore
 import com.zettelium.app.data.storage.PendingDeepLink
 import com.zettelium.app.ui.BrowserScreen
 import com.zettelium.app.ui.EditorScreen
+import com.zettelium.app.ui.GraphScreen
 import com.zettelium.app.ui.EditorThemesScreen
 import com.zettelium.app.ui.RepositoryPickerScreen
 import com.zettelium.app.ui.SearchMode
@@ -36,6 +37,7 @@ private object Routes {
     const val SETTINGS = "settings"
     const val HELP = "help"
     const val EDITOR_THEMES = "editorThemes"
+    const val GRAPH = "graph/{repositoryId}/{documentUri}"
     // `newNote` en paramètre de requête optionnel : non nul (true) seulement en arrivant du
     // raccourci d'application "Nouvelle note" (voir `NoteShortcuts`/`MainActivity`) — ouvre
     // le dialogue de nouvelle note dès l'affichage de l'écran.
@@ -66,6 +68,8 @@ private object Routes {
         }
         return if (params.isEmpty()) base else "$base?${params.joinToString("&")}"
     }
+    fun graph(repositoryId: Long, documentUri: Uri): String =
+        "graph/$repositoryId/${Uri.encode(documentUri.toString())}"
     fun editor(repositoryId: Long, documentUri: Uri, documentName: String, searchQuery: String? = null): String {
         val base = "editor/$repositoryId/${Uri.encode(documentUri.toString())}/${Uri.encode(documentName)}"
         return if (searchQuery.isNullOrEmpty()) base else "$base?searchQuery=${Uri.encode(searchQuery)}"
@@ -250,6 +254,24 @@ fun AppNavigation(
                 initialQuery = initialQuery,
             )
         }
+        composable(Routes.GRAPH) { backStackEntry ->
+            val args = backStackEntry.arguments ?: return@composable
+            val repositoryId = args.getString("repositoryId")?.toLongOrNull() ?: return@composable
+            val documentUri = args.getString("documentUri") ?: return@composable
+            GraphScreen(
+                repositoryId = repositoryId,
+                centerDocumentUri = documentUri,
+                application = application,
+                // Ouvrir une note depuis le graphe remplace l'éditeur courant (jamais deux
+                // éditeurs empilés) : on retire d'abord le graphe, puis on affiche l'onglet.
+                onOpenNote = { openedUri, openedName ->
+                    val tab = OpenTabsStore.Tab(repositoryId, openedUri.toString(), openedName)
+                    tabsStore.open(tab)
+                    showTab(tab)
+                },
+                onBack = { navController.popBackStack() },
+            )
+        }
         composable(
             Routes.EDITOR,
             arguments = listOf(navArgument("searchQuery") { type = NavType.StringType; nullable = true; defaultValue = null }),
@@ -305,6 +327,8 @@ fun AppNavigation(
                 // simple empilement : "retour" depuis Réglages ramène à la note ouverte.
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onOpenHelp = { navController.navigate(Routes.HELP) },
+                // Graphe local des liens autour de la note ouverte (menu Zettelkasten).
+                onOpenGraph = { navController.navigate(Routes.graph(repositoryId, documentUri)) },
                 // `#tag` cliqué dans l'aperçu (demande explicite) : ouvre la recherche en mode
                 // #Tag pré-remplie avec ce tag, scopée à CE dépôt par défaut (comme les autres
                 // points d'entrée de recherche depuis un dépôt — l'utilisateur peut basculer

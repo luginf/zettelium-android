@@ -4,8 +4,15 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 
+/** Arête brute pour le graphe : note source (URI) et ID visé. */
+data class LinkEdgeRow(val fromDocumentUri: String, val toZkId: String)
+
 @Dao
 interface LinkDao {
+    /** Tous les liens distincts d'un dépôt - alimente `NoteGraph.build` (écran Graphe). */
+    @Query("SELECT DISTINCT fromDocumentUri, toZkId FROM links WHERE repositoryId = :repositoryId")
+    suspend fun edgesForRepository(repositoryId: Long): List<LinkEdgeRow>
+
     @Insert
     suspend fun insertLink(link: Link)
 

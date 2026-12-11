@@ -29,12 +29,12 @@ class ZettelkastenLinksTest {
 
     @Test
     fun `extractId prefers the filename over the content`() {
-        assertEquals("20260702143012", ZettelkastenLinks.extractId("20260702143012 note.txt", "no id here"))
+        assertEquals("id20260702x143012", ZettelkastenLinks.extractId("id20260702x143012 note.txt", "no id here"))
     }
 
     @Test
     fun `extractId falls back to content when filename has no id`() {
-        assertEquals("20260702143012", ZettelkastenLinks.extractId("note.txt", "some text 20260702143012 more text"))
+        assertEquals("id20260702x143012", ZettelkastenLinks.extractId("note.txt", "some text id20260702x143012 more text"))
     }
 
     @Test
@@ -113,9 +113,9 @@ class ZettelkastenLinksTest {
 
     @Test
     fun `findBodyIdOccurrence finds the id in the body, skipping the one referenced by a link`() {
-        val content = "Voir [[Autre note.txt|20260101000000]]. Mon id : 20260702143012 ici."
+        val content = "Voir [[Autre note.txt|20260101000000]]. Mon id : id20260702x143012 ici."
         val range = ZettelkastenLinks.findBodyIdOccurrence(content, ZettelkastenLinks.DEFAULT_ID_REGEX)
-        assertEquals("20260702143012", range?.let { content.substring(it) })
+        assertEquals("id20260702x143012", range?.let { content.substring(it) })
     }
 
     @Test
@@ -184,8 +184,10 @@ class ZettelkastenLinksTest {
     }
 
     @Test
-    fun `default pattern accepts both id formats in a filename`() {
+    fun `default pattern accepts the id format in a filename but not a bare 14-digit timestamp`() {
         assertEquals("id20261003x142706", ZettelkastenLinks.extractId("id20261003x142706 note.txt", ""))
-        assertEquals("20260702143012", ZettelkastenLinks.extractId("20260702143012 note.txt", ""))
+        assertEquals(null, ZettelkastenLinks.extractId("20260702143012 note.txt", ""))
+        // Un horodatage nu reste utilisable en réglant explicitement le motif.
+        assertEquals("20260702143012", ZettelkastenLinks.extractId("20260702143012 note.txt", "", Regex("\\d{14}")))
     }
 }

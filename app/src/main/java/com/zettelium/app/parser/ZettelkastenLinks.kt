@@ -15,8 +15,8 @@ import java.util.Date
  * extension.
  */
 object ZettelkastenLinks {
-    /** Format d'ID par défaut : horodatage à 14 chiffres, ex. `20260702143012`. */
-    val DEFAULT_ID_REGEX = Regex("id\\d{8}x\\d{6}|\\d{14}")
+    /** Format d'ID par défaut : `id` + date + `x` + heure, ex. `id20260702x143012` (voir [DEFAULT_ID_FORMAT]). */
+    val DEFAULT_ID_REGEX = Regex("id\\d{8}x\\d{6}")
 
     /** Format de génération par défaut (voir [generateId]) — correspond exactement à [DEFAULT_ID_REGEX]. */
     const val DEFAULT_ID_FORMAT = "id%Y%M%Dx%h%m%s"

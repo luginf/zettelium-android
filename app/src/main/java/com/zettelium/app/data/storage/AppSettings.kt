@@ -461,6 +461,19 @@ class AppSettings private constructor(context: Context) {
         scheduleDurableExport()
     }
 
+    /** Table des matières épinglée à droite de la note. */
+    var tocPinned = mutableStateOf(prefs.getBoolean(KEY_TOC_PINNED, false))
+        private set
+
+    fun setTocPinned(enabled: Boolean) {
+        tocPinned.value = enabled
+        prefs.edit().putBoolean(KEY_TOC_PINNED, enabled).apply()
+        scheduleDurableExport()
+    }
+
+    /** Table épinglée masquée par le bouton TOC (non persisté). */
+    val tocHidden = mutableStateOf(false)
+
     /** Aperçu : titre de la note liée devant un lien Zettelkasten. */
     var previewLinkTitles = mutableStateOf(prefs.getBoolean(KEY_PREVIEW_LINK_TITLES, true))
         private set
@@ -695,6 +708,7 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on_enabled"
         private const val KEY_TABS_ENABLED = "tabs_enabled"
         private const val KEY_EDITOR_TOOLBAR = "editor_toolbar"
+        private const val KEY_TOC_PINNED = "toc_pinned"
         private const val KEY_ID_PATTERN = "id_pattern"
         private const val KEY_ID_GENERATION_FORMAT = "id_generation_format"
         private const val KEY_SORT_ORDER = "note_sort_order"

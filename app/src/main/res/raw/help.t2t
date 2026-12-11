@@ -16,6 +16,7 @@ Un **dépôt** est un dossier de votre disque. Chaque **note** est un fichier te
 - Appui long sur le texte : titres, gras, italique, listes, indentation, date, calcul, correcteur.
 - Menu ⋮ : annuler, rétablir, rechercher, Zettelkasten (ID et liens), image, greffons, Maintenance (renommer, sauvegardes, favori, chiffrement), écran allumé, réglages, aide.
 - Réglages, "Balisage préféré" : en Markdown, le menu d'appui long écrit ``# titre``, ``*italique*``, ``~~barré~~`` et ``<!-- commentaire -->``. L'aperçu suit le même choix : en Markdown, les marques txt2tags (``= titre =``, ``//``, ``--``, ``%``) ne sont plus interprétées.
+- Table des matières (icône en haut) : l'épingle la fixe à droite de la note ; la même icône la masque ou la réaffiche.
 
 = Syntaxe =
 

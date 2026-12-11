@@ -1,5 +1,12 @@
 package com.zettelium.app.ui
 
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.ViewCompat
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import com.zettelium.app.data.storage.ImageFiles
 import com.zettelium.app.parser.Attachments
 import com.zettelium.app.ui.theme.dynamicColorsActive
@@ -41,6 +48,7 @@ import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
@@ -198,6 +206,8 @@ fun EditorScreen(
     onCloseTab: (OpenTabsStore.Tab) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenHelp: () -> Unit,
+    // Graphe local des liens autour de cette note (menu Zettelkasten).
+    onOpenGraph: () -> Unit = {},
     // `#tag` cliqué dans l'aperçu (demande explicite) — voir `PreviewContent.onOpenTag`.
     onOpenTagSearch: (String) -> Unit,
     // Non nul quand on arrive ici depuis un résultat de recherche de CONTENU
@@ -269,6 +279,12 @@ fun EditorScreen(
     var pendingLeaveAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showToc by remember { mutableStateOf(false) }
     var showBackupRestore by remember { mutableStateOf(false) }
+    // TOC épinglée : [tocCursor] suit le curseur pour surligner la section en cours.
+    val tocPinned by appSettings.tocPinned
+    var tocHidden by appSettings.tocHidden
+    val tocPanelShown = tocPinned && !tocHidden
+    val tocPanelWidth = (LocalConfiguration.current.screenWidthDp * 0.4f).coerceIn(140f, 220f).dp
+    var tocCursor by remember { mutableIntStateOf(0) }
     var availableBackups by remember { mutableStateOf<List<NoteFile>>(emptyList()) }
     var showPluginRun by remember { mutableStateOf(false) }
     var tagPickerTags by remember { mutableStateOf<List<Pair<String, Int>>?>(null) }
@@ -596,11 +612,8 @@ fun EditorScreen(
         editor.setSelection(newStart.coerceIn(0, newText.length), newEnd.coerceIn(0, newText.length))
     }
 
-    // Navigation depuis la table des matières : en édition, déplace le curseur au début de la
-    // ligne de titre (`EditText.setSelection` fait défiler tout seul jusqu'à la rendre visible,
-    // `FlingEditText` gère son propre scrollY comme un widget natif — pas de calcul manuel
-    // nécessaire, voir SKILLS.md). En aperçu, fait défiler la LazyColumn jusqu'au bloc `Heading`
-    // correspondant (`headingBlockIndices`, même ordre que les entrées de TOC par construction).
+    // Navigation depuis la table des matières : curseur et titre en haut de la vue (édition),
+    // ou défilement jusqu'au bloc `Heading` correspondant (aperçu).
     fun navigateToToc(index: Int) {
         showToc = false
         val entry = tocEntries.getOrNull(index) ?: return
@@ -610,15 +623,31 @@ fun EditorScreen(
         } else {
             val editor = editorRef[0] ?: return
             val target = entry.charOffset.coerceIn(0, editor.text?.length ?: 0)
+            // Depuis la table épinglée, un clavier fermé le reste.
+            if (tocPanelShown && ViewCompat.getRootWindowInsets(editor)?.isVisible(WindowInsetsCompat.Type.ime()) != true) {
+                editor.suppressIme()
+            }
             editor.requestFocus()
             editor.setSelection(target)
-            // `setSelection` seul ne fait PAS défiler la vue jusqu'à la rendre visible :
-            // `FlingEditText` gère son propre scrollY (pas de `ScrollView` englobant, voir
-            // CLAUDE.md), et rien n'appelait `bringPointIntoView` ici — retour utilisateur
-            // réel : cliquer une entrée de la table des matières ne bougeait rien à l'écran
-            // tant qu'on n'avait pas retouché l'écran une seconde fois. `post` : après que la
-            // nouvelle sélection a été prise en compte par la disposition.
-            editor.post { editor.bringPointIntoView(target) }
+            // Titre en haut de la vue (dans la limite du défilement).
+            editor.post {
+                val layout = editor.layout ?: return@post
+                val visible = editor.height - editor.totalPaddingTop - editor.totalPaddingBottom
+                val max = (layout.height - visible).coerceAtLeast(0)
+                editor.scrollTo(editor.scrollX, layout.getLineTop(layout.getLineForOffset(target)).coerceAtMost(max))
+            }
+        }
+    }
+
+    // Index du titre de la section en cours.
+    val currentTocIndex: () -> Int = remember(tocEntries, headingBlockIndices, previewMode) {
+        {
+            if (previewMode) {
+                val first = previewListState.firstVisibleItemIndex
+                headingBlockIndices.indexOfLast { it <= first }.coerceAtMost(tocEntries.lastIndex)
+            } else {
+                tocEntries.indexOfLast { it.charOffset <= tocCursor }
+            }
         }
     }
 
@@ -633,7 +662,7 @@ fun EditorScreen(
                     val editor = editorRef[0] ?: return@goToId
                     editor.requestFocus()
                     editor.setSelection(result.start, result.end)
-                    // Voir le même correctif/la même explication dans `navigateToToc`.
+                    // `setSelection` seul ne fait pas défiler la vue.
                     editor.post { editor.bringPointIntoView(result.start) }
                 }
                 EditorViewModel.GoToIdResult.NotInBody -> {
@@ -653,7 +682,7 @@ fun EditorScreen(
     // (`setHighlightColor`) — `jumpToMatch` se contente donc de déplacer la
     // sélection sur la correspondance courante. Correction : `EditText.setSelection`
     // ne fait PAS défiler tout seul jusqu'à la rendre visible (affirmation erronée
-    // de ce commentaire jusqu'ici — bug réel rapporté, voir `navigateToToc`) ; un
+    // de ce commentaire jusqu'ici — bug réel rapporté) ; un
     // `bringPointIntoView` explicite est nécessaire.
 
     fun currentEditorText(): String =
@@ -757,8 +786,8 @@ fun EditorScreen(
                     }
                     if (loaded != null) {
                         IconButton(
-                            enabled = tocEntries.isNotEmpty(),
-                            onClick = { showToc = true },
+                            enabled = tocPinned || tocEntries.isNotEmpty(),
+                            onClick = { if (tocPinned) tocHidden = !tocHidden else showToc = true },
                         ) {
                             Icon(Icons.AutoMirrored.Filled.Toc, contentDescription = stringResource(R.string.editor_toc_desc))
                         }
@@ -984,6 +1013,14 @@ fun EditorScreen(
                                         openSearch()
                                     },
                                 )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.editor_open_graph)) },
+                                    leadingIcon = { Icon(Icons.Filled.Hub, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onOpenGraph()
+                                    },
+                                )
                                 if (!previewMode) {
                                     SubMenuEntry(R.string.settings_zettelkasten_header, Icons.Filled.Numbers) { overflowPage = "zettelkasten" }
                                     DropdownMenuItem(
@@ -1126,7 +1163,7 @@ fun EditorScreen(
                 // recrée un `FlingEditText` neuf sans aucun span — sans cette clé, l'effet ne
                 // se relance pas juste parce qu'on revient en édition (contenu/couleurs
                 // inchangés), et la coloration restait vide jusqu'à la prochaine frappe.
-                LaunchedEffect(state.content, headingColor, commentColor, markupColor, previewMode, markdown, editorImagePreview, editorLineSpacing) {
+                LaunchedEffect(state.content, headingColor, commentColor, markupColor, previewMode, markdown, editorImagePreview, editorLineSpacing, tocPanelShown) {
                     val snapshot = state.content
                     delay(300)
                     if ((viewModel.state as? EditorState.Loaded)?.content != snapshot) return@LaunchedEffect
@@ -1191,6 +1228,16 @@ fun EditorScreen(
                             tableBorder = Color(commentColor),
                         )
                     }
+                    // `imePadding()` : contrairement à l'éditeur (`AndroidView` natif, calcul
+                    // manuel de l'inset IME, voir plus bas), l'aperçu est du Compose pur — le
+                    // modifier dédié suffit (même technique que `SettingsScreen`, round 10bis).
+                    // Nécessaire car le clavier virtuel peut rester ouvert en basculant de
+                    // l'édition vers l'aperçu (le focus du champ précédent n'est pas
+                    // explicitement retiré) et cachait alors le bas du texte sans qu'aucun
+                    // padding ne compense, contrairement au Scaffold qui ne redimensionne que
+                    // pour les barres système, jamais pour l'IME.
+                    Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
                     PreviewContent(
                         blocks,
                         theme = previewTheme,
@@ -1213,20 +1260,22 @@ fun EditorScreen(
                         onOpenTag = { tag -> requestLeave { onOpenTagSearch(tag) } },
                         onLongPressZkLink = if (tabsEnabled) { zkId -> pendingLinkChoice = zkId } else null,
                         linkTitles = linkTitles,
-                        // `imePadding()` : contrairement à l'éditeur (`AndroidView` natif, calcul
-                        // manuel de l'inset IME, voir plus bas), l'aperçu est du Compose pur — le
-                        // modifier dédié suffit (même technique que `SettingsScreen`, round 10bis).
-                        // Nécessaire car le clavier virtuel peut rester ouvert en basculant de
-                        // l'édition vers l'aperçu (le focus du champ précédent n'est pas
-                        // explicitement retiré) et cachait alors le bas du texte sans qu'aucun
-                        // padding ne compense, contrairement au Scaffold qui ne redimensionne que
-                        // pour les barres système, jamais pour l'IME.
-                        modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
+                        modifier = Modifier.fillMaxSize(),
                         listState = previewListState,
                         resolvedImages = resolvedImages,
                         checklistIndices = checklistIndices,
                         onToggleChecklistItem = { index -> viewModel.toggleChecklistItem(index) },
                     )
+                    }
+                    if (tocPanelShown) {
+                        PinnedTocPanel(
+                            tocEntries, currentTocIndex, ::navigateToToc, { appSettings.setTocPinned(false) },
+                            textColor = if (customColorScheme != null) Color(textColor) else MaterialTheme.colorScheme.onSurface,
+                            highlightColor = if (customColorScheme != null) Color(selectionColor) else MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.width(tocPanelWidth).fillMaxHeight(),
+                        )
+                    }
+                    }
                     return@Scaffold
                 }
 
@@ -1260,10 +1309,11 @@ fun EditorScreen(
 
                 // Barre d'outils : le Column suit le clavier (imePadding) et l'éditeur natif n'ajoute plus de marge basse.
                 val toolbarOn by appSettings.editorToolbar
-                Column(
+                Row(
                     Modifier.fillMaxSize().padding(padding)
                         .then(if (toolbarOn) Modifier.consumeWindowInsets(padding).imePadding() else Modifier),
                 ) {
+                Column(Modifier.weight(1f).fillMaxHeight()) {
                 AndroidView(
                     modifier = if (toolbarOn) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxSize(),
                     factory = { ctx ->
@@ -1288,7 +1338,7 @@ fun EditorScreen(
                             // Compose ait mesuré cette vue (largeur 0, donc des dizaines de milliers de lignes),
                             // puis la refait à la bonne largeur (ANR de 6 s sur 560 Ko). On donne donc tout de
                             // suite la largeur de l'écran : la mise en page n'est bâtie qu'une fois.
-                            if (state.content.length > SYNC_SPANS_MAX_CHARS) layout(0, 0, ctx.resources.displayMetrics.widthPixels, 0)
+                            if (state.content.length > SYNC_SPANS_MAX_CHARS) layout(0, 0, ctx.resources.displayMetrics.widthPixels - if (tocPanelShown) with(density) { tocPanelWidth.roundToPx() } else 0, 0)
                             setText(state.content)
                             // Styles tout de suite (pas après le debounce de 300 ms de la frappe) : sinon le
                             // texte s'affiche brut un instant à chaque ouverture/changement d'onglet. Limité
@@ -1301,10 +1351,14 @@ fun EditorScreen(
                             val restoredCursor = viewModel.initialCursorOffset?.coerceIn(0, state.content.length)
                             setSelection(restoredCursor ?: state.content.length)
                             lastKnownSelection[0] = restoredCursor ?: state.content.length
+                            tocCursor = lastKnownSelection[0]
                             // Tient `lastKnownSelection` à jour à chaque déplacement — voir sa
                             // déclaration plus haut pour pourquoi `editorRef[0]?.selectionStart`
                             // seul n'est pas fiable à la fermeture de l'éditeur.
-                            selectionChangeListener = { lastKnownSelection[0] = selectionStart }
+                            selectionChangeListener = {
+                                lastKnownSelection[0] = selectionStart
+                                tocCursor = selectionStart
+                            }
                             imageTapListener = { span ->
                                 zoomedEditorImage = editorImageUris[span.path]?.let { it to Attachments.decode(span.path).substringAfterLast('/') }
                             }
@@ -1634,6 +1688,17 @@ fun EditorScreen(
                     )
                 }
                 }
+                if (tocPanelShown) {
+                    PinnedTocPanel(
+                        tocEntries, currentTocIndex, ::navigateToToc, { appSettings.setTocPinned(false) },
+                        textColor = if (customColorScheme != null) Color(textColor) else MaterialTheme.colorScheme.onSurface,
+                        highlightColor = if (customColorScheme != null) Color(selectionColor) else MaterialTheme.colorScheme.secondaryContainer,
+                        // Sans barre d'outils, le Row ne suit pas le clavier.
+                        modifier = Modifier.width(tocPanelWidth).fillMaxHeight()
+                            .padding(bottom = if (toolbarOn) 0.dp else with(density) { extraBottomPx.toDp() }),
+                    )
+                }
+                }
             }
         }
     }
@@ -1696,7 +1761,15 @@ fun EditorScreen(
 
     if (showToc) {
         ModalBottomSheet(onDismissRequest = { showToc = false }) {
-            TocPanel(entries = tocEntries, onSelect = ::navigateToToc)
+            TocPanel(
+                entries = tocEntries,
+                onSelect = ::navigateToToc,
+                onPin = {
+                    showToc = false
+                    tocHidden = false
+                    appSettings.setTocPinned(true)
+                },
+            )
         }
     }
 

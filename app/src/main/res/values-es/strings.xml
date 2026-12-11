@@ -100,6 +100,8 @@
     <string name="editor_search_next_desc">"Coincidencia siguiente"</string>
     <string name="editor_search_match_count">"%1$d/%2$d"</string>
     <string name="editor_toc_empty">"Este documento no tiene títulos."</string>
+    <string name="editor_toc_pin">"Fijar a la derecha"</string>
+    <string name="editor_toc_unpin">"Soltar el índice"</string>
     <string name="editor_create_backup">"Crear una copia de seguridad"</string>
     <string name="editor_backup_created">"Copia de seguridad creada: %1$s"</string>
     <string name="editor_backup_failed">"No se pudo crear la copia de seguridad."</string>
@@ -266,7 +268,7 @@
     <string name="scheme_tab_light">"Claro"</string>
     <string name="scheme_save">"Guardar"</string>
     <string name="settings_id_pattern_label">"Patrón de detección de ID (regex)"</string>
-    <string name="settings_id_pattern_help">"Se busca primero en el nombre de archivo y luego en el contenido. Por defecto: id20260702x143012 o una marca de tiempo de 14 cifras (20260702143012). Si tus notas usan otro formato de ID (p. ej. id20260702x143012, generado por id%Y%M%Dx%h%m%s), adapta aquí el patrón; si no, los enlaces entrantes y la reparación de enlaces no encontrarán tus ID."</string>
+    <string name="settings_id_pattern_help">"Se busca primero en el nombre de archivo y luego en el contenido. Por defecto: id20260702x143012. Si tus notas usan otro formato de ID (p. ej. id20260702x143012, generado por id%Y%M%Dx%h%m%s), adapta aquí el patrón; si no, los enlaces entrantes y la reparación de enlaces no encontrarán tus ID."</string>
     <string name="settings_id_pattern_invalid">"Patrón regex no válido: mientras tanto se usa el patrón por defecto (%1$s)."</string>
     <string name="settings_id_generation_format_label">"Formato de generación de un ID nuevo"</string>
     <string name="settings_id_generation_format_help">"Lo usa \"Insertar un ID\" en el editor. Códigos: %1$s = año, %2$s = mes, %3$s = día, %4$s = hora, %5$s = minuto, %6$s = segundo; cualquier otro carácter se copia tal cual."</string>
@@ -385,4 +387,12 @@
     <string name="image_manager_menu_note">Gestionar imágenes</string>
     <string name="image_manager_menu_repo">Imágenes huérfanas</string>
     <string name="settings_editor_toolbar">"Barra de formato en el editor"</string>
+    <string name="graph_title">"Grafo de enlaces"</string>
+    <string name="graph_back">"Volver"</string>
+    <string name="graph_mode_graph">"Grafo"</string>
+    <string name="graph_mode_tree">"Árbol"</string>
+    <string name="graph_depth">"Profundidad"</string>
+    <string name="graph_unindexed">"Esta nota aún no está indexada. Actualiza el repositorio."</string>
+    <string name="graph_no_links">"Esta nota no tiene enlaces entrantes ni salientes."</string>
+    <string name="editor_open_graph">"Grafo de enlaces"</string>
 </resources>

@@ -16,6 +16,7 @@ A **repository** is a folder on your disk. Each **note** is a text file: Zetteli
 - Long press on the text: headings, bold, italic, lists, indentation, date, calculation, spell checker.
 - ⋮ menu: undo, redo, search, Zettelkasten (ID and links), image, plugins, Maintenance (rename, backups, favorite, encryption), keep screen on, settings, help.
 - Settings, "Preferred markup": with Markdown, the long press menu writes ``# title``, ``*italic*``, ``~~strike~~`` and ``<!-- comment -->``. The preview follows the same choice: with Markdown, txt2tags marks (``= title =``, ``//``, ``--``, ``%``) are no longer interpreted.
+- Table of contents (icon at the top): the pin keeps it on the right of the note; the same icon hides or shows it.
 
 = Syntax =
 
