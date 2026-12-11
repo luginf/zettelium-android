@@ -59,7 +59,7 @@ android {
 
     defaultConfig {
         applicationId = "com.zettelium.app"
-        minSdk = 26
+        minSdk = 25
         targetSdk = 35
         versionCode = computedVersionCode
         versionName = computedVersionName

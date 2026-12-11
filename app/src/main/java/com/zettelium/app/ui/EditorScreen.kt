@@ -1590,7 +1590,7 @@ fun EditorScreen(
                                 MENU_ID_DEDENT -> { applyFormatting(EditorFormatting.dedentListLines(text, selStart, selEnd)); true }
                                 // Insertion simple (pas un wrap/toggle sur tout le texte) : réutilise
                                 // `insertAtCursor`, déjà utilisé pour l'ID/le lien Zettelkasten.
-                                MENU_ID_DATE -> { insertAtCursor(java.time.LocalDate.now().toString()); true }
+                                MENU_ID_DATE -> { insertAtCursor(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())); true }
                                 // Même résolution (par zkId, pas par nom) et même garde-fou de
                                 // modifications non enregistrées que le clic sur un lien dans
                                 // l'aperçu — voir `onOpenZkLink` du `PreviewContent` plus haut.
@@ -1683,7 +1683,7 @@ fun EditorScreen(
                             "[ ]" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.toggleLinePrefix(e.text.toString(), e.selectionStart, e.selectionEnd, "- [ ] ")) } },
                             ">" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.indentListLines(e.text.toString(), e.selectionStart, e.selectionEnd)) } },
                             "<" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.dedentListLines(e.text.toString(), e.selectionStart, e.selectionEnd)) } },
-                            "@" to { insertAtCursor(java.time.LocalDate.now().toString()) },
+                            "@" to { insertAtCursor(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())) },
                         ),
                     )
                 }

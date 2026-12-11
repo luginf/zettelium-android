@@ -11,6 +11,8 @@ import android.view.GestureDetector
 import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.ViewConfiguration
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -36,8 +38,8 @@ class FlingEditText(context: Context) : EditText(context) {
         // Porté de writhdeck-android : Autofill/Content Capture n'apportent rien sur un
         // simple document texte, et leur scan initial du contenu contribuait au blocage
         // de plusieurs secondes observé à l'apparition du clavier sur un gros fichier.
-        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO)
         }
     }
@@ -173,7 +175,7 @@ class FlingEditText(context: Context) : EditText(context) {
      * Couper/copier écrit directement une sélection en texte brut sur le presse-papier
      * (`ClipData.newPlainText`, jamais le `Spanned` sous-jacent) ; coller redirige vers
      * `pasteAsPlainText` (mécanisme standard AndroidX/plateforme, disponible depuis l'API 23
-     * — minSdk 26 ici) plutôt que `paste`, qui dépouille tout span externe éventuel avant
+     * — minSdk 25 ici) plutôt que `paste`, qui dépouille tout span externe éventuel avant
      * insertion. La coloration syntaxique de la zone collée est de toute façon recalculée
      * peu après par [applySyntaxSpansToEditable] (debounce 300 ms, `EditorScreen`) — seule
      * source de vérité pour l'apparence, jamais le presse-papier.
@@ -210,7 +212,12 @@ class FlingEditText(context: Context) : EditText(context) {
         applyHighlightColor()
     }
 
+    // Faux pendant le constructeur de TextView, qui appelle setHighlightColor avant que le texte existe (API < 26).
+    private var constructed = false
+    init { constructed = true }
+
     private fun applyHighlightColor() {
+        if (!constructed) { super.setHighlightColor(realHighlightColor); return }
         val from = minOf(selectionStart, selectionEnd)
         val to = maxOf(selectionStart, selectionEnd)
         val blank = from != to && text?.subSequence(from, to)?.toString()?.isBlank() == true
@@ -303,17 +310,6 @@ class FlingEditText(context: Context) : EditText(context) {
             imageTapListener?.invoke(span)
             return true
         }
-
-        override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
-            if (hasSelection()) return false
-            val layout = layout ?: return false
-            val visibleHeight = height - totalPaddingTop - totalPaddingBottom
-            val maxScrollY = (layout.height - visibleHeight).coerceAtLeast(0)
-            if (maxScrollY <= 0) return false
-            scroller.fling(scrollX, scrollY, 0, -velocityY.toInt(), 0, 0, 0, maxScrollY)
-            postInvalidateOnAnimation()
-            return true
-        }
     })
 
     /**
@@ -331,13 +327,55 @@ class FlingEditText(context: Context) : EditText(context) {
             .hideSoftInputFromWindow(windowToken, 0)
     }
 
+    // Vitesse mesurée directement (pas via GestureDetector.onFling) : l'inertie ne dépend
+    // plus d'un callback qui peut ne pas arriver, ni de l'invalidation de la vue.
+    private var velocityTracker: VelocityTracker? = null
+    private val viewConfig = ViewConfiguration.get(context)
+
+    private val flingStep = object : Runnable {
+        override fun run() {
+            if (scroller.computeScrollOffset()) {
+                scrollTo(scrollX, scroller.currY)
+                postOnAnimation(this)
+            }
+        }
+    }
+
+    private fun startFling(vy: Float) {
+        val layout = layout ?: return
+        val visibleHeight = height - totalPaddingTop - totalPaddingBottom
+        val maxScrollY = (layout.height - visibleHeight).coerceAtLeast(0)
+        if (maxScrollY <= 0) return
+        scroller.fling(scrollX, scrollY, 0, -vy.toInt(), 0, 0, 0, maxScrollY)
+        removeCallbacks(flingStep)
+        postOnAnimation(flingStep)
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(flingStep)
+        velocityTracker?.recycle()
+        velocityTracker = null
+        super.onDetachedFromWindow()
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            velocityTracker?.clear()
+        }
+        val tracker = velocityTracker ?: VelocityTracker.obtain().also { velocityTracker = it }
+        tracker.addMovement(event)
+        if (event.actionMasked == MotionEvent.ACTION_UP) {
+            tracker.computeCurrentVelocity(1000, viewConfig.scaledMaximumFlingVelocity.toFloat())
+            val vy = tracker.yVelocity
+            if (!imageTapped && Math.abs(vy) > viewConfig.scaledMinimumFlingVelocity) startFling(vy)
+        }
         if (event.actionMasked == MotionEvent.ACTION_DOWN && imeSuppressed) {
             imeSuppressed = false
             showSoftInputOnFocus = !hasPhysicalKeyboard(context)
         }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             if (!scroller.isFinished) scroller.abortAnimation()
+            removeCallbacks(flingStep)
             blankMenu?.finish()
         }
         gestureDetector.onTouchEvent(event)

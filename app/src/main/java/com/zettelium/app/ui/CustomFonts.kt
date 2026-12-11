@@ -37,7 +37,7 @@ object CustomFonts {
         return runCatching {
             context.contentResolver.openInputStream(uri)?.use { input -> tmp.outputStream().use { input.copyTo(it) } }
                 ?: return null
-            if (Typeface.Builder(tmp).build() == null) return null
+            if (loadTypeface(tmp) == null) return null
             val target = File(fontsDir, name)
             target.delete()
             if (!tmp.renameTo(target)) return null
@@ -45,6 +45,10 @@ object CustomFonts {
             name
         }.getOrNull().also { tmp.delete() }
     }
+
+    private fun loadTypeface(file: File): Typeface? =
+        if (android.os.Build.VERSION.SDK_INT >= 26) Typeface.Builder(file).build()
+        else runCatching { Typeface.createFromFile(file) }.getOrNull()
 
     fun delete(context: Context, fileName: String) {
         File(dir(context), fileName).delete()
@@ -56,7 +60,7 @@ object CustomFonts {
         if (!familyName.startsWith(PREFIX)) return null
         val name = familyName.removePrefix(PREFIX)
         return cache[name] ?: File(dir(context), name).takeIf { it.isFile }
-            ?.let { Typeface.Builder(it).build() }?.also { cache[name] = it }
+            ?.let { loadTypeface(it) }?.also { cache[name] = it }
     }
 
     /** Alias générique ou police importée ; monospace si la police importée a disparu. */

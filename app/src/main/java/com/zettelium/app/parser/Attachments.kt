@@ -159,8 +159,10 @@ object Attachments {
             val end = text.indexOf('\n', start).let { if (it < 0) text.length else it }
             val line = text.substring(start, end).trim()
             if (line.length > 6 && (line[0] == '[' || line[0] == '!')) {
-                val match = Txt2TagsRegexes.img.matchEntire(line) ?: Txt2TagsRegexes.markdownImg.matchEntire(line)
-                val path = match?.let { it.groups["path"]?.value ?: it.groups["apath"]?.value }
+                val path = Txt2TagsRegexes.img.matchEntire(line)?.namedGroup(Txt2TagsRegexes.img, "path")
+                    ?: Txt2TagsRegexes.markdownImg.matchEntire(line)?.let {
+                        it.namedGroup(Txt2TagsRegexes.markdownImg, "path") ?: it.namedGroup(Txt2TagsRegexes.markdownImg, "apath")
+                    }
                 if (path != null) result.add(ImageLine(start, end, path))
             }
             start = end + 1

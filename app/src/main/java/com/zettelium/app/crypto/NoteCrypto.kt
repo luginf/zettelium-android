@@ -5,7 +5,6 @@ import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
-import java.util.Base64
 
 /**
  * Décodage/rechiffrement des notes chiffrées à la QOwnNotes (`qon-crypto: 2`), pour
@@ -198,16 +197,49 @@ object NoteCrypto {
         val macBytes = mac.doFinal(cipherBytes)
 
         return Envelope(
-            cipherTextBase64 = Base64.getEncoder().encodeToString(cipherBytes),
-            saltBase64 = Base64.getEncoder().encodeToString(salt),
-            nonceBase64 = Base64.getEncoder().encodeToString(nonce),
-            macBase64 = Base64.getEncoder().encodeToString(macBytes),
+            cipherTextBase64 = encodeBase64(cipherBytes),
+            saltBase64 = encodeBase64(salt),
+            nonceBase64 = encodeBase64(nonce),
+            macBase64 = encodeBase64(macBytes),
             iterations = iterations,
         )
     }
 
+    // Base64 écrit à la main : java.util.Base64 exige l'API 26, android.util.Base64 n'existe pas en test JVM.
+    private const val B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+    private fun encodeBase64(data: ByteArray): String {
+        val sb = StringBuilder((data.size + 2) / 3 * 4)
+        var i = 0
+        while (i < data.size) {
+            val b0 = data[i].toInt() and 0xFF
+            val b1 = if (i + 1 < data.size) data[i + 1].toInt() and 0xFF else 0
+            val b2 = if (i + 2 < data.size) data[i + 2].toInt() and 0xFF else 0
+            sb.append(B64[b0 shr 2]).append(B64[(b0 and 3) shl 4 or (b1 shr 4)])
+            sb.append(if (i + 1 < data.size) B64[(b1 and 15) shl 2 or (b2 shr 6)] else '=')
+            sb.append(if (i + 2 < data.size) B64[b2 and 63] else '=')
+            i += 3
+        }
+        return sb.toString()
+    }
+
+    private fun decodeBase64Bytes(value: String): ByteArray {
+        val clean = value.trimEnd('=')
+        val out = java.io.ByteArrayOutputStream(clean.length * 3 / 4)
+        var acc = 0
+        var bits = 0
+        for (ch in clean) {
+            val v = B64.indexOf(ch)
+            require(v >= 0) { "Illegal base64 character" }
+            acc = acc shl 6 or v
+            bits += 6
+            if (bits >= 8) { bits -= 8; out.write((acc shr bits) and 0xFF) }
+        }
+        return out.toByteArray()
+    }
+
     private fun decodeBase64(value: String): ByteArray =
-        Base64.getDecoder().decode(value.filterNot { it.isWhitespace() })
+        decodeBase64Bytes(value.filterNot { it.isWhitespace() })
 
     /** PBKDF2-HMAC-SHA1 (RFC 8018) implémenté à la main — voir la note de tête du fichier. */
     private fun pbkdf2HmacSha1(password: ByteArray, salt: ByteArray, iterations: Int, lengthBytes: Int): ByteArray {

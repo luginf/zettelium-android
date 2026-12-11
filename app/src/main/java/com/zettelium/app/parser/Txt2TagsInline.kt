@@ -54,24 +54,24 @@ object Txt2TagsInline {
 
         Txt2TagsRegexes.zkLink.find(text)?.let { m ->
             consider(Txt2TagsRegexes.zkLink, m.range) {
-                ZkLink(target = m.namedGroup("target") ?: "", zkId = m.namedGroup("zkId") ?: "")
+                ZkLink(target = m.namedGroup(Txt2TagsRegexes.zkLink, "target") ?: "", zkId = m.namedGroup(Txt2TagsRegexes.zkLink, "zkId") ?: "")
             }
         }
         Txt2TagsRegexes.hashTag.find(text)?.let { m ->
-            consider(Txt2TagsRegexes.hashTag, m.range) { HashTag(m.namedGroup("name") ?: "") }
+            consider(Txt2TagsRegexes.hashTag, m.range) { HashTag(m.namedGroup(Txt2TagsRegexes.hashTag, "name") ?: "") }
         }
         Txt2TagsRegexes.linkmark.find(text)?.let { m ->
             consider(Txt2TagsRegexes.linkmark, m.range) {
-                val label = m.namedGroup("label") ?: ""
-                val target = m.namedGroup("link") ?: ""
+                val label = m.namedGroup(Txt2TagsRegexes.linkmark, "label") ?: ""
+                val target = m.namedGroup(Txt2TagsRegexes.linkmark, "link") ?: ""
                 Link(parse(label, markdown = markdown), target)
             }
         }
         Txt2TagsRegexes.img.find(text)?.let { m ->
-            consider(Txt2TagsRegexes.img, m.range) { Image(m.namedGroup("path") ?: "") }
+            consider(Txt2TagsRegexes.img, m.range) { Image(m.namedGroup(Txt2TagsRegexes.img, "path") ?: "") }
         }
         Txt2TagsRegexes.markdownImg.find(text)?.let { m ->
-            consider(Txt2TagsRegexes.markdownImg, m.range) { Image(m.namedGroup("path") ?: m.namedGroup("apath") ?: "") }
+            consider(Txt2TagsRegexes.markdownImg, m.range) { Image(m.namedGroup(Txt2TagsRegexes.markdownImg, "path") ?: m.namedGroup(Txt2TagsRegexes.markdownImg, "apath") ?: "") }
         }
         Txt2TagsRegexes.link.find(text)?.let { m ->
             consider(Txt2TagsRegexes.link, m.range) { Link(listOf(Text(m.value)), m.value) }
@@ -121,7 +121,4 @@ object Txt2TagsInline {
         }
         return out
     }
-
-    private fun MatchResult.namedGroup(name: String): String? =
-        (groups as? MatchNamedGroupCollection)?.get(name)?.value
 }
