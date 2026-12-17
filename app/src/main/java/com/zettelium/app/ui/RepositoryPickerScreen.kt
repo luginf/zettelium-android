@@ -13,6 +13,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -81,6 +85,11 @@ class RepositoryPickerViewModel(application: Application) : AndroidViewModel(app
 
     val repositories = dao.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Notes par dépôt (clé (id, "")), sous-dossiers compris, depuis l'index. */
+    val folderCounts = database.noteDao().observeFolderCounts()
+        .map { com.zettelium.app.data.FolderCounts.aggregate(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     /**
      * Résultat d'une restauration détectée (round 11, "éviter de tout perdre à la
@@ -178,6 +187,8 @@ fun RepositoryPickerScreen(
 ) {
     HideKeyboardOnEnter()
     val repositories by viewModel.repositories.collectAsState()
+    val folderCounts by viewModel.folderCounts.collectAsState()
+    val folderCountDesc = stringResource(R.string.folder_count_desc)
 
     val openTreeLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
@@ -302,6 +313,14 @@ fun RepositoryPickerScreen(
                                 }
                             },
                             trailingContent = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                val n = folderCounts[repo.id to ""] ?: 0
+                                Text(
+                                    n.toString(),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.semantics { contentDescription = String.format(folderCountDesc, n) },
+                                )
                                 Box {
                                     IconButton(onClick = { menuExpanded = true }) {
                                         Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.repo_picker_menu_desc))
@@ -322,6 +341,7 @@ fun RepositoryPickerScreen(
                                             },
                                         )
                                     }
+                                }
                                 }
                             },
                             modifier = Modifier.clickable { onOpenRepository(repo) },

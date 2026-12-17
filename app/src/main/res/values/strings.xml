@@ -395,4 +395,5 @@
     <string name="graph_unindexed">"Cette note n\'est pas encore indexée. Actualisez le dépôt."</string>
     <string name="graph_no_links">"Cette note n\'a aucun lien entrant ou sortant."</string>
     <string name="editor_open_graph">"Graphe des liens"</string>
+    <string name="folder_count_desc">"%1$d notes, sous-dossiers compris"</string>
 </resources>

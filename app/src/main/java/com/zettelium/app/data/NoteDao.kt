@@ -14,8 +14,15 @@ data class NoteWithBody(@Embedded val note: Note, val body: String)
  *  par tag insensible aux accents. */
 data class NoteWithTags(@Embedded val note: Note, val tags: String)
 
+/** Nombre de notes indexées dans un dossier précis (hors sous-dossiers), voir [FolderCounts]. */
+data class FolderCountRow(val repositoryId: Long, val folderPath: String, val n: Int)
+
 @Dao
 interface NoteDao {
+    /** Notes par dossier et par dépôt, sans lire le contenu - alimente les compteurs de l'accueil et du navigateur. */
+    @Query("SELECT repositoryId, folderPath, COUNT(*) AS n FROM notes GROUP BY repositoryId, folderPath")
+    fun observeFolderCounts(): kotlinx.coroutines.flow.Flow<List<FolderCountRow>>
+
     @Insert
     suspend fun insertNote(note: Note): Long
 

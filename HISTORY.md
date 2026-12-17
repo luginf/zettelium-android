@@ -2961,3 +2961,9 @@ Non essayé sur appareil : réparation des backlinks, lecture du `.ini`/état à
 - `applyFormatting` ne remplace plus que la plage modifiée (préfixe/suffixe communs) et rétablit `scrollY` : le texte ne saute plus. Vérifié par Alan sur téléphone.
 - Appui long sur un onglet : "Fermer tous les autres onglets" (éditeur et navigateur).
 - Démarrage avec une note de 500 Ko active : `layout(0, 0, largeur écran, 0)` avant `setText` évite le double calcul de `DynamicLayout` (6 s vers 1,3 s). Image sous son lien : espace compensé par l'interligne, ancrage sur la ligne de base.
+
+## Round - Nombre de notes par dépôt et par dossier (2026-12-17)
+
+- Compteur à droite de chaque dépôt (accueil) et de chaque sous-dossier (navigateur), sous-dossiers compris, comme sur web et desktop.
+- Calculé depuis l'index Room (`NoteDao.observeFolderCounts`, `GROUP BY repositoryId, folderPath`, agrégé vers les dossiers parents par `FolderCounts.aggregate`) : aucun parcours SAF, mis à jour en direct. Contrepartie : un dépôt pas encore indexé affiche 0 ; les images et `backups/` ne sont pas indexés donc pas comptés.
+- Chaîne `folder_count_desc` (description TalkBack) en fr/en/es/de. Test : `FolderCountsTest`. Compilé et testé en JVM, pas essayé sur téléphone.

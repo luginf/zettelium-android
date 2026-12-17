@@ -395,4 +395,5 @@
     <string name="graph_unindexed">"Diese Notiz ist noch nicht indexiert. Aktualisiere das Repository."</string>
     <string name="graph_no_links">"Diese Notiz hat keine ein- oder ausgehenden Links."</string>
     <string name="editor_open_graph">"Linkgraph"</string>
+    <string name="folder_count_desc">"%1$d Notizen, Unterordner eingeschlossen"</string>
 </resources>

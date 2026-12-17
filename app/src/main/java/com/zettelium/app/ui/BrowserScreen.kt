@@ -14,6 +14,10 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -538,6 +542,10 @@ fun BrowserScreen(
     val state = viewModel.state
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+    val folderCounts by remember(application) {
+        AppDatabase.getInstance(application).noteDao().observeFolderCounts()
+            .map { com.zettelium.app.data.FolderCounts.aggregate(it) }
+    }.collectAsState(initial = emptyMap())
     val settings = AppSettings.getInstance(application)
     val sortOrder by settings.noteSortOrder
     val favoritesFirst by settings.noteSortFavoritesFirst
@@ -555,6 +563,7 @@ fun BrowserScreen(
     var fileToRename by remember { mutableStateOf<NoteFile?>(null) }
     var fileToMove by remember { mutableStateOf<NoteFile?>(null) }
     var fileToDelete by remember { mutableStateOf<NoteFile?>(null) }
+    val folderCountDesc = stringResource(R.string.folder_count_desc)
     val noteMovedText = stringResource(R.string.browser_move_note_done)
     val noteMoveFailedText = stringResource(R.string.browser_move_note_failed)
     val noteMovePartialText = stringResource(R.string.browser_move_note_partial)
@@ -825,6 +834,16 @@ fun BrowserScreen(
                             ListItem(
                                 headlineContent = { Text(folder.name) },
                                 leadingContent = { Icon(Icons.Filled.Folder, contentDescription = null) },
+                                trailingContent = {
+                                    val folderPath = (state.path.map { it.name } + folder.name).joinToString("/")
+                                    val n = folderCounts[repositoryId to folderPath] ?: 0
+                                    Text(
+                                        n.toString(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.semantics { contentDescription = String.format(folderCountDesc, n) },
+                                    )
+                                },
                                 modifier = Modifier.clickable { viewModel.navigateInto(folder) },
                             )
                         }
