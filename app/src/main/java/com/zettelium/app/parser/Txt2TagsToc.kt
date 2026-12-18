@@ -36,6 +36,9 @@ object Txt2TagsToc {
     // pour 1 entre entrées de TOC et blocs `Heading` (voir doc de classe ci-dessus)
     // exige exactement le même critère des deux côtés.
     private fun matchHeadingEntry(line: String, offset: Int, markdown: Boolean): TocEntry? {
+        CustomSyntax.active?.let { custom ->
+            return custom.heading.find(line)?.let { m -> TocEntry(m.groupValues[1].length, m.groupValues[2].trim(), offset) }
+        }
         Txt2TagsRegexes.title.takeUnless { markdown }?.find(line)?.let { m ->
             return TocEntry(m.groupValues[1].length, m.groupValues[2].trim(), offset)
         }

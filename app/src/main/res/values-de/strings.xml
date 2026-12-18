@@ -396,4 +396,17 @@
     <string name="graph_no_links">"Diese Notiz hat keine ein- oder ausgehenden Links."</string>
     <string name="editor_open_graph">"Linkgraph"</string>
     <string name="folder_count_desc">"%1$d Notizen, Unterordner eingeschlossen"</string>
+    <string name="settings_markup_custom">"Benutzerdefiniert"</string>
+    <string name="custom_hint">"Eigene Auszeichnung: Begrenzer für jeden Stil (leer = deaktiviert). Listen, Tabellen, Links und Codeblöcke bleiben wie in txt2tags."</string>
+    <string name="custom_bold">"Fett"</string>
+    <string name="custom_italic">"Kursiv"</string>
+    <string name="custom_underline">"Unterstrichen"</string>
+    <string name="custom_strike">"Durchgestrichen"</string>
+    <string name="custom_mono">"Inline-Code"</string>
+    <string name="custom_heading_marker">"Überschriftzeichen (ein einziges)"</string>
+    <string name="custom_heading_prefix">"Überschrift mit Präfix (## Titel) statt umschlossen (== Titel ==)"</string>
+    <string name="custom_comment">"Kommentar-Präfix"</string>
+    <string name="custom_err_space">"Ein Begrenzer darf kein Leerzeichen enthalten."</string>
+    <string name="custom_err_duplicate">"Zwei Stile dürfen nicht denselben Begrenzer haben."</string>
+    <string name="custom_err_heading">"Das Überschriftzeichen muss ein einzelnes sichtbares Zeichen sein."</string>
 </resources>

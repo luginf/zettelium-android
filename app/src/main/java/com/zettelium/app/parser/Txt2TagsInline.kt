@@ -76,6 +76,19 @@ object Txt2TagsInline {
         Txt2TagsRegexes.link.find(text)?.let { m ->
             consider(Txt2TagsRegexes.link, m.range) { Link(listOf(Text(m.value)), m.value) }
         }
+        val custom = CustomSyntax.active
+        if (custom != null) {
+            fun style(regex: Regex?, build: (List<Inline>) -> Inline) {
+                regex ?: return
+                regex.find(text)?.let { m -> consider(regex, m.range) { build(parse(m.groupValues[1], regex, markdown)) } }
+            }
+            custom.mono?.let { regex -> regex.find(text)?.let { m -> consider(regex, m.range) { Mono(m.groupValues[1]) } } }
+            style(custom.bold) { Bold(it) }
+            style(custom.underline) { Underline(it) }
+            style(custom.italic) { Italic(it) }
+            style(custom.strike) { Strike(it) }
+            return best
+        }
         Txt2TagsRegexes.fontMono.find(text)?.let { m ->
             consider(Txt2TagsRegexes.fontMono, m.range) { Mono(m.groupValues[1]) }
         }

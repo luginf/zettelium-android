@@ -396,4 +396,17 @@
     <string name="graph_no_links">"This note has no incoming or outgoing links."</string>
     <string name="editor_open_graph">"Link graph"</string>
     <string name="folder_count_desc">"%1$d notes, including subfolders"</string>
+    <string name="settings_markup_custom">"Custom"</string>
+    <string name="custom_hint">"Custom markup: delimiter for each style (empty = disabled). Lists, tables, links and code blocks stay as in txt2tags."</string>
+    <string name="custom_bold">"Bold"</string>
+    <string name="custom_italic">"Italic"</string>
+    <string name="custom_underline">"Underline"</string>
+    <string name="custom_strike">"Strikethrough"</string>
+    <string name="custom_mono">"Inline code"</string>
+    <string name="custom_heading_marker">"Heading character (single)"</string>
+    <string name="custom_heading_prefix">"Prefix heading (## Title) instead of wrapped (== Title ==)"</string>
+    <string name="custom_comment">"Comment prefix"</string>
+    <string name="custom_err_space">"A delimiter cannot contain a space."</string>
+    <string name="custom_err_duplicate">"Two styles cannot share the same delimiter."</string>
+    <string name="custom_err_heading">"The heading character must be a single visible character."</string>
 </resources>

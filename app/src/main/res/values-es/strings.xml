@@ -396,4 +396,17 @@
     <string name="graph_no_links">"Esta nota no tiene enlaces entrantes ni salientes."</string>
     <string name="editor_open_graph">"Grafo de enlaces"</string>
     <string name="folder_count_desc">"%1$d notas, subcarpetas incluidas"</string>
+    <string name="settings_markup_custom">"Personalizado"</string>
+    <string name="custom_hint">"Marcado personalizado: delimitador de cada estilo (vacío = desactivado). Las listas, tablas, enlaces y bloques de código siguen siendo los de txt2tags."</string>
+    <string name="custom_bold">"Negrita"</string>
+    <string name="custom_italic">"Cursiva"</string>
+    <string name="custom_underline">"Subrayado"</string>
+    <string name="custom_strike">"Tachado"</string>
+    <string name="custom_mono">"Código en línea"</string>
+    <string name="custom_heading_marker">"Carácter del título (uno solo)"</string>
+    <string name="custom_heading_prefix">"Título con prefijo (## Título) en lugar de encuadrado (== Título ==)"</string>
+    <string name="custom_comment">"Prefijo de comentario"</string>
+    <string name="custom_err_space">"Un delimitador no puede contener espacios."</string>
+    <string name="custom_err_duplicate">"Dos estilos no pueden tener el mismo delimitador."</string>
+    <string name="custom_err_heading">"El carácter del título debe ser un solo carácter visible."</string>
 </resources>

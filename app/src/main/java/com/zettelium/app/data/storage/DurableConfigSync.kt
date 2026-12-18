@@ -93,6 +93,7 @@ object DurableConfigSync {
             "editor_toolbar" to IniConfigStore.yesNo(settings.editorToolbar.value),
             "toc_pinned" to IniConfigStore.yesNo(settings.tocPinned.value),
             "markup_preference" to settings.markupPreference.value,
+            "custom_syntax" to settings.customSyntax.value,
             "list_images" to IniConfigStore.yesNo(settings.listImages.value),
             "editor_image_preview" to IniConfigStore.yesNo(settings.editorImagePreview.value),
             "image_location" to settings.imageLocation.value,
@@ -209,6 +210,7 @@ object DurableConfigSync {
         IniConfigStore.bool(values["tabs_enabled"])?.let(settings::setTabsEnabled)
         IniConfigStore.bool(values["editor_toolbar"])?.let(settings::setEditorToolbar)
         IniConfigStore.bool(values["toc_pinned"])?.let(settings::setTocPinned)
+        values["custom_syntax"]?.let(settings::setCustomSyntax)
         values["markup_preference"]?.let(settings::setMarkupPreference)
         IniConfigStore.bool(values["list_images"])?.let(settings::setListImages)
         IniConfigStore.bool(values["editor_image_preview"])?.let(settings::setEditorImagePreview)

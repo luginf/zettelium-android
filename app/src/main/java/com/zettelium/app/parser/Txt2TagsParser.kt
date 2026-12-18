@@ -267,6 +267,16 @@ object Txt2TagsParser {
         }
 
         private fun matchHeading(line: String): Heading? {
+            CustomSyntax.active?.let { custom ->
+                return custom.heading.find(line)?.let { m ->
+                    Heading(
+                        level = m.groupValues[1].length,
+                        inlines = Txt2TagsInline.parse(m.groupValues[2].trim(), markdown = markdown),
+                        label = null,
+                        numbered = true,
+                    )
+                }
+            }
             Txt2TagsRegexes.title.takeUnless { markdown }?.find(line)?.let { m ->
                 return Heading(
                     level = m.groupValues[1].length,
@@ -321,4 +331,5 @@ object Txt2TagsParser {
 
 /** Ligne de commentaire dans la syntaxe préférée. */
 fun isCommentLine(line: String, markdown: Boolean): Boolean =
-    if (markdown) Txt2TagsRegexes.htmlCommentLine.matches(line) else line.startsWith("%")
+    if (CustomSyntax.active != null) CustomSyntax.commentPrefix()?.let { line.startsWith(it) } ?: false
+    else if (markdown) Txt2TagsRegexes.htmlCommentLine.matches(line) else line.startsWith("%")

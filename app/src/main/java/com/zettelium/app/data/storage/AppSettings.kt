@@ -340,9 +340,27 @@ class AppSettings private constructor(context: Context) {
 
     val markdownPreferred: Boolean get() = markupPreference.value == "markdown"
 
+    /** Table du balisage `custom`, voir `CustomSyntaxConfig.encode`. */
+    var customSyntax = mutableStateOf(prefs.getString(KEY_CUSTOM_SYNTAX, null) ?: com.zettelium.app.parser.CustomSyntaxConfig().encode())
+        private set
+
+    fun setCustomSyntax(encoded: String) {
+        customSyntax.value = encoded
+        prefs.edit().putString(KEY_CUSTOM_SYNTAX, encoded).apply()
+        applyCustomSyntax()
+        scheduleDurableExport()
+    }
+
+    private fun applyCustomSyntax() = com.zettelium.app.parser.CustomSyntax.set(
+        if (markupPreference.value == "custom") com.zettelium.app.parser.CustomSyntaxConfig.decode(customSyntax.value) else null,
+    )
+
+    init { applyCustomSyntax() }
+
     fun setMarkupPreference(markup: String) {
         markupPreference.value = markup
         prefs.edit().putString(KEY_MARKUP, markup).apply()
+        applyCustomSyntax()
         scheduleDurableExport()
     }
 
@@ -741,6 +759,7 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_LAST_NOTE_NAME = "last_note_name"
         private const val KEY_STARTUP_MODE = "startup_mode"
         private const val KEY_MARKUP = "markup_preference"
+        private const val KEY_CUSTOM_SYNTAX = "custom_syntax"
         private const val KEY_PREVIEW_LINK_TITLES = "preview_link_titles"
         private const val KEY_LAST_REPOSITORY_ID = "last_repository_id"
         const val DEFAULT_NOTE_EXTENSIONS = "txt, t2t, md"

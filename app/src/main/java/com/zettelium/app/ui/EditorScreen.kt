@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import com.zettelium.app.data.storage.ImageFiles
+import com.zettelium.app.parser.CustomSyntax
 import com.zettelium.app.parser.Attachments
 import com.zettelium.app.ui.theme.dynamicColorsActive
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
@@ -308,10 +309,12 @@ fun EditorScreen(
     val loadedContent = (state as? EditorState.Loaded)?.content
     val markupPreference by appSettings.markupPreference
     val markdown = markupPreference == "markdown"
+    val customSyntaxKey by appSettings.customSyntax
+    val customKey = if (markupPreference == "custom") customSyntaxKey else ""
     // Analyse complète pour l'aperçu seulement : pas à chaque frappe.
-    val blocks = remember(loadedContent, markdown, previewMode) { loadedContent?.takeIf { previewMode }?.let { Txt2TagsParser.parse(it, keepBlankLines = true, markdown = markdown) } ?: emptyList() }
+    val blocks = remember(loadedContent, markdown, customKey, previewMode) { loadedContent?.takeIf { previewMode }?.let { Txt2TagsParser.parse(it, keepBlankLines = true, markdown = markdown) } ?: emptyList() }
     val tocStarted = remember { booleanArrayOf(false) }
-    val tocEntries by produceState(emptyList<com.zettelium.app.parser.TocEntry>(), loadedContent, markdown) {
+    val tocEntries by produceState(emptyList<com.zettelium.app.parser.TocEntry>(), loadedContent, markdown, customKey) {
         val content = loadedContent ?: return@produceState
         if (tocStarted[0]) delay(300)
         value = withContext(Dispatchers.Default) { Txt2TagsToc.build(content, markdown) }
@@ -320,7 +323,7 @@ fun EditorScreen(
     val showLinkTitles by appSettings.previewLinkTitles
     val linkIds = remember(loadedContent, previewMode, showLinkTitles) { loadedContent?.takeIf { previewMode && showLinkTitles }?.let { c -> ZettelkastenLinks.findLinks(c).map { it.zkId }.toSet() } ?: emptySet() }
     var linkTitles by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    LaunchedEffect(linkIds, previewMode, showLinkTitles, markdown) {
+    LaunchedEffect(linkIds, previewMode, showLinkTitles, markdown, customKey) {
         if (previewMode && showLinkTitles) viewModel.resolveLinkTitles(linkIds, markdown) { linkTitles = it } else linkTitles = emptyMap()
     }
     val headingBlockIndices = remember(blocks) { blocks.withIndex().filter { it.value is Heading }.map { it.index } }
@@ -1163,7 +1166,7 @@ fun EditorScreen(
                 // recrée un `FlingEditText` neuf sans aucun span — sans cette clé, l'effet ne
                 // se relance pas juste parce qu'on revient en édition (contenu/couleurs
                 // inchangés), et la coloration restait vide jusqu'à la prochaine frappe.
-                LaunchedEffect(state.content, headingColor, commentColor, markupColor, previewMode, markdown, editorImagePreview, editorLineSpacing, tocPanelShown) {
+                LaunchedEffect(state.content, headingColor, commentColor, markupColor, previewMode, markdown, customKey, editorImagePreview, editorLineSpacing, tocPanelShown) {
                     val snapshot = state.content
                     delay(300)
                     if ((viewModel.state as? EditorState.Loaded)?.content != snapshot) return@LaunchedEffect
@@ -1579,10 +1582,10 @@ fun EditorScreen(
                                 MENU_ID_H1 -> { applyFormatting(EditorFormatting.toggleHeading(text, selStart, selEnd, 1, appSettings.markdownPreferred)); true }
                                 MENU_ID_H2 -> { applyFormatting(EditorFormatting.toggleHeading(text, selStart, selEnd, 2, appSettings.markdownPreferred)); true }
                                 MENU_ID_H3 -> { applyFormatting(EditorFormatting.toggleHeading(text, selStart, selEnd, 3, appSettings.markdownPreferred)); true }
-                                MENU_ID_BOLD -> { applyFormatting(EditorFormatting.wrapInline(text, selStart, selEnd, "**")); true }
+                                MENU_ID_BOLD -> { applyFormatting(EditorFormatting.wrapInline(text, selStart, selEnd, CustomSyntax.bold())); true }
                                 MENU_ID_ITALIC -> { applyFormatting(EditorFormatting.toggleItalic(text, selStart, selEnd, appSettings.markdownPreferred)); true }
-                                MENU_ID_UNDERLINE -> { applyFormatting(EditorFormatting.wrapInline(text, selStart, selEnd, "__")); true }
-                                MENU_ID_STRIKE -> { applyFormatting(EditorFormatting.wrapInline(text, selStart, selEnd, if (appSettings.markdownPreferred) "~~" else "--")); true }
+                                MENU_ID_UNDERLINE -> { applyFormatting(EditorFormatting.wrapInline(text, selStart, selEnd, CustomSyntax.underline())); true }
+                                MENU_ID_STRIKE -> { applyFormatting(EditorFormatting.wrapInline(text, selStart, selEnd, CustomSyntax.strike(appSettings.markdownPreferred))); true }
                                 MENU_ID_COMMENT -> { applyFormatting(EditorFormatting.toggleComment(text, selStart, selEnd, appSettings.markdownPreferred)); true }
                                 MENU_ID_LIST -> { applyFormatting(EditorFormatting.toggleLinePrefix(text, selStart, selEnd, "- ")); true }
                                 MENU_ID_CHECKLIST -> { applyFormatting(EditorFormatting.toggleLinePrefix(text, selStart, selEnd, "- [ ] ")); true }
@@ -1674,9 +1677,9 @@ fun EditorScreen(
                             "H1" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.toggleHeading(e.text.toString(), e.selectionStart, e.selectionEnd, 1, md)) } },
                             "H2" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.toggleHeading(e.text.toString(), e.selectionStart, e.selectionEnd, 2, md)) } },
                             "H3" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.toggleHeading(e.text.toString(), e.selectionStart, e.selectionEnd, 3, md)) } },
-                            "B" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.wrapInline(e.text.toString(), e.selectionStart, e.selectionEnd, "**")) } },
+                            "B" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.wrapInline(e.text.toString(), e.selectionStart, e.selectionEnd, CustomSyntax.bold())) } },
                             "I" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.toggleItalic(e.text.toString(), e.selectionStart, e.selectionEnd, md)) } },
-                            "U" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.wrapInline(e.text.toString(), e.selectionStart, e.selectionEnd, "__")) } },
+                            "U" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.wrapInline(e.text.toString(), e.selectionStart, e.selectionEnd, CustomSyntax.underline())) } },
                             "S" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.wrapInline(e.text.toString(), e.selectionStart, e.selectionEnd, if (md) "~~" else "--")) } },
                             "%" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.toggleComment(e.text.toString(), e.selectionStart, e.selectionEnd, md)) } },
                             "-" to { editorRef[0]?.let { e -> applyFormatting(EditorFormatting.toggleLinePrefix(e.text.toString(), e.selectionStart, e.selectionEnd, "- ")) } },

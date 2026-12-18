@@ -9,6 +9,7 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.ReplacementSpan
 import android.text.style.RelativeSizeSpan
 import com.zettelium.app.parser.Txt2TagsRegexes
+import com.zettelium.app.parser.CustomSyntax
 import com.zettelium.app.parser.isCommentLine
 
 /**
@@ -66,6 +67,7 @@ data class SyntaxSpanData(
 
 /** Niveau du titre si la ligne est un titre txt2tags (`=`/`+`) ou markdown ATX, sinon `null`. */
 private fun headingLevel(line: String, markdown: Boolean): Int? {
+    CustomSyntax.active?.let { return it.heading.find(line)?.groupValues?.get(1)?.length }
     Txt2TagsRegexes.title.takeUnless { markdown }?.find(line)?.let { return it.groupValues[1].length }
     Txt2TagsRegexes.numtitle.takeUnless { markdown }?.find(line)?.let { return it.groupValues[1].length }
     Txt2TagsRegexes.markdownHeading.find(line)?.let { return it.groupValues[1].length }
@@ -118,7 +120,7 @@ fun computeSyntaxSpans(
                     when {
                         isComment -> spans.add(SyntaxSpanData(lineStart, lineEnd, false, false, commentColorInt))
                         level != null -> spans.add(SyntaxSpanData(lineStart, lineEnd, true, false, headingColorInt, level))
-                        else -> for (regex in if (markdown) MARKDOWN_MARKUP_REGEXES else MARKUP_REGEXES) {
+                        else -> for (regex in CustomSyntax.active?.markupRegexes ?: if (markdown) MARKDOWN_MARKUP_REGEXES else MARKUP_REGEXES) {
                             for (m in regex.findAll(line)) {
                                 val ms = lineStart + m.range.first
                                 val me = (lineStart + m.range.last + 1).coerceAtMost(text.length)

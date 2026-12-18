@@ -58,6 +58,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -93,6 +95,7 @@ import com.zettelium.app.data.storage.OpenTabsStore
 import com.zettelium.app.data.storage.Indexer
 import com.zettelium.app.data.storage.LinkRepair
 import com.zettelium.app.data.storage.NoteFavoritesStore
+import com.zettelium.app.data.storage.RepoSettingsFile
 import com.zettelium.app.data.storage.NoteFile
 import com.zettelium.app.data.storage.NoteShortcuts
 import com.zettelium.app.data.storage.NoteSortOrder
@@ -143,9 +146,48 @@ class BrowserViewModel(
 
     fun isFavorite(file: NoteFile): Boolean = file.uri.toString() in favoriteUris
 
+    /** Chemin relatif au dépôt d'une note du dossier affiché (clé de `zettelium.json`). */
+    private fun relativePathOf(loaded: BrowserState.Loaded, name: String): String =
+        (loaded.path.map { it.name } + name).joinToString("/")
+
+    private fun updateFavoritesFile(repo: Repository, transform: (MutableSet<String>) -> Unit) {
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            RepoSettingsFile.updateFavorites(app, Uri.parse(repo.treeUri), transform)
+        }
+    }
+
+    /** Aligne les favoris locaux (URI) sur `zettelium.json` (chemins), après l'indexation qui
+     *  fournit la correspondance chemin/URI ; sans fichier, le crée depuis les favoris locaux. */
+    private suspend fun syncFavoritesWithFile(repo: Repository) {
+        val app = getApplication<Application>()
+        val notes = AppDatabase.getInstance(app).noteDao().getAllForRepository(repo.id)
+        fun pathOf(n: com.zettelium.app.data.Note) = if (n.folderPath.isEmpty()) n.fileName else "${n.folderPath}/${n.fileName}"
+        val fromFile = RepoSettingsFile.readFavorites(app, Uri.parse(repo.treeUri))
+        if (fromFile == null) {
+            val local = notes.filter { it.documentUri in favoritesStore.snapshot() }.map { pathOf(it) }
+            if (local.isNotEmpty()) RepoSettingsFile.updateFavorites(app, Uri.parse(repo.treeUri)) { it.addAll(local) }
+            return
+        }
+        var changed = false
+        for (n in notes) {
+            val want = pathOf(n) in fromFile
+            if (want != (n.documentUri in favoritesStore.snapshot())) {
+                favoritesStore.setFavorite(n.documentUri, want)
+                changed = true
+            }
+        }
+        if (changed) withContext(Dispatchers.Main) { notifyFavoritesChanged() }
+    }
+
     fun toggleFavorite(file: NoteFile) {
-        favoritesStore.toggle(file.uri.toString())
+        val loaded = state as? BrowserState.Loaded
+        val now = favoritesStore.toggle(file.uri.toString())
         notifyFavoritesChanged()
+        if (loaded != null) {
+            val path = relativePathOf(loaded, file.name)
+            updateFavoritesFile(loaded.repository) { if (now) it.add(path) else it.remove(path) }
+        }
     }
 
     /** Après toute mutation de [favoritesStore] : rafraîchit la copie observable, planifie
@@ -176,7 +218,10 @@ class BrowserViewModel(
             // Réindexation "au scan de dépôt" (PLAN.md phase 4) : rattrape les fichiers
             // ajoutés/modifiés/retirés hors de l'app depuis la dernière ouverture — récursive
             // (round 11bis), couvre les sous-dossiers pour la recherche/les backlinks.
-            launch(Dispatchers.IO) { Indexer(app).indexRepository(repo) }
+            launch(Dispatchers.IO) {
+                Indexer(app).indexRepository(repo)
+                runCatching { syncFavoritesWithFile(repo) }
+            }
             // Liste des dépôts (destinations de déplacement) — chargée après l'affichage de la
             // liste pour ne pas alourdir le moment critique du premier rendu/défilement.
             repositories = withContext(Dispatchers.IO) {
@@ -293,6 +338,7 @@ class BrowserViewModel(
             // aucune note derrière elle.
             favoritesStore.setFavorite(file.uri.toString(), false)
             notifyFavoritesChanged()
+            relativePathOf(loaded, file.name).let { p -> updateFavoritesFile(loaded.repository) { it.remove(p) } }
             OpenTabsStore.getInstance(app).close(file.uri.toString())
             launch(Dispatchers.IO) { Indexer(app).indexRepository(current.repository) }
         }
@@ -326,6 +372,9 @@ class BrowserViewModel(
             // "disparaîtrait" silencieusement (nouvelle URI absente de `NoteFavoritesStore`).
             favoritesStore.rekey(file.uri.toString(), newUri.toString())
             notifyFavoritesChanged()
+            val oldPath = relativePathOf(loaded, file.name)
+            val newPath = relativePathOf(loaded, newName)
+            updateFavoritesFile(current.repository) { if (it.remove(oldPath)) it.add(newPath) }
             OpenTabsStore.getInstance(app).let { tabs ->
                 if (tabs.tabs.any { it.documentUri == file.uri.toString() }) {
                     tabs.replace(file.uri.toString(), OpenTabsStore.Tab(current.repository.id, newUri.toString(), newName))
@@ -388,9 +437,21 @@ class BrowserViewModel(
                     notifyFavoritesChanged()
                 }
             }
+            val sourcePath = relativePathOf(loaded, file.name)
             launch(Dispatchers.IO) {
                 Indexer(app).indexRepository(sourceRepository)
                 if (targetRepository.id != sourceRepository.id) Indexer(app).indexRepository(targetRepository)
+                if (outcome == MoveOutcome.MOVED && newUri != null) {
+                    // Le chemin d'arrivée vient de l'index (l'ID de dossier SAF est opaque).
+                    val moved = AppDatabase.getInstance(app).noteDao().getByUri(targetRepository.id, newUri.toString())
+                    val newPath = moved?.let { if (it.folderPath.isEmpty()) it.fileName else "${it.folderPath}/${it.fileName}" }
+                    val sourceTree = Uri.parse(sourceRepository.treeUri)
+                    var had = false
+                    RepoSettingsFile.updateFavorites(app, sourceTree) { had = it.remove(sourcePath) }
+                    if (had && newPath != null) {
+                        RepoSettingsFile.updateFavorites(app, Uri.parse(targetRepository.treeUri)) { it.add(newPath) }
+                    }
+                }
             }
             onResult(outcome)
         }
@@ -849,7 +910,12 @@ fun BrowserScreen(
                         }
                         items(sortedFiles, key = { it.uri.toString() }) { file ->
                             ListItem(
-                                headlineContent = { Text(file.name) },
+                                headlineContent = {
+                                    Text(file.name, color = LocalContentColor.current.copy(alpha = noteAgeAlpha(file.lastModified)))
+                                },
+                                colors = if (viewModel.isFavorite(file)) {
+                                    ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f))
+                                } else ListItemDefaults.colors(),
                                 supportingContent = {
                                     // Même teinte grise discrète que les commentaires txt2tags
                                     // dans l'éditeur (retour utilisateur) — voir `commentColor`
@@ -1163,5 +1229,17 @@ fun BrowserScreen(
                 TextButton(onClick = { showOptionsRemoveConfirm = false }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
+    }
+}
+
+/** Teinte du nom selon la dernière modification : plus récent = plus foncé. */
+internal fun noteAgeAlpha(lastModified: Long, now: Long = System.currentTimeMillis()): Float {
+    if (lastModified <= 0L) return 1f
+    val days = (now - lastModified) / 86_400_000L
+    return when {
+        days < 1 -> 1f
+        days <= 7 -> 0.8f
+        days <= 30 -> 0.65f
+        else -> 0.5f
     }
 }

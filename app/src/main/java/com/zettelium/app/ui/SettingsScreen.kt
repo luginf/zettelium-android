@@ -657,13 +657,61 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
             )
             val markup by settings.markupPreference
-            listOf("txt2tags", "markdown").forEach { option ->
+            listOf("txt2tags", "markdown", "custom").forEach { option ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().clickable { settings.setMarkupPreference(option) }.padding(horizontal = 16.dp, vertical = 4.dp),
                 ) {
                     RadioButton(selected = markup == option, onClick = null)
-                    Text(if (option == "markdown") "Markdown" else option, modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp))
+                    Text(
+                        when (option) {
+                            "markdown" -> "Markdown"
+                            "custom" -> stringResource(R.string.settings_markup_custom)
+                            else -> option
+                        },
+                        modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+                    )
+                }
+            }
+            if (markup == "custom") {
+                val encoded by settings.customSyntax
+                val custom = com.zettelium.app.parser.CustomSyntaxConfig.decode(encoded)
+                fun save(c: com.zettelium.app.parser.CustomSyntaxConfig) = settings.setCustomSyntax(c.encode())
+                Text(
+                    stringResource(R.string.custom_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+                @Composable
+                fun field(label: Int, value: String, onChange: (String) -> Unit) = OutlinedTextField(
+                    value = value, onValueChange = onChange, singleLine = true, label = { Text(stringResource(label)) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                )
+                field(R.string.custom_bold, custom.bold) { save(custom.copy(bold = it.trim())) }
+                field(R.string.custom_italic, custom.italic) { save(custom.copy(italic = it.trim())) }
+                field(R.string.custom_underline, custom.underline) { save(custom.copy(underline = it.trim())) }
+                field(R.string.custom_strike, custom.strike) { save(custom.copy(strike = it.trim())) }
+                field(R.string.custom_mono, custom.mono) { save(custom.copy(mono = it.trim())) }
+                field(R.string.custom_heading_marker, custom.headingMarker) { save(custom.copy(headingMarker = it.trim())) }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    Switch(checked = custom.headingPrefix, onCheckedChange = { save(custom.copy(headingPrefix = it)) })
+                    Text(stringResource(R.string.custom_heading_prefix), modifier = Modifier.padding(start = 12.dp))
+                }
+                field(R.string.custom_comment, custom.comment) { save(custom.copy(comment = it.trim())) }
+                custom.validate()?.let { key ->
+                    val msg = when (key) {
+                        "custom.errSpace" -> R.string.custom_err_space
+                        "custom.errDuplicate" -> R.string.custom_err_duplicate
+                        else -> R.string.custom_err_heading
+                    }
+                    Text(
+                        stringResource(msg),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
                 }
             }
 

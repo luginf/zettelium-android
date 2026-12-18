@@ -396,4 +396,17 @@
     <string name="graph_no_links">"Cette note n\'a aucun lien entrant ou sortant."</string>
     <string name="editor_open_graph">"Graphe des liens"</string>
     <string name="folder_count_desc">"%1$d notes, sous-dossiers compris"</string>
+    <string name="settings_markup_custom">"Personnalisé"</string>
+    <string name="custom_hint">"Balisage personnalisé : délimiteur de chaque style (vide = désactivé). Les listes, tableaux, liens et blocs de code restent ceux de txt2tags."</string>
+    <string name="custom_bold">"Gras"</string>
+    <string name="custom_italic">"Italique"</string>
+    <string name="custom_underline">"Souligné"</string>
+    <string name="custom_strike">"Barré"</string>
+    <string name="custom_mono">"Code en ligne"</string>
+    <string name="custom_heading_marker">"Caractère du titre (un seul)"</string>
+    <string name="custom_heading_prefix">"Titre en préfixe (## Titre) au lieu d\'encadré (== Titre ==)"</string>
+    <string name="custom_comment">"Préfixe de commentaire"</string>
+    <string name="custom_err_space">"Un délimiteur ne peut pas contenir d\'espace."</string>
+    <string name="custom_err_duplicate">"Deux styles ne peuvent pas avoir le même délimiteur."</string>
+    <string name="custom_err_heading">"Le caractère du titre doit être un seul caractère visible."</string>
 </resources>

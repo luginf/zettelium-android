@@ -392,6 +392,7 @@ class SafRepositoryAccess(
     private fun isNoteFileName(name: String): Boolean {
         // Une image n'est jamais une note, même avec « tous les fichiers » : la lire comme texte plantait.
         if (Attachments.isImageName(name)) return false
+        if (name == RepoSettingsFile.NAME) return false
         val settings = AppSettings.getInstance(context)
         if (settings.noteExtensionsFilterDisabled.value) return true
         return settings.noteExtensionsList().any { name.endsWith(it, ignoreCase = true) }

@@ -1,5 +1,6 @@
 package com.zettelium.app.ui
 
+import com.zettelium.app.parser.CustomSyntax
 import com.zettelium.app.parser.Txt2TagsChecklist
 import com.zettelium.app.parser.Txt2TagsRegexes
 
@@ -67,6 +68,7 @@ object EditorFormatting {
 
     /** Italique : `//x//`, ou `*x*` en markdown sans confondre avec le gras `**x**`. */
     fun toggleItalic(text: String, selStart: Int, selEnd: Int, markdown: Boolean): Triple<String, Int, Int> {
+        CustomSyntax.active?.let { return wrapInline(text, selStart, selEnd, it.config.italic) }
         if (!markdown) return wrapInline(text, selStart, selEnd, "//")
         var start = minOf(selStart, selEnd)
         var end = maxOf(selStart, selEnd)
@@ -90,6 +92,10 @@ object EditorFormatting {
 
     /** Commentaire : préfixe `% `, ou `<!-- ligne -->` en markdown. */
     fun toggleComment(text: String, selStart: Int, selEnd: Int, markdown: Boolean): Triple<String, Int, Int> {
+        if (CustomSyntax.active != null) {
+            val prefix = CustomSyntax.commentPrefix() ?: return Triple(text, selStart, selEnd)
+            return toggleLinePrefix(text, selStart, selEnd, "$prefix ")
+        }
         if (!markdown) return toggleLinePrefix(text, selStart, selEnd, "% ")
         val start = minOf(selStart, selEnd)
         val end = maxOf(selStart, selEnd)
@@ -122,6 +128,19 @@ object EditorFormatting {
         val lineEndSearch = text.indexOf('\n', lineStart)
         val lineEnd = if (lineEndSearch == -1) text.length else lineEndSearch
         val line = text.substring(lineStart, lineEnd)
+        CustomSyntax.active?.let { custom ->
+            val found = custom.heading.find(line)
+            val content = (found?.groupValues?.get(2) ?: line).trim()
+            val marker = custom.config.headingMarker.repeat(depth)
+            val newLine = when {
+                found != null && found.groupValues[1].length == depth -> content
+                custom.config.headingPrefix -> "$marker $content"
+                else -> "$marker $content $marker"
+            }
+            val newText = text.substring(0, lineStart) + newLine + text.substring(lineEnd)
+            val cursor = lineStart + newLine.length
+            return Triple(newText, cursor, cursor)
+        }
         // Les regex du parseur : un marqueur mal équilibré ("== foo =") n'est pas un titre.
         val t2t = Txt2TagsRegexes.title.find(line)
         val md = Txt2TagsRegexes.markdownHeading.find(line)
