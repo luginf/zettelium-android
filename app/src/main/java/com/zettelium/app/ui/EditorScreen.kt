@@ -31,6 +31,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
@@ -48,6 +50,8 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.History
@@ -245,6 +249,8 @@ fun EditorScreen(
     var overflowPage by remember { mutableStateOf<String?>(null) }
     val rootView = LocalView.current
     var showRenameDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var noteInfo by remember { mutableStateOf<Pair<Long, Long>?>(null) }
 
     // Notes chiffrées façon QOwnNotes (voir `NoteCrypto`/`EditorViewModel.unlock`/
     // `encryptNote`/`decryptNotePermanently`) — `passwordChecking` évite un double clic sur
@@ -912,6 +918,22 @@ fun EditorScreen(
                                     onClick = {
                                         showOverflowMenu = false
                                         showRenameDialog = true
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.editor_note_info)) },
+                                    leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        viewModel.noteInfo { size, mtime -> noteInfo = size to mtime }
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.editor_delete_note)) },
+                                    leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        showDeleteDialog = true
                                     },
                                 )
                                 DropdownMenuItem(
@@ -1980,6 +2002,40 @@ fun EditorScreen(
         )
     }
 
+    noteInfo?.let { (size, mtime) ->
+        val sizeText = if (size < 1024) "$size o" else String.format("%.1f Ko (%d o)", size / 1024.0, size)
+        val dateText = if (mtime > 0) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.MEDIUM).format(java.util.Date(mtime)) else "?"
+        AlertDialog(
+            onDismissRequest = { noteInfo = null },
+            title = { Text(stringResource(R.string.editor_note_info)) },
+            text = {
+                Column {
+                    Text(documentName, style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(8.dp))
+                    Text(String.format(stringResource(R.string.editor_info_size), sizeText))
+                    Text(String.format(stringResource(R.string.editor_info_modified), dateText))
+                }
+            },
+            confirmButton = { TextButton(onClick = { noteInfo = null }) { Text(stringResource(R.string.colorpicker_ok)) } },
+        )
+    }
+    if (showDeleteDialog) {
+        val deleteFailedText = stringResource(R.string.editor_delete_failed)
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text(stringResource(R.string.browser_delete_note_title)) },
+            text = { Text(String.format(stringResource(R.string.browser_delete_note_text), documentName)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteDialog = false
+                    viewModel.deleteNote { ok ->
+                        if (ok) onBack() else coroutineScope.launch { snackbarHostState.showSnackbar(deleteFailedText) }
+                    }
+                }) { Text(stringResource(R.string.browser_delete_note_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.action_close)) } },
+        )
+    }
     if (showRenameDialog) {
         RenameNoteDialog(
             currentName = documentName,

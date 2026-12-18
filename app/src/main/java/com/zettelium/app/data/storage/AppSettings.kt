@@ -459,6 +459,35 @@ class AppSettings private constructor(context: Context) {
         scheduleDurableExport()
     }
 
+    /** Teinte des notes selon l'ancienneté : interrupteur et trois seuils en jours. */
+    var ageTint = mutableStateOf(prefs.getBoolean("age_tint", true))
+        private set
+    var ageDay1 = mutableStateOf(prefs.getInt("age_day1", 7))
+        private set
+    var ageDay2 = mutableStateOf(prefs.getInt("age_day2", 30))
+        private set
+    var ageDay3 = mutableStateOf(prefs.getInt("age_day3", 180))
+        private set
+
+    fun setAgeTint(value: Boolean) {
+        ageTint.value = value
+        prefs.edit().putBoolean("age_tint", value).apply()
+        scheduleDurableExport()
+    }
+
+    /** [index] 1 à 3. */
+    fun setAgeDay(index: Int, value: Int) {
+        val v = value.coerceIn(0, 9999)
+        val (state, key) = when (index) {
+            1 -> ageDay1 to "age_day1"
+            2 -> ageDay2 to "age_day2"
+            else -> ageDay3 to "age_day3"
+        }
+        state.value = v
+        prefs.edit().putInt(key, v).apply()
+        scheduleDurableExport()
+    }
+
     /** Onglets de notes ; désactivés, une seule note est retenue (voir [OpenTabsStore]). */
     var tabsEnabled = mutableStateOf(prefs.getBoolean(KEY_TABS_ENABLED, true))
         private set

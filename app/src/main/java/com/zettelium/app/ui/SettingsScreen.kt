@@ -459,6 +459,39 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 Text(stringResource(R.string.settings_tabs_enabled), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 Switch(checked = tabsEnabled, onCheckedChange = { settings.setTabsEnabled(it) })
             }
+            val ageTint by settings.ageTint
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                Text(stringResource(R.string.settings_age_tint), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Switch(checked = ageTint, onCheckedChange = { settings.setAgeTint(it) })
+            }
+            if (ageTint) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    val labels = listOf(R.string.settings_age_day1, R.string.settings_age_day2, R.string.settings_age_day3)
+                    val values = listOf(settings.ageDay1.value, settings.ageDay2.value, settings.ageDay3.value)
+                    for (i in 0..2) {
+                        var text by remember(values[i]) { mutableStateOf(values[i].toString()) }
+                        OutlinedTextField(
+                            value = text,
+                            onValueChange = { t ->
+                                val digits = t.filter { c -> c.isDigit() }.take(4)
+                                text = digits
+                                digits.toIntOrNull()?.let { settings.setAgeDay(i + 1, it) }
+                            },
+                            label = { Text(stringResource(labels[i])) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
             val editorToolbar by settings.editorToolbar
             Row(
                 verticalAlignment = Alignment.CenterVertically,

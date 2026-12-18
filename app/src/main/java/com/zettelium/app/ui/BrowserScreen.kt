@@ -620,6 +620,11 @@ fun BrowserScreen(
     var fileForActions by remember { mutableStateOf<NoteFile?>(null) }
     var imageShown by remember { mutableStateOf<NoteFile?>(null) }
     val listImages by com.zettelium.app.data.storage.AppSettings.getInstance(androidx.compose.ui.platform.LocalContext.current).listImages
+    val ageTintOn by settings.ageTint
+    val ageD1 by settings.ageDay1
+    val ageD2 by settings.ageDay2
+    val ageD3 by settings.ageDay3
+    val ageDays = listOf(ageD1, ageD2, ageD3)
     androidx.compose.runtime.LaunchedEffect(listImages) { viewModel.refresh() }
     var fileToRename by remember { mutableStateOf<NoteFile?>(null) }
     var fileToMove by remember { mutableStateOf<NoteFile?>(null) }
@@ -911,7 +916,7 @@ fun BrowserScreen(
                         items(sortedFiles, key = { it.uri.toString() }) { file ->
                             ListItem(
                                 headlineContent = {
-                                    Text(file.name, color = LocalContentColor.current.copy(alpha = noteAgeAlpha(file.lastModified)))
+                                    Text(file.name, color = LocalContentColor.current.copy(alpha = noteAgeAlpha(file.lastModified, ageTintOn, ageDays)))
                                 },
                                 colors = if (viewModel.isFavorite(file)) {
                                     ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f))
@@ -1233,13 +1238,19 @@ fun BrowserScreen(
 }
 
 /** Teinte du nom selon la dernière modification : plus récent = plus foncé. */
-internal fun noteAgeAlpha(lastModified: Long, now: Long = System.currentTimeMillis()): Float {
-    if (lastModified <= 0L) return 1f
+internal fun noteAgeAlpha(
+    lastModified: Long,
+    enabled: Boolean = true,
+    thresholds: List<Int> = listOf(7, 30, 180),
+    now: Long = System.currentTimeMillis(),
+): Float {
+    if (!enabled || lastModified <= 0L) return 1f
+    val (d1, d2, d3) = thresholds.map { it.coerceAtLeast(0) }.sorted()
     val days = (now - lastModified) / 86_400_000L
     return when {
-        days < 1 -> 1f
-        days <= 7 -> 0.8f
-        days <= 30 -> 0.65f
-        else -> 0.5f
+        days < d1 -> 1f
+        days <= d2 -> 0.65f
+        days <= d3 -> 0.45f
+        else -> 0.3f
     }
 }

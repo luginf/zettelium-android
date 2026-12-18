@@ -409,4 +409,13 @@
     <string name="custom_err_space">"Ein Begrenzer darf kein Leerzeichen enthalten."</string>
     <string name="custom_err_duplicate">"Zwei Stile dürfen nicht denselben Begrenzer haben."</string>
     <string name="custom_err_heading">"Das Überschriftzeichen muss ein einzelnes sichtbares Zeichen sein."</string>
+    <string name="editor_note_info">"Informationen"</string>
+    <string name="editor_delete_note">"Notiz löschen"</string>
+    <string name="editor_info_size">"Größe: %1$s"</string>
+    <string name="editor_info_modified">"Zuletzt geändert: %1$s"</string>
+    <string name="editor_delete_failed">"Löschen fehlgeschlagen"</string>
+    <string name="settings_age_tint">"Ältere Notizen abschwächen"</string>
+    <string name="settings_age_day1">"Volle Farbe (Tage)"</string>
+    <string name="settings_age_day2">"Leicht abgeschwächt (Tage)"</string>
+    <string name="settings_age_day3">"Abgeschwächt (Tage)"</string>
 </resources>

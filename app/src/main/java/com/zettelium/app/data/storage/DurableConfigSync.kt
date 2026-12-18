@@ -99,6 +99,10 @@ object DurableConfigSync {
             "image_location" to settings.imageLocation.value,
             "image_naming" to settings.imageNaming.value,
             "image_max_kb" to settings.imageMaxKb.value.toString(),
+            "age_tint" to IniConfigStore.yesNo(settings.ageTint.value),
+            "age_day1" to settings.ageDay1.value.toString(),
+            "age_day2" to settings.ageDay2.value.toString(),
+            "age_day3" to settings.ageDay3.value.toString(),
             "note_sort_favorites_first" to IniConfigStore.yesNo(settings.noteSortFavoritesFirst.value),
             "id_pattern" to settings.idPattern.value,
             "id_generation_format" to settings.idGenerationFormat.value,
@@ -217,6 +221,8 @@ object DurableConfigSync {
         values["image_location"]?.let(settings::setImageLocation)
         values["image_naming"]?.let(settings::setImageNaming)
         values["image_max_kb"]?.toIntOrNull()?.let(settings::setImageMaxKb)
+        IniConfigStore.bool(values["age_tint"])?.let(settings::setAgeTint)
+        for (i in 1..3) values["age_day$i"]?.toIntOrNull()?.let { settings.setAgeDay(i, it) }
         values["note_sort_order"]?.let { name -> NoteSortOrder.entries.find { it.name == name }?.let(settings::setNoteSortOrder) }
         values["id_pattern"]?.let(settings::setIdPattern)
         values["id_generation_format"]?.let(settings::setIdGenerationFormat)

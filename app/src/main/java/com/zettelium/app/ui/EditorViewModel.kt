@@ -763,6 +763,45 @@ class EditorViewModel(
         }
     }
 
+    /** Taille (octets) et dernière modification (epoch ms) du fichier de la note. */
+    fun noteInfo(onResult: (Long, Long) -> Unit) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val (size, mtime) = withContext(Dispatchers.IO) {
+                val doc = androidx.documentfile.provider.DocumentFile.fromSingleUri(app, documentUri)
+                (doc?.length() ?: 0L) to (doc?.lastModified() ?: 0L)
+            }
+            onResult(size, mtime)
+        }
+    }
+
+    /** Supprime le fichier de la note puis nettoie favoris, onglet et index. */
+    fun deleteNote(onDone: (Boolean) -> Unit) {
+        val app = getApplication<Application>()
+        autosaveJob?.cancel()
+        viewModelScope.launch {
+            val repository = withContext(Dispatchers.IO) {
+                AppDatabase.getInstance(app).repositoryDao().getById(repositoryId)
+            }
+            if (repository == null) return@launch onDone(false)
+            val note = withContext(Dispatchers.IO) { AppDatabase.getInstance(app).noteDao().getByUri(repositoryId, documentUri.toString()) }
+            val relPath = note?.let { if (it.folderPath.isEmpty()) it.fileName else "${it.folderPath}/${it.fileName}" } ?: fileName
+            val deleted = withContext(Dispatchers.IO) {
+                SafRepositoryAccess(app, Uri.parse(repository.treeUri)).deleteNoteFile(documentUri)
+            }
+            if (deleted) {
+                favoritesStore.setFavorite(documentUri.toString(), false)
+                com.zettelium.app.data.storage.OpenTabsStore.getInstance(app).close(documentUri.toString())
+                DurableConfigSync.scheduleStateExport(app)
+                viewModelScope.launch(Dispatchers.IO) {
+                    com.zettelium.app.data.storage.RepoSettingsFile.updateFavorites(app, Uri.parse(repository.treeUri)) { it.remove(relPath) }
+                    Indexer(app).indexRepository(repository)
+                }
+            }
+            onDone(deleted)
+        }
+    }
+
     /** Dépôt (URI de l'arbre), dossier et chemin de la note pour la gestion des images. */
     fun imageManagerInfo(onResult: (Uri, String, String) -> Unit) {
         viewModelScope.launch {

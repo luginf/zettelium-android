@@ -409,4 +409,13 @@
     <string name="custom_err_space">"Un delimitador no puede contener espacios."</string>
     <string name="custom_err_duplicate">"Dos estilos no pueden tener el mismo delimitador."</string>
     <string name="custom_err_heading">"El carácter del título debe ser un solo carácter visible."</string>
+    <string name="editor_note_info">"Información"</string>
+    <string name="editor_delete_note">"Eliminar nota"</string>
+    <string name="editor_info_size">"Tamaño: %1$s"</string>
+    <string name="editor_info_modified">"Última modificación: %1$s"</string>
+    <string name="editor_delete_failed">"No se pudo eliminar"</string>
+    <string name="settings_age_tint">"Atenuar las notas antiguas"</string>
+    <string name="settings_age_day1">"Color pleno (días)"</string>
+    <string name="settings_age_day2">"Poco atenuado (días)"</string>
+    <string name="settings_age_day3">"Atenuado (días)"</string>
 </resources>

@@ -409,4 +409,13 @@
     <string name="custom_err_space">"A delimiter cannot contain a space."</string>
     <string name="custom_err_duplicate">"Two styles cannot share the same delimiter."</string>
     <string name="custom_err_heading">"The heading character must be a single visible character."</string>
+    <string name="editor_note_info">"Information"</string>
+    <string name="editor_delete_note">"Delete note"</string>
+    <string name="editor_info_size">"Size: %1$s"</string>
+    <string name="editor_info_modified">"Last modified: %1$s"</string>
+    <string name="editor_delete_failed">"Delete failed"</string>
+    <string name="settings_age_tint">"Fade older notes"</string>
+    <string name="settings_age_day1">"Full color (days)"</string>
+    <string name="settings_age_day2">"Slightly faded (days)"</string>
+    <string name="settings_age_day3">"Faded (days)"</string>
 </resources>
