@@ -2967,3 +2967,11 @@ Non essayé sur appareil : réparation des backlinks, lecture du `.ini`/état à
 - Compteur à droite de chaque dépôt (accueil) et de chaque sous-dossier (navigateur), sous-dossiers compris, comme sur web et desktop.
 - Calculé depuis l'index Room (`NoteDao.observeFolderCounts`, `GROUP BY repositoryId, folderPath`, agrégé vers les dossiers parents par `FolderCounts.aggregate`) : aucun parcours SAF, mis à jour en direct. Contrepartie : un dépôt pas encore indexé affiche 0 ; les images et `backups/` ne sont pas indexés donc pas comptés.
 - Chaîne `folder_count_desc` (description TalkBack) en fr/en/es/de. Test : `FolderCountsTest`. Compilé et testé en JVM, pas essayé sur téléphone.
+
+## Round - Teinte, favoris dans le dépôt, balisage personnalisé, Maintenance (2026-12-18)
+
+- Teinte des noms selon la dernière modification (`noteAgeAlpha`, interrupteur et trois seuils en jours dans les réglages, défaut 7/30/180) ; fond distinct des favoris.
+- Favoris partagés entre plateformes par `zettelium.json` à la racine du dépôt (`RepoSettingsFile`) : lu/synchronisé à l'ouverture du dépôt, mis à jour à chaque bascule ; jamais d'écrasement d'un fichier illisible. Alternative écartée : tombstones (retirer = relire/réécrire suffit).
+- Balisage personnalisé (`CustomSyntax`, clé `custom_syntax`, séparateur `¦`) : copie du desktop ; la tabulation a été écartée comme séparateur (casse le .ini durable).
+- Menu Maintenance de l'éditeur : « Informations » (taille, date) et « Supprimer la note » (`EditorViewModel.noteInfo/deleteNote`).
+- Compilé et testé en JVM (`CustomSyntaxTest` 6/6), release installée sur le téléphone, rien vu à l'écran au moment de l'écriture.

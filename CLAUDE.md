@@ -91,3 +91,13 @@ Interface en FR, EN, ES, DE (traductions ES/DE non relues par un natif). Chaîne
 ## TOC épinglée (2026-12-11)
 
 Épingle dans la feuille TOC : panneau `PinnedTocPanel` à droite (édition et aperçu), 40 % de la largeur, borné 140-220dp. Réglage `toc_pinned` (même clé que desktop). Une fois épinglée, le bouton TOC masque/réaffiche (`tocHidden`, non persisté). Section en cours surlignée ; un titre choisi monte en haut de la vue ; un clavier fermé le reste. Installé et validé sur téléphone le 2026-12-11.
+
+## Teinte, favoris partagés, ouverture rapide, balisage personnalisé (2026-12-18)
+
+- **Teinte par ancienneté** : opacité du nom de la note selon la DERNIÈRE MODIFICATION (pas la création) : 1 / 0,65 / 0,45 / 0,3 avec trois seuils en jours réglables (défaut 7, 30, 180) et un interrupteur. Clés `age_tint`, `age_day1..3` (exportées dans la config durable). Fond distinct pour les favoris (`primaryContainer` 40 % ; web `.file-item-fav`).
+- **Favoris dans le dépôt** : `zettelium.json` à la racine de chaque dépôt, `{"version":1,"favorites":["chemin/relatif.txt"]}`, source de vérité. Clés inconnues conservées, fichier illisible jamais écrasé, masqué des listes, synchronisé à l'ouverture du dépôt, créé depuis les favoris locaux s'il manque. Pas de tombstone : retirer un favori = relire puis réécrire. Les caches locaux restent (config.ini / SharedPreferences / IndexedDB).
+- **Ouverture rapide** Ctrl+Maj+O (desktop et web).
+- **Balisage personnalisé** (`markup_preference = custom`) : objet global `CustomSyntax.active` lu par le parseur, la coloration, la TOC et les menus de format. Table : gras, italique, souligné, barré, mono, caractère de titre (préfixe `## T` ou encadré `== T ==`), préfixe de commentaire. Listes, tableaux, liens, images, blocs de code restent txt2tags (changer les marqueurs de liste collisionne avec `#`, `+`, `:`, cases à cocher, indentation). Table invalide (espace, doublon, titre de plus d'un caractère) : mode désactivé + erreur dans les réglages. Stockage `custom_syntax`, champs séparés par `¦` (U+00A6, jamais la tabulation : elle casse le .ini). Une même copie du fichier `CustomSyntax` sur chaque port ; tests `CustomSyntaxTest` (web : `test/cases.js`).
+- **Menu Maintenance** : « Informations » (taille, dernière modification) et « Supprimer la note » (confirmation, retrait des favoris/index/onglets, fermeture de l'éditeur).
+- Non vérifié à l'écran ni sur un vrai Nextcloud pour la synchro des favoris.
+- Fichiers : `data/storage/RepoSettingsFile.kt`, `parser/CustomSyntax.kt`, `noteAgeAlpha` (`ui/BrowserScreen.kt`, lit `AppSettings.ageTint/ageDay1..3`). Suppression depuis l'éditeur : `EditorViewModel.deleteNote`. Détail dans `HISTORY.md`. Release installée sur le téléphone le 2026-12-18.
