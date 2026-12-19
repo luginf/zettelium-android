@@ -862,260 +862,44 @@ fun EditorScreen(
                         // Insertion d'ID/lien Zettelkasten déplacées ici (au lieu d'icônes dédiées) pour
                         // faire de la place à la table des matières dans la barre d'appli, déjà chargée —
                         // ce sont des actions moins fréquentes que naviguer/prévisualiser/enregistrer.
-                        DropdownMenu(expanded = showOverflowMenu, onDismissRequest = { showOverflowMenu = false }) {
-                            if (overflowPage == "zettelkasten") {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.settings_zettelkasten_header), style = MaterialTheme.typography.titleSmall) },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) },
-                                    onClick = { overflowPage = null },
-                                )
-                                HorizontalDivider()
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_insert_id_desc)) },
-                                    leadingIcon = { Icon(Icons.Filled._123, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        insertAtCursor(ZettelkastenLinks.generateId(format = appSettings.idGenerationFormat.value))
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_insert_link_desc)) },
-                                    leadingIcon = { Icon(Icons.Filled.Link, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        viewModel.loadLinkableNotes { notes ->
-                                            linkPickerNotes = notes
-                                            showLinkPicker = true
-                                        }
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_goto_id)) },
-                                    leadingIcon = { Icon(Icons.Filled.GpsFixed, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        goToId()
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_insert_tag)) },
-                                    leadingIcon = { Icon(Icons.Filled.Numbers, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        viewModel.loadTagCounts { tagPickerTags = it }
-                                    },
-                                )
-                            } else if (overflowPage == "maintenance") {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_maintenance), style = MaterialTheme.typography.titleSmall) },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) },
-                                    onClick = { overflowPage = null },
-                                )
-                                HorizontalDivider()
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.browser_rename_note)) },
-                                    leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        showRenameDialog = true
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_note_info)) },
-                                    leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        viewModel.noteInfo { size, mtime -> noteInfo = size to mtime }
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_delete_note)) },
-                                    leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        showDeleteDialog = true
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.image_manager_menu_note)) },
-                                    leadingIcon = { Icon(Icons.Filled.Image, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        viewModel.imageManagerInfo { tree, folder, path -> imageManager = Triple(tree, folder, path) }
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_create_backup)) },
-                                    leadingIcon = { Icon(Icons.Filled.History, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        viewModel.createBackup { name ->
-                                            coroutineScope.launch {
-                                                snackbarHostState.showSnackbar(
-                                                    if (name != null) String.format(backupCreatedTemplate, name) else backupFailedText,
-                                                )
-                                            }
-                                        }
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_restore_backup)) },
-                                    leadingIcon = { Icon(Icons.Filled.Restore, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        viewModel.loadBackups { backups ->
-                                            availableBackups = backups
-                                            showBackupRestore = true
-                                        }
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(if (viewModel.isFavorite) R.string.browser_unfavorite_note else R.string.browser_favorite_note)) },
-                                    leadingIcon = {
-                                        Icon(if (viewModel.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder, contentDescription = null)
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        viewModel.toggleFavorite()
-                                    },
-                                )
-                                // Chiffrement façon QOwnNotes (voir `NoteCrypto`) - l'action
-                                // proposée dépend de l'état courant de la note (jamais les deux
-                                // en même temps).
-                                if (loaded?.isEncrypted == false) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.editor_encrypt_note)) },
-                                        leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
-                                        onClick = {
-                                            showOverflowMenu = false
-                                            showEncryptDialog = true
-                                        },
-                                    )
-                                }
-                                if (loaded?.isEncrypted == true) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.editor_decrypt_note)) },
-                                        leadingIcon = { Icon(Icons.Filled.LockOpen, contentDescription = null) },
-                                        onClick = {
-                                            showOverflowMenu = false
-                                            showDecryptConfirm = true
-                                        },
-                                    )
-                                }
-                            } else {
-                                if (!previewMode) {
-                                    // Annuler/rétablir dédiés (demande explicite) - placés en tête,
-                                    // ce sont les actions d'édition les plus fondamentales. Grisés
-                                    // (pas masqués) quand il n'y a rien à défaire/refaire, comme
-                                    // "Enregistrer" plus haut dans la barre d'appli.
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.editor_undo)) },
-                                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null) },
-                                        enabled = viewModel.canUndo,
-                                        onClick = {
-                                            showOverflowMenu = false
-                                            viewModel.undo()
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.editor_redo)) },
-                                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = null) },
-                                        enabled = viewModel.canRedo,
-                                        onClick = {
-                                            showOverflowMenu = false
-                                            viewModel.redo()
-                                        },
-                                    )
-                                }
-                                // Recherche disponible aussi en aperçu : repasse alors en édition (la
-                                // recherche opère sur l'éditeur natif) puis ouvre la barre.
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_search_desc)) },
-                                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        if (previewMode) appSettings.setPreviewModeEnabled(false)
-                                        openSearch()
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_open_graph)) },
-                                    leadingIcon = { Icon(Icons.Filled.Hub, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        onOpenGraph()
-                                    },
-                                )
-                                if (!previewMode) {
-                                    SubMenuEntry(R.string.settings_zettelkasten_header, Icons.Filled.Numbers) { overflowPage = "zettelkasten" }
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.editor_insert_image_desc)) },
-                                        leadingIcon = { Icon(Icons.Filled.Image, contentDescription = null) },
-                                        onClick = {
-                                            showOverflowMenu = false
-                                            imagePickerLauncher.launch(
-                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        EditorOverflowMenu(
+                            expanded = showOverflowMenu, page = overflowPage, viewModel = viewModel, previewMode = previewMode,
+                            isEncrypted = loaded?.isEncrypted, keepScreenOnEnabled = keepScreenOnEnabled,
+                            a = EditorMenuActions(
+                                dismiss = { showOverflowMenu = false },
+                                setPage = { overflowPage = it },
+                                insertId = { insertAtCursor(ZettelkastenLinks.generateId(format = appSettings.idGenerationFormat.value)) },
+                                openLinkPicker = { viewModel.loadLinkableNotes { notes -> linkPickerNotes = notes; showLinkPicker = true } },
+                                goToId = { goToId() },
+                                openTagPicker = { viewModel.loadTagCounts { tagPickerTags = it } },
+                                rename = { showRenameDialog = true },
+                                info = { viewModel.noteInfo { size, mtime -> noteInfo = size to mtime } },
+                                delete = { showDeleteDialog = true },
+                                openImageManager = { viewModel.imageManagerInfo { tree, folder, path -> imageManager = Triple(tree, folder, path) } },
+                                createBackup = {
+                                    viewModel.createBackup { name ->
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar(
+                                                if (name != null) String.format(backupCreatedTemplate, name) else backupFailedText,
                                             )
-                                        },
-                                    )
-                                }
-                                // Sépare les actions d'édition (haut) de celles de la note (favori, renommer...).
-                                HorizontalDivider()
-                                // Greffons JS (voir ~/src/zettelium/zettelium-plugins/CLAUDE.md,
-                                // première version) - exécute un script du sous-dossier
-                                // "plugins" du dépôt sur le contenu actuel de la note.
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_plugins)) },
-                                    leadingIcon = { Icon(Icons.Filled.Build, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        viewModel.loadPlugins { plugins ->
-                                            availablePlugins = plugins
-                                            showPluginRun = true
                                         }
-                                    },
-                                )
-                                SubMenuEntry(R.string.editor_maintenance, Icons.Filled.Handyman) { overflowPage = "maintenance" }
-                                // Reflète/écrit le même réglage global qu'Réglages > Éditeur
-                                // (AppSettings.keepScreenOnEnabled) - pas un état par note,
-                                // simple raccourci pour l'activer/désactiver sans quitter la
-                                // fiche en cours (demande explicite).
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.editor_keep_screen_on)) },
-                                    leadingIcon = {
-                                        Icon(
-                                            if (keepScreenOnEnabled) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank,
-                                            contentDescription = null,
-                                        )
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        appSettings.setKeepScreenOnEnabled(!keepScreenOnEnabled)
-                                    },
-                                )
-                                // Réglages accessibles depuis n'importe quelle fiche (retour
-                                // utilisateur), pas seulement depuis l'écran d'accueil. Simple
-                                // empilement de l'écran Réglages - l'éditeur reste dans la pile,
-                                // son ViewModel (et donc un éventuel contenu non enregistré)
-                                // survit à l'aller-retour, pas de garde-fou nécessaire.
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.settings_title)) },
-                                    leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        onOpenSettings()
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.help_title)) },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        onOpenHelp()
-                                    },
-                                )
-                            }
-                        }
+                                    }
+                                },
+                                openRestore = { viewModel.loadBackups { backups -> availableBackups = backups; showBackupRestore = true } },
+                                encrypt = { showEncryptDialog = true },
+                                decryptConfirm = { showDecryptConfirm = true },
+                                openSearch = {
+                                    if (previewMode) appSettings.setPreviewModeEnabled(false)
+                                    openSearch()
+                                },
+                                openGraph = { onOpenGraph() },
+                                pickImage = { imagePickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                openPlugins = { viewModel.loadPlugins { plugins -> availablePlugins = plugins; showPluginRun = true } },
+                                toggleKeepScreenOn = { appSettings.setKeepScreenOnEnabled(!keepScreenOnEnabled) },
+                                openSettings = { onOpenSettings() },
+                                openHelp = { onOpenHelp() },
+                            ),
+                        )
                     }
                 },
             )
@@ -2114,17 +1898,6 @@ fun EditorScreen(
             onDismiss = { showDecryptConfirm = false },
         )
     }
-}
-
-/** Entrée du menu "⋮" qui ouvre un sous-menu. */
-@Composable
-private fun SubMenuEntry(label: Int, icon: ImageVector, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(stringResource(label)) },
-        leadingIcon = { Icon(icon, contentDescription = null) },
-        trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-        onClick = onClick,
-    )
 }
 
 /** "Partager" (entrée système, déjà dans le menu à ce stade) passe tout en bas. */
