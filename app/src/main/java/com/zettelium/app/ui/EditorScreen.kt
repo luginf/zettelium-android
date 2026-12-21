@@ -1538,21 +1538,10 @@ fun EditorScreen(
     }
 
     pendingLinkChoice?.let { zkId ->
-        AlertDialog(
-            onDismissRequest = { pendingLinkChoice = null },
-            title = { Text(stringResource(R.string.editor_link_open_title)) },
-            text = {
-                Column {
-                    TextButton(onClick = { pendingLinkChoice = null; openZkLink(zkId, newTab = false) }) {
-                        Text(stringResource(R.string.editor_link_open_current))
-                    }
-                    TextButton(onClick = { pendingLinkChoice = null; openZkLink(zkId, newTab = true) }) {
-                        Text(stringResource(R.string.editor_link_open_new_tab))
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { pendingLinkChoice = null }) { Text(stringResource(R.string.action_cancel)) } },
+        LinkOpenChoiceDialog(
+            onCurrent = { pendingLinkChoice = null; openZkLink(zkId, newTab = false) },
+            onNewTab = { pendingLinkChoice = null; openZkLink(zkId, newTab = true) },
+            onDismiss = { pendingLinkChoice = null },
         )
     }
 
@@ -1786,38 +1775,18 @@ fun EditorScreen(
         )
     }
 
-    noteInfo?.let { (size, mtime) ->
-        val sizeText = if (size < 1024) "$size o" else String.format("%.1f Ko (%d o)", size / 1024.0, size)
-        val dateText = if (mtime > 0) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.MEDIUM).format(java.util.Date(mtime)) else "?"
-        AlertDialog(
-            onDismissRequest = { noteInfo = null },
-            title = { Text(stringResource(R.string.editor_note_info)) },
-            text = {
-                Column {
-                    Text(documentName, style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.height(8.dp))
-                    Text(String.format(stringResource(R.string.editor_info_size), sizeText))
-                    Text(String.format(stringResource(R.string.editor_info_modified), dateText))
-                }
-            },
-            confirmButton = { TextButton(onClick = { noteInfo = null }) { Text(stringResource(R.string.colorpicker_ok)) } },
-        )
-    }
+    noteInfo?.let { (size, mtime) -> NoteInfoDialog(documentName, size, mtime) { noteInfo = null } }
     if (showDeleteDialog) {
         val deleteFailedText = stringResource(R.string.editor_delete_failed)
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text(stringResource(R.string.browser_delete_note_title)) },
-            text = { Text(String.format(stringResource(R.string.browser_delete_note_text), documentName)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDeleteDialog = false
-                    viewModel.deleteNote { ok ->
-                        if (ok) onBack() else coroutineScope.launch { snackbarHostState.showSnackbar(deleteFailedText) }
-                    }
-                }) { Text(stringResource(R.string.browser_delete_note_confirm)) }
+        DeleteNoteDialog(
+            documentName = documentName,
+            onConfirm = {
+                showDeleteDialog = false
+                viewModel.deleteNote { ok ->
+                    if (ok) onBack() else coroutineScope.launch { snackbarHostState.showSnackbar(deleteFailedText) }
+                }
             },
-            dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.action_close)) } },
+            onDismiss = { showDeleteDialog = false },
         )
     }
     if (showRenameDialog) {
