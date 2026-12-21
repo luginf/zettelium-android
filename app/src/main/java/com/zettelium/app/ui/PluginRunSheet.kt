@@ -59,6 +59,8 @@ fun PluginRunSheet(
     plugins: List<PluginEntry>,
     disabled: Set<String>,
     onToggleDisabled: (PluginEntry, Boolean) -> Unit,
+    templates: Set<String> = emptySet(),
+    onToggleTemplate: (PluginEntry, Boolean) -> Unit = { _, _ -> },
     order: List<String>,
     onReorder: (List<String>) -> Unit,
     colors: Map<String, String>,
@@ -153,6 +155,12 @@ fun PluginRunSheet(
                                 IconButton(onClick = { move(1) }, enabled = index < names.lastIndex) {
                                     Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.editor_plugins_move_down))
                                 }
+                                Text(stringResource(R.string.plugins_on_create), style = MaterialTheme.typography.labelSmall)
+                                Checkbox(
+                                    checked = plugin.fileName in templates,
+                                    onCheckedChange = { onToggleTemplate(plugin, it) },
+                                    enabled = enabled,
+                                )
                                 Checkbox(checked = enabled, onCheckedChange = { onToggleDisabled(plugin, !it) })
                                 IconButton(onClick = { pendingRemove = plugin }) {
                                     Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.plugins_remove))

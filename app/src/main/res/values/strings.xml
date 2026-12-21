@@ -314,6 +314,7 @@
     <string name="plugins_online_update">Mettre à jour</string>
     <string name="plugins_update_title">Mettre à jour le greffon</string>
     <string name="plugins_update_confirm">Remplacer plugins/%1$s par la version publiée%2$s ? Les modifications faites à la main dans ce fichier seront perdues.</string>
+    <string name="plugins_on_create">À la création</string>
     <string name="plugins_remove">Retirer</string>
     <string name="plugins_remove_title">Retirer le greffon</string>
     <string name="plugins_remove_confirm">Supprimer « %1$s » ? Le fichier plugins/%2$s sera effacé.</string>

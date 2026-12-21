@@ -314,6 +314,7 @@
     <string name="plugins_online_update">Aktualisieren</string>
     <string name="plugins_update_title">Plugin aktualisieren</string>
     <string name="plugins_update_confirm">plugins/%1$s durch die veröffentlichte Version%2$s ersetzen? Von Hand gemachte Änderungen in dieser Datei gehen verloren.</string>
+    <string name="plugins_on_create">Bei neuer Notiz</string>
     <string name="plugins_remove">Entfernen</string>
     <string name="plugins_remove_title">Plugin entfernen</string>
     <string name="plugins_remove_confirm">„%1$s“ löschen? Die Datei plugins/%2$s wird gelöscht.</string>

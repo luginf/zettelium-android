@@ -33,6 +33,7 @@ object PluginFiles {
     fun forget(context: Context, fileName: String) {
         val settings = AppSettings.getInstance(context)
         settings.setPluginDisabled(fileName, false)
+        settings.setPluginTemplate(fileName, false)
         settings.setPluginOrder(settings.pluginOrder.value - fileName)
         settings.setPluginColor(fileName, null)
     }

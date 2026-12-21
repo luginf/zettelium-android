@@ -1652,6 +1652,8 @@ fun EditorScreen(
                 plugins = availablePlugins,
                 disabled = appSettings.disabledPlugins.value,
                 onToggleDisabled = { plugin, disabled -> appSettings.setPluginDisabled(plugin.fileName, disabled) },
+                templates = appSettings.templatePlugins.value,
+                onToggleTemplate = { plugin, on -> appSettings.setPluginTemplate(plugin.fileName, on) },
                 order = appSettings.pluginOrder.value,
                 onReorder = { appSettings.setPluginOrder(it) },
                 colors = appSettings.pluginColors.value,

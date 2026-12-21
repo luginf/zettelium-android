@@ -307,8 +307,21 @@ class BrowserViewModel(
             // `EditorViewModel.save`'s réindexation incrémentale la ferait apparaître à la
             // racine (aucune ligne existante à préserver via `getByUri`).
             val folderPath = loaded.path.joinToString("/") { it.name }
+            val template = withContext(Dispatchers.IO) {
+                val globalId = AppSettings.getInstance(app).globalPluginsRepositoryId.value
+                val globalTree = globalId?.takeIf { it != loaded.repository.id }
+                    ?.let { AppDatabase.getInstance(app).repositoryDao().getById(it)?.treeUri }
+                val built = runCatching {
+                    com.zettelium.app.plugin.NoteTemplate.build(app, loaded.repository.treeUri, globalTree, fileName.substringBeforeLast('.'))
+                }.getOrNull()
+                if (built != null && built.text.isNotEmpty()) {
+                    runCatching { SafRepositoryAccess.writeDocument(app, uri, built.text) }
+                        .onSuccess { com.zettelium.app.data.storage.NoteCursorStore.getInstance(app).saveCursor(uri.toString(), built.cursor) }
+                }
+                built
+            }
             withContext(Dispatchers.IO) {
-                Indexer(app).indexNote(loaded.repository.id, uri, fileName, content = "", folderPath = folderPath)
+                Indexer(app).indexNote(loaded.repository.id, uri, fileName, content = template?.text.orEmpty(), folderPath = folderPath)
             }
             val current = state as? BrowserState.Loaded ?: return@launch
             state = current.copy(files = current.files + NoteFile(uri, fileName, System.currentTimeMillis()))

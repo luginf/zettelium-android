@@ -1067,6 +1067,8 @@ private fun PluginsManagerButton(
                 plugins = list,
                 disabled = settings.disabledPlugins.value,
                 onToggleDisabled = { plugin, off -> settings.setPluginDisabled(plugin.fileName, off) },
+                templates = settings.templatePlugins.value,
+                onToggleTemplate = { plugin, on -> settings.setPluginTemplate(plugin.fileName, on) },
                 order = settings.pluginOrder.value,
                 onReorder = { settings.setPluginOrder(it) },
                 colors = settings.pluginColors.value,

@@ -314,6 +314,7 @@
     <string name="plugins_online_update">Update</string>
     <string name="plugins_update_title">Update plugin</string>
     <string name="plugins_update_confirm">Replace plugins/%1$s with the published version%2$s? Changes made by hand in this file will be lost.</string>
+    <string name="plugins_on_create">On new note</string>
     <string name="plugins_remove">Remove</string>
     <string name="plugins_remove_title">Remove plugin</string>
     <string name="plugins_remove_confirm">Delete \"%1$s\"? The file plugins/%2$s will be erased.</string>
