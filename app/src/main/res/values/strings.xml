@@ -313,7 +313,7 @@
     <string name="plugins_search_online">Chercher de nouveaux greffons en ligne</string>
     <string name="plugins_online_update">Mettre à jour</string>
     <string name="plugins_update_title">Mettre à jour le greffon</string>
-    <string name="plugins_update_confirm">Remplacer plugins/%1$s par la version publiée%2$s ? Les modifications faites à la main dans ce fichier seront perdues.</string>
+    <string name="plugins_update_confirm">Remplacer plugins/%1$s (version installée : %3$s) par la version publiée (%2$s) ? Les modifications faites à la main dans ce fichier seront perdues.</string>
     <string name="plugins_startup">Au démarrage de l\'app</string>
     <string name="plugins_on_create_list">À la création d\'une note</string>
     <string name="plugins_list_add">Ajouter un greffon :</string>

@@ -313,7 +313,7 @@
     <string name="plugins_search_online">Online nach neuen Plugins suchen</string>
     <string name="plugins_online_update">Aktualisieren</string>
     <string name="plugins_update_title">Plugin aktualisieren</string>
-    <string name="plugins_update_confirm">plugins/%1$s durch die veröffentlichte Version%2$s ersetzen? Von Hand gemachte Änderungen in dieser Datei gehen verloren.</string>
+    <string name="plugins_update_confirm">plugins/%1$s (installierte Version: %3$s) durch die veröffentlichte Version (%2$s) ersetzen? Von Hand gemachte Änderungen in dieser Datei gehen verloren.</string>
     <string name="plugins_startup">Beim App-Start</string>
     <string name="plugins_on_create_list">Bei neuer Notiz</string>
     <string name="plugins_list_add">Plugin hinzufügen:</string>

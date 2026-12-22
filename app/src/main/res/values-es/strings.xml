@@ -313,7 +313,7 @@
     <string name="plugins_search_online">Buscar nuevos complementos en línea</string>
     <string name="plugins_online_update">Actualizar</string>
     <string name="plugins_update_title">Actualizar el complemento</string>
-    <string name="plugins_update_confirm">¿Reemplazar plugins/%1$s por la versión publicada%2$s? Se perderán los cambios hechos a mano en este archivo.</string>
+    <string name="plugins_update_confirm">¿Reemplazar plugins/%1$s (versión instalada: %3$s) por la versión publicada (%2$s)? Se perderán los cambios hechos a mano en este archivo.</string>
     <string name="plugins_startup">Al iniciar la app</string>
     <string name="plugins_on_create_list">Al crear una nota</string>
     <string name="plugins_list_add">Añadir un complemento:</string>

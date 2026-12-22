@@ -56,7 +56,7 @@ fun OnlinePlugins(
         AlertDialog(
             onDismissRequest = { pendingUpdate = null },
             title = { Text(stringResource(R.string.plugins_update_title)) },
-            text = { Text(stringResource(R.string.plugins_update_confirm, plugin.fileName, PluginVersion.read(plugin.source)?.let { " ($it)" } ?: "")) },
+            text = { Text(stringResource(R.string.plugins_update_confirm, plugin.fileName, PluginVersion.read(plugin.source) ?: "?", local[plugin.fileName]?.let { PluginVersion.read(it) } ?: "?")) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingUpdate = null

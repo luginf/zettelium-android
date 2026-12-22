@@ -313,7 +313,7 @@
     <string name="plugins_search_online">Search for new plugins online</string>
     <string name="plugins_online_update">Update</string>
     <string name="plugins_update_title">Update plugin</string>
-    <string name="plugins_update_confirm">Replace plugins/%1$s with the published version%2$s? Changes made by hand in this file will be lost.</string>
+    <string name="plugins_update_confirm">Replace plugins/%1$s (installed version: %3$s) with the published version (%2$s)? Changes made by hand in this file will be lost.</string>
     <string name="plugins_startup">On app start</string>
     <string name="plugins_on_create_list">On new note</string>
     <string name="plugins_list_add">Add a plugin:</string>
