@@ -4,7 +4,16 @@ import android.net.Uri
 import app.cash.quickjs.QuickJs
 
 /** Un greffon listé (menu "Greffons") — [displayName] est `Plugin.name` si lisible, sinon [fileName]. */
-data class PluginEntry(val uri: Uri, val fileName: String, val displayName: String)
+data class PluginEntry(val uri: Uri, val fileName: String, val displayName: String, val hasOptions: Boolean = false)
+
+/** Option déclarée par `Plugin.options` : [type] `text`, `longtext`, `bool` ou `choice` ; [default] est
+ *  un String (Boolean pour `bool`) ; [choices] = (id, libellé). */
+data class PluginOption(val key: String, val label: String, val type: String, val default: Any?, val choices: List<Pair<String, String>>)
+
+private val OPTIONS_DECLARED = Regex("\\boptions\\s*:")
+
+/** Heuristique bon marché (sans moteur JS) : le greffon déclare-t-il `options:` ? */
+fun declaresPluginOptions(source: String?): Boolean = source != null && OPTIONS_DECLARED.containsMatchIn(source)
 
 /*
  * Contrat d'un greffon Zettelium (voir `~/src/zettelium/zettelium-plugins/CLAUDE.md`) —
@@ -31,13 +40,61 @@ data class PluginEntry(val uri: Uri, val fileName: String, val displayName: Stri
  * caption, modules: ["0101", ...]}}` au lieu d'un texte de remplacement (voir [PluginOutcome]).
  */
 
+/** Normalisation et résolution de `Plugin.options` (même logique que le web et le desktop). */
+private const val OPTIONS_LIB = """
+var __normOptions = function (options, lang) {
+  var loc = function (v, l) { if (v && typeof v === 'object') { var r = v[l] != null ? v[l] : v.en; if (r == null) { for (var k in v) { r = v[k]; break; } } return r; } return v; };
+  var out = [];
+  if (!Array.isArray(options)) return out;
+  options.forEach(function (o) {
+    if (!o || typeof o.key !== 'string' || !o.key) return;
+    var type = ['text', 'longtext', 'bool', 'choice'].indexOf(o.type) >= 0 ? o.type : 'text';
+    var label = loc(o.label, lang);
+    var choices = [];
+    if (type === 'choice' && Array.isArray(o.choices)) {
+      o.choices.forEach(function (c) {
+        if (c == null) return;
+        var id = typeof c === 'object' ? c.id : c;
+        if (id == null) return;
+        var cl = typeof c === 'object' ? loc(c.label, lang) : c;
+        choices.push({ id: String(id), label: String(cl == null ? id : cl) });
+      });
+      if (!choices.length) type = 'text';
+    }
+    var def = o['default'];
+    if (type === 'bool') def = !!def;
+    else if (type === 'choice') def = choices.some(function (c) { return c.id === String(def); }) ? String(def) : choices[0].id;
+    else def = def == null ? '' : String(def);
+    out.push({ key: o.key, label: String(label == null ? o.key : label), type: type, 'default': def, choices: choices });
+  });
+  return out;
+};
+var __resolveOptions = function (declared, saved) {
+  var out = {};
+  declared.forEach(function (o) {
+    var v = saved && saved[o.key];
+    if (o.type === 'bool') out[o.key] = typeof v === 'boolean' ? v : o['default'];
+    else if (o.type === 'choice') out[o.key] = o.choices.some(function (c) { return c.id === v; }) ? v : o['default'];
+    else out[o.key] = typeof v === 'string' ? v : o['default'];
+  });
+  return out;
+};
+"""
+
+private const val OPTIONS_SCRIPT = """
+(function (lang) {
+  return JSON.stringify(typeof Plugin !== 'undefined' ? __normOptions(Plugin.options, lang) : []);
+})
+"""
+
 /**
- * Enveloppe appelée avec (text, cursor, selection, choice) : normalise le retour de
+ * Enveloppe appelée avec (text, cursor, selection, choice, lang, noteName, optionsJson) : normalise le retour de
  * `Plugin.action` en lignes lisibles par [parsePluginOutput]. Dupliquée côté desktop/web.
  */
 private const val RUN_SCRIPT = """
-(function (text, cursor, selection, choice, lang, noteName) {
-  var r = Plugin.action(text, cursor, selection, choice, lang, noteName);
+(function (text, cursor, selection, choice, lang, noteName, optionsJson) {
+  var options = __resolveOptions(__normOptions(Plugin.options, lang), JSON.parse(optionsJson || '{}'));
+  var r = Plugin.action(text, cursor, selection, choice, lang, noteName, options);
   var flat = function (s) { return String(s == null ? '' : s).replace(/[\r\n]+/g, ' '); };
   if (typeof r === 'string') return 'T\n' + r;
   if (r && typeof r === 'object') {
@@ -88,7 +145,7 @@ private val DESCRIPTION_SCRIPT = NAME_SCRIPT.replace("Plugin.name", "Plugin.desc
 
 /** Point d'entrée JS (`__zHost.run`, voir [RUN_SCRIPT]) vu comme une interface Kotlin. */
 private interface PluginRunner {
-    fun run(text: String, cursor: Int, selection: String, choice: String, lang: String, noteName: String): String?
+    fun run(text: String, cursor: Int, selection: String, choice: String, lang: String, noteName: String, optionsJson: String): String?
 }
 
 /**
@@ -113,13 +170,15 @@ object PluginHost {
      * propagée à l'appelant. [selection] = texte sélectionné (`""` si aucun), [choice] = id choisi
      * parmi `Plugin.choices` (`""` si le greffon n'en déclare pas).
      */
-    fun runAction(source: String, text: String, cursor: Int, selection: String = "", choice: String = "", lang: String = "en", noteName: String = ""): PluginOutcome? {
+    fun runAction(source: String, text: String, cursor: Int, selection: String = "", choice: String = "", lang: String = "en", noteName: String = "", options: Map<String, Any?> = emptyMap()): PluginOutcome? {
         return try {
             QuickJs.create().use { engine ->
                 engine.evaluate(source)
+                engine.evaluate(OPTIONS_LIB)
                 engine.evaluate("var __zHost = { run: $RUN_SCRIPT };")
                 val runner = engine.get("__zHost", PluginRunner::class.java)
-                parsePluginOutput(runner.run(text, cursor, selection, choice, lang, noteName))
+                val optionsJson = org.json.JSONObject().also { o -> options.forEach { (k, v) -> o.put(k, v) } }.toString()
+                parsePluginOutput(runner.run(text, cursor, selection, choice, lang, noteName, optionsJson))
             }
         } catch (e: Exception) {
             null
@@ -132,6 +191,27 @@ object PluginHost {
             QuickJs.create().use { engine ->
                 engine.evaluate(source)
                 parsePluginChoices(engine.evaluate("($CHOICES_SCRIPT)(\"${safeLang(lang)}\")") as? String)
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /** `Plugin.options` normalisées (vide si absentes ou invalides), lues sans exécuter `action`. */
+    fun readOptions(source: String, lang: String = "en"): List<PluginOption> {
+        return try {
+            QuickJs.create().use { engine ->
+                engine.evaluate(source)
+                engine.evaluate(OPTIONS_LIB)
+                val raw = engine.evaluate("($OPTIONS_SCRIPT)(\"${safeLang(lang)}\")") as? String ?: return emptyList()
+                val array = org.json.JSONArray(raw)
+                (0 until array.length()).mapNotNull { i ->
+                    val o = array.optJSONObject(i) ?: return@mapNotNull null
+                    val choices = o.optJSONArray("choices")?.let { c ->
+                        (0 until c.length()).mapNotNull { j -> c.optJSONObject(j)?.let { it.optString("id") to it.optString("label") } }
+                    }.orEmpty()
+                    PluginOption(o.optString("key"), o.optString("label"), o.optString("type", "text"), o.opt("default"), choices)
+                }
             }
         } catch (e: Exception) {
             emptyList()

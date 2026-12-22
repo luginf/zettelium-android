@@ -49,6 +49,28 @@ object RepoSettingsFile {
         }.onFailure { Log.w(TAG, "Échec de l'écriture de $NAME", it) }
     }
 
+    /** Valeur brute de [key] (bloquant : hors thread principal), `null` si fichier ou clé absents. */
+    fun readKey(context: Context, treeUri: Uri, key: String): Any? =
+        runCatching { read(context, treeUri)?.opt(key) }.getOrNull()
+
+    /** Écrit [value] sous [key] (fichier créé au besoin), autres clés conservées ; `false` si le fichier
+     *  existant est illisible (jamais écrasé) ou si l'écriture échoue. */
+    suspend fun writeKey(context: Context, treeUri: Uri, key: String, value: Any): Boolean = mutex.withLock {
+        runCatching {
+            val root = SafRepositoryAccess.rootDocumentUri(treeUri)
+            val existing = SafRepositoryAccess.findChild(context, root, NAME)?.first
+            val json = if (existing != null) readUri(context, existing) ?: return@runCatching false else JSONObject()
+            json.put("version", 1)
+            json.put(key, value)
+            val target = existing
+                ?: DocumentsContract.createDocument(context.contentResolver, root, "application/json", NAME)
+                ?: return@runCatching false
+            context.contentResolver.openOutputStream(target, "wt")?.use {
+                it.write(pretty(json).toByteArray(Charsets.UTF_8))
+            } != null
+        }.onFailure { Log.w(TAG, "Échec de l'écriture de $NAME", it) }.getOrDefault(false)
+    }
+
     private fun read(context: Context, treeUri: Uri): JSONObject? {
         val file = SafRepositoryAccess.findChild(context, SafRepositoryAccess.rootDocumentUri(treeUri), NAME)?.first ?: return null
         return readUri(context, file)

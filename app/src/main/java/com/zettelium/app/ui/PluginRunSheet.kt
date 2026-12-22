@@ -59,8 +59,6 @@ fun PluginRunSheet(
     plugins: List<PluginEntry>,
     disabled: Set<String>,
     onToggleDisabled: (PluginEntry, Boolean) -> Unit,
-    templates: Set<String> = emptySet(),
-    onToggleTemplate: (PluginEntry, Boolean) -> Unit = { _, _ -> },
     order: List<String>,
     onReorder: (List<String>) -> Unit,
     colors: Map<String, String>,
@@ -72,8 +70,15 @@ fun PluginRunSheet(
     // Réglages : gestion seule, sans lancement ; [subtitle] = dépôt concerné.
     manageOnly: Boolean = false,
     subtitle: String? = null,
+    // Listes "au démarrage" / "à la création" et options, dans zettelium.json (mode gérer).
+    settingsHolder: PluginSettingsHolder? = null,
 ) {
     var manage by remember { mutableStateOf(manageOnly) }
+    var listKind by remember { mutableStateOf<String?>(null) }
+    var optionsFor by remember { mutableStateOf<PluginEntry?>(null) }
+    if (settingsHolder != null) {
+        PluginSettingsDialogs(listKind, { listKind = null }, optionsFor, { optionsFor = null }, plugins, settingsHolder)
+    }
     var pendingRemove by remember { mutableStateOf<PluginEntry?>(null) }
     pendingRemove?.let { plugin ->
         AlertDialog(
@@ -136,7 +141,14 @@ fun PluginRunSheet(
                     val enabled = plugin.fileName !in disabled
                     ListItem(
                         headlineContent = { Text(plugin.displayName) },
-                        supportingContent = if (manage) ({ Text(plugin.fileName) }) else null,
+                        supportingContent = if (manage) ({
+                            Column {
+                                Text(plugin.fileName)
+                                if (plugin.hasOptions && settingsHolder != null) {
+                                    TextButton(onClick = { optionsFor = plugin }) { Text(stringResource(R.string.plugins_options)) }
+                                }
+                            }
+                        }) else null,
                         leadingContent = colors[plugin.fileName]?.let { hex ->
                             { PluginDot(hex, if (manage) ({ onColorChange(plugin, nextSwatch(hex)) }) else null) }
                         } ?: if (manage) ({ PluginDot(null) { onColorChange(plugin, nextSwatch(null)) } }) else null,
@@ -155,12 +167,6 @@ fun PluginRunSheet(
                                 IconButton(onClick = { move(1) }, enabled = index < names.lastIndex) {
                                     Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.editor_plugins_move_down))
                                 }
-                                Text(stringResource(R.string.plugins_on_create), style = MaterialTheme.typography.labelSmall)
-                                Checkbox(
-                                    checked = plugin.fileName in templates,
-                                    onCheckedChange = { onToggleTemplate(plugin, it) },
-                                    enabled = enabled,
-                                )
                                 Checkbox(checked = enabled, onCheckedChange = { onToggleDisabled(plugin, !it) })
                                 IconButton(onClick = { pendingRemove = plugin }) {
                                     Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.plugins_remove))
@@ -172,6 +178,12 @@ fun PluginRunSheet(
                         },
                     )
                 }
+            }
+        }
+        if (manage && settingsHolder != null) {
+            Row(Modifier.padding(horizontal = 4.dp)) {
+                TextButton(onClick = { listKind = "startup" }) { Text(stringResource(R.string.plugins_startup)) }
+                TextButton(onClick = { listKind = "onCreate" }) { Text(stringResource(R.string.plugins_on_create_list)) }
             }
         }
         if (manage || plugins.isEmpty()) {

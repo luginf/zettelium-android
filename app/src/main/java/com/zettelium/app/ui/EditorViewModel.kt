@@ -565,7 +565,7 @@ class EditorViewModel(
                 files.map { file ->
                     val source = runCatching { SafRepositoryAccess.readDocument(app, file.uri) }.getOrNull()
                     val displayName = source?.let { com.zettelium.app.plugin.PluginHost.readName(it, java.util.Locale.getDefault().language) } ?: file.name
-                    com.zettelium.app.plugin.PluginEntry(file.uri, file.name, displayName)
+                    com.zettelium.app.plugin.PluginEntry(file.uri, file.name, displayName, com.zettelium.app.plugin.declaresPluginOptions(source))
                 }
             }
             onResult(entries)
@@ -615,13 +615,21 @@ class EditorViewModel(
             val source = withContext(Dispatchers.IO) {
                 runCatching { SafRepositoryAccess.readDocument(app, pluginUri) }.getOrNull()
             } ?: return@launch onResult(null)
+            val options = withContext(Dispatchers.IO) {
+                runCatching {
+                    val repository = AppDatabase.getInstance(app).repositoryDao().getById(repositoryId) ?: return@runCatching emptyMap()
+                    val home = com.zettelium.app.plugin.PluginSettings.homeTreeUri(app, repository.treeUri)
+                    val name = androidx.documentfile.provider.DocumentFile.fromSingleUri(app, pluginUri)?.name.orEmpty()
+                    com.zettelium.app.plugin.PluginSettings.read(app, home).options[name].orEmpty()
+                }.getOrDefault(emptyMap())
+            }
             val result = withContext(Dispatchers.Default) {
                 var effectiveSelection = selection
                 if (effectiveSelection.isEmpty() && com.zettelium.app.plugin.PluginHost.usesClipboard(source)) {
                     val clipboard = app.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                     effectiveSelection = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(app)?.toString().orEmpty()
                 }
-                com.zettelium.app.plugin.PluginHost.runAction(source, current.content, cursor, effectiveSelection, choice, java.util.Locale.getDefault().language, fileName.substringBeforeLast('.'))
+                com.zettelium.app.plugin.PluginHost.runAction(source, current.content, cursor, effectiveSelection, choice, java.util.Locale.getDefault().language, fileName.substringBeforeLast('.'), options)
             }
             onResult(result)
         }

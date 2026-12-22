@@ -13,7 +13,7 @@ object PluginFiles {
     fun list(context: Context, repository: Repository): List<PluginEntry> =
         SafRepositoryAccess(context, Uri.parse(repository.treeUri)).listPluginFiles().map { file ->
             val source = runCatching { SafRepositoryAccess.readDocument(context, file.uri) }.getOrNull()
-            PluginEntry(file.uri, file.name, source?.let { PluginHost.readName(it, Locale.getDefault().language) } ?: file.name)
+            PluginEntry(file.uri, file.name, source?.let { PluginHost.readName(it, Locale.getDefault().language) } ?: file.name, declaresPluginOptions(source))
         }
 
     fun install(context: Context, repository: Repository, fileName: String, source: String): Boolean =
@@ -33,7 +33,6 @@ object PluginFiles {
     fun forget(context: Context, fileName: String) {
         val settings = AppSettings.getInstance(context)
         settings.setPluginDisabled(fileName, false)
-        settings.setPluginTemplate(fileName, false)
         settings.setPluginOrder(settings.pluginOrder.value - fileName)
         settings.setPluginColor(fileName, null)
     }

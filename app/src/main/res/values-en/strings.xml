@@ -314,7 +314,16 @@
     <string name="plugins_online_update">Update</string>
     <string name="plugins_update_title">Update plugin</string>
     <string name="plugins_update_confirm">Replace plugins/%1$s with the published version%2$s? Changes made by hand in this file will be lost.</string>
-    <string name="plugins_on_create">On new note</string>
+    <string name="plugins_startup">On app start</string>
+    <string name="plugins_on_create_list">On new note</string>
+    <string name="plugins_list_add">Add a plugin:</string>
+    <string name="plugins_list_empty">No plugin in the list.</string>
+    <string name="plugins_options">Options</string>
+    <string name="plugins_options_title">Options: %1$s</string>
+    <string name="plugins_startup_hint">Run in this order when the app opens. Only message, image, page and timer results are shown.</string>
+    <string name="plugins_on_create_hint">Applied in this order to the content of a new note (only text results count).</string>
+    <string name="plugins_settings_failed">Cannot write zettelium.json.</string>
+    <string name="plugins_save">Save</string>
     <string name="plugins_remove">Remove</string>
     <string name="plugins_remove_title">Remove plugin</string>
     <string name="plugins_remove_confirm">Delete \"%1$s\"? The file plugins/%2$s will be erased.</string>

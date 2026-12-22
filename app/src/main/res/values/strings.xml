@@ -314,7 +314,16 @@
     <string name="plugins_online_update">Mettre à jour</string>
     <string name="plugins_update_title">Mettre à jour le greffon</string>
     <string name="plugins_update_confirm">Remplacer plugins/%1$s par la version publiée%2$s ? Les modifications faites à la main dans ce fichier seront perdues.</string>
-    <string name="plugins_on_create">À la création</string>
+    <string name="plugins_startup">Au démarrage de l\'app</string>
+    <string name="plugins_on_create_list">À la création d\'une note</string>
+    <string name="plugins_list_add">Ajouter un greffon :</string>
+    <string name="plugins_list_empty">Aucun greffon dans la liste.</string>
+    <string name="plugins_options">Options</string>
+    <string name="plugins_options_title">Options : %1$s</string>
+    <string name="plugins_startup_hint">Lancés dans cet ordre à l\'ouverture de l\'appli. Seuls message, image, page et minuteur sont affichés.</string>
+    <string name="plugins_on_create_hint">Appliqués dans cet ordre au contenu d\'une nouvelle note (seul le texte compte).</string>
+    <string name="plugins_settings_failed">Écriture de zettelium.json impossible.</string>
+    <string name="plugins_save">Enregistrer</string>
     <string name="plugins_remove">Retirer</string>
     <string name="plugins_remove_title">Retirer le greffon</string>
     <string name="plugins_remove_confirm">Supprimer « %1$s » ? Le fichier plugins/%2$s sera effacé.</string>

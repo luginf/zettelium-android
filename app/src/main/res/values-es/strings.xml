@@ -314,7 +314,16 @@
     <string name="plugins_online_update">Actualizar</string>
     <string name="plugins_update_title">Actualizar el complemento</string>
     <string name="plugins_update_confirm">¿Reemplazar plugins/%1$s por la versión publicada%2$s? Se perderán los cambios hechos a mano en este archivo.</string>
-    <string name="plugins_on_create">Al crear nota</string>
+    <string name="plugins_startup">Al iniciar la app</string>
+    <string name="plugins_on_create_list">Al crear una nota</string>
+    <string name="plugins_list_add">Añadir un complemento:</string>
+    <string name="plugins_list_empty">Ningún complemento en la lista.</string>
+    <string name="plugins_options">Opciones</string>
+    <string name="plugins_options_title">Opciones: %1$s</string>
+    <string name="plugins_startup_hint">Se ejecutan en este orden al abrir la app. Solo se muestran mensaje, imagen, página y temporizador.</string>
+    <string name="plugins_on_create_hint">Se aplican en este orden al contenido de una nota nueva (solo cuenta el texto).</string>
+    <string name="plugins_settings_failed">No se puede escribir zettelium.json.</string>
+    <string name="plugins_save">Guardar</string>
     <string name="plugins_remove">Quitar</string>
     <string name="plugins_remove_title">Quitar el complemento</string>
     <string name="plugins_remove_confirm">¿Eliminar «%1$s»? Se borrará el archivo plugins/%2$s.</string>

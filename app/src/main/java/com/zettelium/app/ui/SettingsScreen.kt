@@ -1061,14 +1061,14 @@ private fun PluginsManagerButton(
     TextButton(onClick = { reload() }, modifier = Modifier.padding(horizontal = 4.dp)) {
         Text(stringResource(R.string.editor_plugins_manage))
     }
+    val pluginSettingsHolder = rememberPluginSettings(application, repository.treeUri)
     plugins?.let { list ->
         androidx.compose.material3.ModalBottomSheet(onDismissRequest = { plugins = null }) {
             PluginRunSheet(
+                settingsHolder = pluginSettingsHolder,
                 plugins = list,
                 disabled = settings.disabledPlugins.value,
                 onToggleDisabled = { plugin, off -> settings.setPluginDisabled(plugin.fileName, off) },
-                templates = settings.templatePlugins.value,
-                onToggleTemplate = { plugin, on -> settings.setPluginTemplate(plugin.fileName, on) },
                 order = settings.pluginOrder.value,
                 onReorder = { settings.setPluginOrder(it) },
                 colors = settings.pluginColors.value,
@@ -1088,7 +1088,10 @@ private fun PluginsManagerButton(
                         val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                             com.zettelium.app.plugin.PluginFiles.delete(application, plugin)
                         }
-                        if (ok) com.zettelium.app.plugin.PluginFiles.forget(application, plugin.fileName)
+                        if (ok) {
+                            com.zettelium.app.plugin.PluginFiles.forget(application, plugin.fileName)
+                            pluginSettingsHolder.settings.without(plugin.fileName).takeIf { it != pluginSettingsHolder.settings }?.let { pluginSettingsHolder.save(it) }
+                        }
                         reload()
                     }
                 },

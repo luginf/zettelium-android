@@ -279,16 +279,6 @@ class AppSettings private constructor(context: Context) {
         prefs.edit().putStringSet(KEY_DISABLED_PLUGINS, HashSet(updated)).apply()
     }
 
-    /** Greffons (noms de fichier) appliqués au contenu d'une nouvelle note. */
-    var templatePlugins = mutableStateOf(prefs.getStringSet(KEY_TEMPLATE_PLUGINS, null)?.toSet() ?: emptySet())
-        private set
-
-    fun setPluginTemplate(fileName: String, on: Boolean) {
-        val updated = if (on) templatePlugins.value + fileName else templatePlugins.value - fileName
-        templatePlugins.value = updated
-        prefs.edit().putStringSet(KEY_TEMPLATE_PLUGINS, HashSet(updated)).apply()
-    }
-
     /** Ordre choisi des greffons (noms de fichier) ; un greffon absent de la liste vient après, par nom. */
     var pluginOrder = mutableStateOf(prefs.getString(KEY_PLUGIN_ORDER, "")!!.split("\n").filter { it.isNotEmpty() })
         private set
@@ -792,7 +782,6 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_GLOBAL_PLUGINS_REPO_ID = "global_plugins_repository_id"
         private const val KEY_DISABLED_PLUGINS = "disabled_plugins"
         private const val KEY_PLUGIN_ORDER = "plugin_order"
-        private const val KEY_TEMPLATE_PLUGINS = "template_plugins"
         private const val KEY_PLUGIN_COLORS = "plugin_colors"
         private const val KEY_LAST_NOTE_REPO_ID = "last_note_repository_id"
         private const val KEY_LAST_NOTE_URI = "last_note_uri"

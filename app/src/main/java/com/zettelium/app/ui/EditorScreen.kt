@@ -107,6 +107,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
+import com.zettelium.app.data.AppDatabase
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -1647,13 +1648,16 @@ fun EditorScreen(
     }
 
     if (showPluginRun) {
+        val treeUri by produceState<String?>(null, repositoryId) {
+            value = withContext(Dispatchers.IO) { AppDatabase.getInstance(application).repositoryDao().getById(repositoryId)?.treeUri }
+        }
+        val pluginSettingsHolder = rememberPluginSettings(application, treeUri)
         ModalBottomSheet(onDismissRequest = { showPluginRun = false }) {
             PluginRunSheet(
+                settingsHolder = pluginSettingsHolder,
                 plugins = availablePlugins,
                 disabled = appSettings.disabledPlugins.value,
                 onToggleDisabled = { plugin, disabled -> appSettings.setPluginDisabled(plugin.fileName, disabled) },
-                templates = appSettings.templatePlugins.value,
-                onToggleTemplate = { plugin, on -> appSettings.setPluginTemplate(plugin.fileName, on) },
                 order = appSettings.pluginOrder.value,
                 onReorder = { appSettings.setPluginOrder(it) },
                 colors = appSettings.pluginColors.value,
@@ -1667,7 +1671,10 @@ fun EditorScreen(
                 onRemove = { plugin ->
                     coroutineScope.launch {
                         val ok = withContext(Dispatchers.IO) { com.zettelium.app.plugin.PluginFiles.delete(application, plugin) }
-                        if (ok) com.zettelium.app.plugin.PluginFiles.forget(application, plugin.fileName)
+                        if (ok) {
+                            com.zettelium.app.plugin.PluginFiles.forget(application, plugin.fileName)
+                            pluginSettingsHolder.settings.without(plugin.fileName).takeIf { it != pluginSettingsHolder.settings }?.let { pluginSettingsHolder.save(it) }
+                        }
                         viewModel.loadPlugins { availablePlugins = it }
                     }
                 },

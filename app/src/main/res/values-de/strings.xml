@@ -314,7 +314,16 @@
     <string name="plugins_online_update">Aktualisieren</string>
     <string name="plugins_update_title">Plugin aktualisieren</string>
     <string name="plugins_update_confirm">plugins/%1$s durch die veröffentlichte Version%2$s ersetzen? Von Hand gemachte Änderungen in dieser Datei gehen verloren.</string>
-    <string name="plugins_on_create">Bei neuer Notiz</string>
+    <string name="plugins_startup">Beim App-Start</string>
+    <string name="plugins_on_create_list">Bei neuer Notiz</string>
+    <string name="plugins_list_add">Plugin hinzufügen:</string>
+    <string name="plugins_list_empty">Kein Plugin in der Liste.</string>
+    <string name="plugins_options">Optionen</string>
+    <string name="plugins_options_title">Optionen: %1$s</string>
+    <string name="plugins_startup_hint">Werden in dieser Reihenfolge beim Öffnen der App ausgeführt. Nur Nachricht, Bild, Seite und Timer werden angezeigt.</string>
+    <string name="plugins_on_create_hint">Werden in dieser Reihenfolge auf den Inhalt einer neuen Notiz angewendet (nur Text zählt).</string>
+    <string name="plugins_settings_failed">zettelium.json kann nicht geschrieben werden.</string>
+    <string name="plugins_save">Speichern</string>
     <string name="plugins_remove">Entfernen</string>
     <string name="plugins_remove_title">Plugin entfernen</string>
     <string name="plugins_remove_confirm">„%1$s“ löschen? Die Datei plugins/%2$s wird gelöscht.</string>

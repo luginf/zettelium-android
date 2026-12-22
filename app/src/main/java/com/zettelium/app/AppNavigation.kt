@@ -91,6 +91,7 @@ fun AppNavigation(
 ) {
     val tabsStore = remember { OpenTabsStore.getInstance(application) }
     com.zettelium.app.ui.PluginTimerTicker()
+    com.zettelium.app.ui.StartupPlugins(application)
     // Affiche [tab] dans l'unique entrée éditeur de la pile (jamais deux éditeurs empilés).
     fun showTab(tab: OpenTabsStore.Tab, searchQuery: String? = null) {
         navController.navigate(Routes.editor(tab.repositoryId, Uri.parse(tab.documentUri), tab.documentName, searchQuery)) {
