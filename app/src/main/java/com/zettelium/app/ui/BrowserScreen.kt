@@ -323,6 +323,9 @@ class BrowserViewModel(
             withContext(Dispatchers.IO) {
                 Indexer(app).indexNote(loaded.repository.id, uri, fileName, content = template?.text.orEmpty(), folderPath = folderPath)
             }
+            template?.outdatedFor?.let {
+                android.widget.Toast.makeText(app, app.getString(R.string.plugins_needs_newer_app, it), android.widget.Toast.LENGTH_LONG).show()
+            }
             val current = state as? BrowserState.Loaded ?: return@launch
             state = current.copy(files = current.files + NoteFile(uri, fileName, System.currentTimeMillis()))
             onCreated(uri, fileName)

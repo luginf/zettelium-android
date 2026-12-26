@@ -1,5 +1,10 @@
 package com.zettelium.app.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.BackHandler
@@ -50,6 +55,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -97,6 +103,40 @@ private fun AppLanguage.nativeLabel(systemLabel: String): String = when (this) {
     AppLanguage.ENGLISH -> "English"
     AppLanguage.SPANISH -> "Español"
     AppLanguage.GERMAN -> "Deutsch"
+}
+
+/** Curseur de grossissement ; appliqué au relâchement (l'activité est alors recréée). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun UiScaleSetting(value: Float, onChange: (Float) -> Unit) {
+    var shown by remember(value) { mutableStateOf(value) }
+    // Le changement de taille décale toute la page : ramener le curseur à l'écran pour continuer
+    // à l'ajuster (Android : l'activité est recréée, d'où rememberSaveable).
+    val view = remember { BringIntoViewRequester() }
+    var applied by rememberSaveable { mutableStateOf(value) }
+    LaunchedEffect(value) {
+        if (applied != value) {
+            applied = value
+            repeat(2) { withFrameNanos { } }
+            view.bringIntoView()
+        }
+    }
+    Column(Modifier.bringIntoViewRequester(view).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.settings_ui_scale, String.format(Locale.getDefault(), "%.1f", shown)),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            if (value != 1f) TextButton(onClick = { onChange(1f) }) { Text(stringResource(R.string.settings_ui_scale_reset)) }
+        }
+        Slider(
+            value = shown,
+            onValueChange = { shown = (it * 10).roundToInt() / 10f },
+            onValueChangeFinished = { onChange(shown) },
+            valueRange = AppSettings.UI_SCALE_MIN..AppSettings.UI_SCALE_MAX,
+        )
+    }
 }
 
 /**
@@ -280,6 +320,8 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                     Switch(checked = dynamicColorEnabled, onCheckedChange = { settings.setDynamicColorEnabled(it) })
                 }
             }
+
+            UiScaleSetting(settings.uiScale.value) { settings.setUiScale(it) }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,

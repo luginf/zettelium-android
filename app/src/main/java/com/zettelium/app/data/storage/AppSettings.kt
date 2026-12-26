@@ -409,6 +409,15 @@ class AppSettings private constructor(context: Context) {
     var keepScreenOnEnabled = mutableStateOf(prefs.getBoolean(KEY_KEEP_SCREEN_ON, false))
         private set
 
+    /** Grossissement de toute l'interface, propre à cet appareil (non exporté) ; appliqué par `MainActivity`. */
+    var uiScale = mutableStateOf(prefs.getFloat("ui_scale", 1f).coerceIn(UI_SCALE_MIN, UI_SCALE_MAX))
+        private set
+
+    fun setUiScale(scale: Float) {
+        uiScale.value = scale.coerceIn(UI_SCALE_MIN, UI_SCALE_MAX)
+        prefs.edit().putFloat("ui_scale", uiScale.value).apply()
+    }
+
     // --- Images jointes (voir `Attachments`) ---
     var listImages = mutableStateOf(prefs.getBoolean("list_images", false))
         private set
@@ -752,6 +761,8 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
         private const val KEY_AUTOSAVE = "autosave_enabled"
+        const val UI_SCALE_MIN = 0.8f
+        const val UI_SCALE_MAX = 2f
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on_enabled"
         private const val KEY_TABS_ENABLED = "tabs_enabled"
         private const val KEY_EDITOR_TOOLBAR = "editor_toolbar"

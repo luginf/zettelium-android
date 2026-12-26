@@ -5,6 +5,9 @@ data class PluginChoice(val id: String, val label: String)
 
 // Ce que Plugin.action peut produire (contrat v2, voir zettelium-plugins/CLAUDE.md).
 sealed interface PluginOutcome {
+    /** Le greffon exige un Zettelium plus récent (voir [PluginApi]) : il n'a pas été exécuté. */
+    data object NeedsNewerApp : PluginOutcome
+
     // Texte de remplacement de la note (contrat v1, marqueur de curseur éventuel inclus).
     data class Replace(val text: String) : PluginOutcome
 

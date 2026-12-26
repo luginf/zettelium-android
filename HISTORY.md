@@ -2975,3 +2975,12 @@ Non essayé sur appareil : réparation des backlinks, lecture du `.ini`/état à
 - Balisage personnalisé (`CustomSyntax`, clé `custom_syntax`, séparateur `¦`) : copie du desktop ; la tabulation a été écartée comme séparateur (casse le .ini durable).
 - Menu Maintenance de l'éditeur : « Informations » (taille, date) et « Supprimer la note » (`EditorViewModel.noteInfo/deleteNote`).
 - Compilé et testé en JVM (`CustomSyntaxTest` 6/6), release installée sur le téléphone, rien vu à l'écran au moment de l'écriture.
+
+## Round - Greffons trop récents, taille de l'interface (2026-12-26)
+
+- Greffon déclarant `api: N` supérieur à `PluginApi.CURRENT` : non exécuté, message « Veuillez mettre à jour
+  Zettelium… », signalé dans la liste, ni installé ni mis à jour depuis la liste en ligne.
+- Taille de l'interface : `densityDpi` multiplié dans `MainActivity.attachBaseContext`, puis `recreate()`. Choisi
+  plutôt que `LocalDensity` : l'éditeur est un `EditText` natif, qui ne suivrait pas la densité de Compose. Le
+  curseur est ramené à l'écran après la recréation (`BringIntoViewRequester`, `rememberSaveable`).
+- Compilé et testé en JVM (`PluginApiTest`), pas essayé sur téléphone.

@@ -428,4 +428,8 @@
     <string name="settings_age_day1">"Pleine couleur (jours)"</string>
     <string name="settings_age_day2">"Peu atténué (jours)"</string>
     <string name="settings_age_day3">"Atténué (jours)"</string>
+    <string name="plugins_needs_newer_app">« %1$s » demande une version plus récente de Zettelium. Veuillez mettre à jour Zettelium pour profiter des derniers ajustements de ce greffon.</string>
+    <string name="plugins_needs_newer_app_short">Mise à jour de Zettelium nécessaire</string>
+    <string name="settings_ui_scale">Taille de l\'interface : × %1$s</string>
+    <string name="settings_ui_scale_reset">Taille normale</string>
 </resources>

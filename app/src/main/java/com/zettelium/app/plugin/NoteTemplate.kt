@@ -6,8 +6,11 @@ import com.zettelium.app.data.storage.AppSettings
 import com.zettelium.app.data.storage.SafRepositoryAccess
 import com.zettelium.app.ui.stripPluginCursorMarker
 
-/** Contenu initial d'une nouvelle note et position du curseur (décalage de caractère). */
-data class NewNoteTemplate(val text: String, val cursor: Int)
+/**
+ * Contenu initial d'une nouvelle note et position du curseur (décalage de caractère) ; [outdatedFor] =
+ * greffon ignoré car il exige un Zettelium plus récent.
+ */
+data class NewNoteTemplate(val text: String, val cursor: Int, val outdatedFor: String? = null)
 
 object NoteTemplate {
     /**
@@ -25,17 +28,22 @@ object NoteTemplate {
         val all = local + remote.filter { it.name !in localNames }
         var text = ""
         var cursor = 0
+        var outdatedFor: String? = null
         for (name in pluginSettings.onCreate) {
             val file = all.firstOrNull { it.name == name } ?: continue
             if (name in settings.disabledPlugins.value) continue
             val source = runCatching { SafRepositoryAccess.readDocument(app, file.uri) }.getOrNull() ?: continue
             val outcome = PluginHost.runAction(
                 source, text, text.length, "", "", java.util.Locale.getDefault().language, noteName, pluginSettings.options[name].orEmpty(),
-            ) as? PluginOutcome.Replace ?: continue
+            )
+            if (outcome == PluginOutcome.NeedsNewerApp) {
+                outdatedFor = PluginHost.readName(source, java.util.Locale.getDefault().language) ?: name
+            }
+            if (outcome !is PluginOutcome.Replace) continue
             val (stripped, at) = stripPluginCursorMarker(outcome.text, outcome.text.length)
             text = stripped
             cursor = at.coerceIn(0, text.length)
         }
-        return NewNoteTemplate(text, cursor)
+        return NewNoteTemplate(text, cursor, outdatedFor)
     }
 }

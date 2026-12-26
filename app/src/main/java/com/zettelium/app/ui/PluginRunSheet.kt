@@ -141,10 +141,13 @@ fun PluginRunSheet(
                     val enabled = plugin.fileName !in disabled
                     ListItem(
                         headlineContent = { Text(plugin.displayName) },
-                        supportingContent = if (manage) ({
+                        supportingContent = if (manage || plugin.needsNewerApp) ({
                             Column {
-                                Text(plugin.fileName)
-                                if (plugin.hasOptions && settingsHolder != null) {
+                                if (manage) Text(plugin.fileName)
+                                if (plugin.needsNewerApp) {
+                                    Text(stringResource(R.string.plugins_needs_newer_app_short), color = MaterialTheme.colorScheme.error)
+                                }
+                                if (manage && plugin.hasOptions && settingsHolder != null) {
                                     TextButton(onClick = { optionsFor = plugin }) { Text(stringResource(R.string.plugins_options)) }
                                 }
                             }

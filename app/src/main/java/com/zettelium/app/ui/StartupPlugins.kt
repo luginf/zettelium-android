@@ -43,6 +43,10 @@ private suspend fun startupPluginOutcomes(app: Application): List<PluginOutcome>
         val file = all.firstOrNull { it.name == name }?.takeIf { name !in settings.disabledPlugins.value } ?: return@mapNotNull null
         val source = runCatching { SafRepositoryAccess.readDocument(app, file.uri) }.getOrNull() ?: return@mapNotNull null
         PluginHost.runAction(source, "", 0, "", "", java.util.Locale.getDefault().language, "", pluginSettings.options[name].orEmpty())
+            ?.let {
+                if (it != PluginOutcome.NeedsNewerApp) it
+                else PluginOutcome.Message(app.getString(com.zettelium.app.R.string.plugins_needs_newer_app, PluginHost.readName(source, java.util.Locale.getDefault().language) ?: name))
+            }
             ?.takeIf { it is PluginOutcome.Message || it is PluginOutcome.Display || it is PluginOutcome.Html || it is PluginOutcome.Timer }
     }
 }

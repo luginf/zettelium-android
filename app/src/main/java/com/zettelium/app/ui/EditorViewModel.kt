@@ -565,7 +565,7 @@ class EditorViewModel(
                 files.map { file ->
                     val source = runCatching { SafRepositoryAccess.readDocument(app, file.uri) }.getOrNull()
                     val displayName = source?.let { com.zettelium.app.plugin.PluginHost.readName(it, java.util.Locale.getDefault().language) } ?: file.name
-                    com.zettelium.app.plugin.PluginEntry(file.uri, file.name, displayName, com.zettelium.app.plugin.declaresPluginOptions(source))
+                    com.zettelium.app.plugin.PluginEntry(file.uri, file.name, displayName, com.zettelium.app.plugin.declaresPluginOptions(source), source != null && com.zettelium.app.plugin.PluginApi.needsNewerApp(source))
                 }
             }
             onResult(entries)
@@ -581,7 +581,8 @@ class EditorViewModel(
         viewModelScope.launch {
             val choices = withContext(Dispatchers.IO) {
                 val source = runCatching { SafRepositoryAccess.readDocument(app, pluginUri) }.getOrNull()
-                source?.let { com.zettelium.app.plugin.PluginHost.readChoices(it, java.util.Locale.getDefault().language) }.orEmpty()
+                // Greffon trop récent : pas de question, [runPlugin] renvoie tout de suite la demande de mise à jour.
+                source?.takeIf { !com.zettelium.app.plugin.PluginApi.needsNewerApp(it) }?.let { com.zettelium.app.plugin.PluginHost.readChoices(it, java.util.Locale.getDefault().language) }.orEmpty()
             }
             onResult(choices)
         }

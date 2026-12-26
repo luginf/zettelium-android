@@ -101,3 +101,10 @@ Interface en FR, EN, ES, DE (traductions ES/DE non relues par un natif). Chaîne
 - **Menu Maintenance** : « Informations » (taille, dernière modification) et « Supprimer la note » (confirmation, retrait des favoris/index/onglets, fermeture de l'éditeur).
 - Non vérifié à l'écran ni sur un vrai Nextcloud pour la synchro des favoris.
 - Fichiers : `data/storage/RepoSettingsFile.kt`, `parser/CustomSyntax.kt`, `noteAgeAlpha` (`ui/BrowserScreen.kt`, lit `AppSettings.ageTint/ageDay1..3`). Suppression depuis l'éditeur : `EditorViewModel.deleteNote`. Détail dans `HISTORY.md`. Release installée sur le téléphone le 2026-12-18.
+
+## Niveau de greffon et taille de l'interface (2026-12-26)
+
+- `plugin/PluginApi.kt` (`CURRENT` = 6) : un greffon `api: N` trop récent n'est pas exécuté, message demandant de
+  mettre Zettelium à jour. Voir `../zettelium-plugins/CLAUDE.md`.
+- `AppSettings.uiScale` (0,8 à 2, clé `ui_scale`, non exportée) : curseur dans Réglages > Thème, appliqué dans
+  `MainActivity.attachBaseContext`. Détail dans `HISTORY.md`.

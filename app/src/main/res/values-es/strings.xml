@@ -428,4 +428,8 @@
     <string name="settings_age_day1">"Color pleno (días)"</string>
     <string name="settings_age_day2">"Poco atenuado (días)"</string>
     <string name="settings_age_day3">"Atenuado (días)"</string>
+    <string name="plugins_needs_newer_app">«%1$s» necesita una versión más reciente de Zettelium. Actualiza Zettelium para disfrutar de las últimas mejoras de este complemento.</string>
+    <string name="plugins_needs_newer_app_short">Es necesario actualizar Zettelium</string>
+    <string name="settings_ui_scale">Tamaño de la interfaz: × %1$s</string>
+    <string name="settings_ui_scale_reset">Tamaño normal</string>
 </resources>

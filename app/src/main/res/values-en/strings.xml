@@ -428,4 +428,8 @@
     <string name="settings_age_day1">"Full color (days)"</string>
     <string name="settings_age_day2">"Slightly faded (days)"</string>
     <string name="settings_age_day3">"Faded (days)"</string>
+    <string name="plugins_needs_newer_app">“%1$s” needs a newer version of Zettelium. Please update Zettelium to get the latest improvements of this plugin.</string>
+    <string name="plugins_needs_newer_app_short">Zettelium update required</string>
+    <string name="settings_ui_scale">Interface size: × %1$s</string>
+    <string name="settings_ui_scale_reset">Normal size</string>
 </resources>

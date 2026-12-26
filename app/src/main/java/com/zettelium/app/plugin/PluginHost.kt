@@ -4,7 +4,7 @@ import android.net.Uri
 import app.cash.quickjs.QuickJs
 
 /** Un greffon listé (menu "Greffons") — [displayName] est `Plugin.name` si lisible, sinon [fileName]. */
-data class PluginEntry(val uri: Uri, val fileName: String, val displayName: String, val hasOptions: Boolean = false)
+data class PluginEntry(val uri: Uri, val fileName: String, val displayName: String, val hasOptions: Boolean = false, val needsNewerApp: Boolean = false)
 
 /** Option déclarée par `Plugin.options` : [type] `text`, `longtext`, `bool` ou `choice` ; [default] est
  *  un String (Boolean pour `bool`) ; [choices] = (id, libellé). */
@@ -171,6 +171,7 @@ object PluginHost {
      * parmi `Plugin.choices` (`""` si le greffon n'en déclare pas).
      */
     fun runAction(source: String, text: String, cursor: Int, selection: String = "", choice: String = "", lang: String = "en", noteName: String = "", options: Map<String, Any?> = emptyMap()): PluginOutcome? {
+        if (PluginApi.needsNewerApp(source)) return PluginOutcome.NeedsNewerApp
         return try {
             QuickJs.create().use { engine ->
                 engine.evaluate(source)

@@ -291,7 +291,8 @@ fun EditorScreen(
     val tocPinned by appSettings.tocPinned
     var tocHidden by appSettings.tocHidden
     val tocPanelShown = tocPinned && !tocHidden
-    val tocPanelWidth = (LocalConfiguration.current.screenWidthDp * 0.4f).coerceIn(140f, 220f).dp
+    // `screenWidthDp` ignore le grossissement de l'interface (voir `MainActivity.attachBaseContext`).
+    val tocPanelWidth = (LocalConfiguration.current.screenWidthDp / appSettings.uiScale.value * 0.4f).coerceIn(140f, 220f).dp
     var tocCursor by remember { mutableIntStateOf(0) }
     var availableBackups by remember { mutableStateOf<List<NoteFile>>(emptyList()) }
     var showPluginRun by remember { mutableStateOf(false) }
@@ -360,6 +361,7 @@ fun EditorScreen(
     val backupRestoredText = stringResource(R.string.editor_restore_backup_loaded)
     val pluginRanText = stringResource(R.string.editor_plugin_ran)
     val pluginFailedText = stringResource(R.string.editor_plugin_failed)
+    val pluginNeedsNewerAppTemplate = stringResource(R.string.plugins_needs_newer_app)
     val noNoteForIdTemplate = stringResource(R.string.editor_no_note_for_id)
     val goToIdNotInBodyText = stringResource(R.string.editor_goto_id_not_in_body)
     val goToIdNoneText = stringResource(R.string.editor_goto_id_none)
@@ -1626,6 +1628,13 @@ fun EditorScreen(
                             imageRename = ImageRenameRequest(present, outcome.mode, bulk = true)
                         }
                     }
+                }
+                com.zettelium.app.plugin.PluginOutcome.NeedsNewerApp -> coroutineScope.launch {
+                    snackbarHostState.showSnackbar(
+                        pluginNeedsNewerAppTemplate.format(plugin.displayName),
+                        withDismissAction = true,
+                        duration = androidx.compose.material3.SnackbarDuration.Long,
+                    )
                 }
                 null -> coroutineScope.launch { snackbarHostState.showSnackbar(pluginFailedText) }
             }

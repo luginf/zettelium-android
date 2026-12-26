@@ -1,6 +1,8 @@
 package com.zettelium.app
 
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
@@ -17,6 +19,7 @@ import com.zettelium.app.data.storage.AppSettings
 import com.zettelium.app.data.storage.NoteShortcuts
 import com.zettelium.app.data.storage.PendingDeepLink
 import com.zettelium.app.ui.theme.ZetteliumTheme
+import kotlin.math.roundToInt
 
 /**
  * `AppCompatActivity`, pas `ComponentActivity` : requis pour que
@@ -39,6 +42,23 @@ class MainActivity : AppCompatActivity() {
      *  navigation, pas seulement un premier lancement à froid. */
     private var pendingDeepLink by mutableStateOf<PendingDeepLink?>(null)
 
+    /** Grossissement appliqué à cette instance ; un changement de réglage recrée l'activité. */
+    private var appliedUiScale = 1f
+
+    /**
+     * Grossissement de l'interface : densité de l'activité elle-même, pas `LocalDensity`, que les
+     * fenêtres séparées (dialogues, menus, feuilles) et l'`EditText` natif ignoreraient.
+     */
+    override fun attachBaseContext(newBase: Context) {
+        appliedUiScale = AppSettings.getInstance(newBase).uiScale.value
+        if (appliedUiScale == 1f) return super.attachBaseContext(newBase)
+        val override = Configuration().apply {
+            fontScale = 0f // non défini : garde la taille de texte du système
+            densityDpi = (newBase.resources.configuration.densityDpi * appliedUiScale).roundToInt()
+        }
+        super.attachBaseContext(newBase.createConfigurationContext(override))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -53,6 +73,8 @@ class MainActivity : AppCompatActivity() {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
             }
+            val uiScale by settings.uiScale
+            LaunchedEffect(uiScale) { if (uiScale != appliedUiScale) recreate() }
             ZetteliumTheme(settings = settings) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     AppNavigation(

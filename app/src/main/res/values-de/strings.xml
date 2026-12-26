@@ -428,4 +428,8 @@
     <string name="settings_age_day1">"Volle Farbe (Tage)"</string>
     <string name="settings_age_day2">"Leicht abgeschwächt (Tage)"</string>
     <string name="settings_age_day3">"Abgeschwächt (Tage)"</string>
+    <string name="plugins_needs_newer_app">„%1$s“ benötigt eine neuere Version von Zettelium. Bitte aktualisiere Zettelium, um die neuesten Verbesserungen dieses Plugins zu nutzen.</string>
+    <string name="plugins_needs_newer_app_short">Zettelium-Aktualisierung erforderlich</string>
+    <string name="settings_ui_scale">Größe der Oberfläche: × %1$s</string>
+    <string name="settings_ui_scale_reset">Normale Größe</string>
 </resources>

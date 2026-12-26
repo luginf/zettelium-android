@@ -60,6 +60,7 @@ Por nombre, contenido o ``#etiqueta``, y además las notas sin ID, en este repos
 Archivos ``.js`` en la subcarpeta ``plugins/`` del repositorio. Menú ⋮, "Complementos" los muestra (Ctrl+G con teclado). En los ajustes se pueden compartir los de un repositorio con todos los demás.
 En la lista de complementos, el icono de ajustes y luego "Buscar nuevos complementos en línea" muestra los publicados en GitHub y permite instalarlos (necesita conexión; nunca se reemplaza un archivo existente).
 La papelera quita un complemento (se borra el archivo). En la lista en línea, "Actualizar" reemplaza un complemento instalado por una versión publicada más reciente. Ajustes, "Gestionar complementos": la misma gestión para el repositorio de complementos compartidos o, si no, el último abierto. Un complemento temporizador aparece arriba del editor: clic para pausar, pulsación larga para insertar el tiempo en la nota.
+"Es necesario actualizar Zettelium" señala un complemento escrito para una versión más reciente: no se ejecuta hasta actualizar la aplicación.
 
 = Imágenes =
 
@@ -70,6 +71,10 @@ La papelera quita un complemento (se borra el archivo). En la lista en línea, "
 - Pulsación larga sobre el nombre de una imagen en el texto, "Renombrar imagen": se actualizan el archivo y los enlaces de todas las notas.
 - El complemento "Renombrar imágenes" renombra de una vez todas las de la nota. Pregunta por cada una (Sí / No / Todas, con una última confirmación); Atrás o Escape lo cancela todo.
 - Menú ⋮, Mantenimiento, "Gestionar imágenes" (repositorio: menú ⋮, "Imágenes huérfanas"): lista las imágenes de la nota, para borrarlas una a una (el enlace se quita de la nota, se puede deshacer), y las imágenes huérfanas del repositorio que ninguna nota cita (casillas, ninguna marcada de antemano). El archivo se borra definitivamente tras confirmar. La detección es prudente: un nombre de imagen escrito en cualquier parte de una nota, aunque sin enlace, cuenta como usado; las notas cifradas o ilegibles no se pueden analizar (se muestra un aviso).
+
+= Tamaño de la interfaz =
+
+Ajustes, "Tamaño de la interfaz": un control deslizante amplía o reduce toda la aplicación, útil en pantallas de alta definición.
 
 = Copias de seguridad y cifrado =
 

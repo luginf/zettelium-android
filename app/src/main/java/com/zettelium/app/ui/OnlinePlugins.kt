@@ -3,6 +3,7 @@ package com.zettelium.app.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ListItem
@@ -22,6 +23,7 @@ import com.zettelium.app.R
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import com.zettelium.app.plugin.PluginApi
 import com.zettelium.app.plugin.PluginCatalog
 import com.zettelium.app.plugin.PluginEntry
 import com.zettelium.app.plugin.PluginFiles
@@ -99,6 +101,14 @@ fun OnlinePlugins(
                         trailingContent = {
                             val localSource = local[plugin.fileName]
                             when {
+                                // Ni installation ni mise à jour : la copie locale, qui marche, est gardée.
+                                localSource?.replace("\r\n", "\n") != plugin.source.replace("\r\n", "\n") && PluginApi.needsNewerApp(plugin.source) ->
+                                    Text(
+                                        stringResource(R.string.plugins_needs_newer_app_short),
+                                        Modifier.widthIn(max = 140.dp),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
                                 localSource == null ->
                                     TextButton(onClick = { onInstall(plugin) { ok -> failed = !ok } }) {
                                         Text(stringResource(R.string.plugins_online_install))
