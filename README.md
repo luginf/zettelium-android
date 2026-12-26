@@ -17,7 +17,7 @@ your files stay readable anywhere.
 - QOwnNotes-compatible note encryption, manual backups
 - French, English, Spanish and German
 
-Android 8.0 or later.
+Android 7.1 or later.
 
 ## Build
 

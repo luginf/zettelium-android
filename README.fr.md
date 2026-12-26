@@ -17,7 +17,7 @@ de données privée, vos fichiers restent lisibles partout.
 - Chiffrement de notes compatible QOwnNotes, sauvegardes manuelles
 - Français, anglais, espagnol et allemand
 
-Android 8.0 ou plus récent.
+Android 7.1 ou plus récent.
 
 ## Compilation
 
