@@ -35,6 +35,7 @@ object NoteTemplate {
             val source = runCatching { SafRepositoryAccess.readDocument(app, file.uri) }.getOrNull() ?: continue
             val outcome = PluginHost.runAction(
                 source, text, text.length, "", "", java.util.Locale.getDefault().language, noteName, pluginSettings.options[name].orEmpty(),
+                settings.markupPreference.value,
             )
             if (outcome == PluginOutcome.NeedsNewerApp) {
                 outdatedFor = PluginHost.readName(source, java.util.Locale.getDefault().language) ?: name

@@ -630,7 +630,7 @@ class EditorViewModel(
                     val clipboard = app.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                     effectiveSelection = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(app)?.toString().orEmpty()
                 }
-                com.zettelium.app.plugin.PluginHost.runAction(source, current.content, cursor, effectiveSelection, choice, java.util.Locale.getDefault().language, fileName.substringBeforeLast('.'), options)
+                com.zettelium.app.plugin.PluginHost.runAction(source, current.content, cursor, effectiveSelection, choice, java.util.Locale.getDefault().language, fileName.substringBeforeLast('.'), options, com.zettelium.app.data.storage.AppSettings.getInstance(app).markupPreference.value)
             }
             onResult(result)
         }

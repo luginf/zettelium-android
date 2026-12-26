@@ -104,7 +104,7 @@ Interface en FR, EN, ES, DE (traductions ES/DE non relues par un natif). Chaîne
 
 ## Niveau de greffon et taille de l'interface (2026-12-26)
 
-- `plugin/PluginApi.kt` (`CURRENT` = 6) : un greffon `api: N` trop récent n'est pas exécuté, message demandant de
+- `plugin/PluginApi.kt` (`CURRENT` = 7) : un greffon `api: N` trop récent n'est pas exécuté, message demandant de
   mettre Zettelium à jour. Voir `../zettelium-plugins/CLAUDE.md`.
 - `AppSettings.uiScale` (0,8 à 2, clé `ui_scale`, non exportée) : curseur dans Réglages > Thème, appliqué dans
   `MainActivity.attachBaseContext`. Détail dans `HISTORY.md`.

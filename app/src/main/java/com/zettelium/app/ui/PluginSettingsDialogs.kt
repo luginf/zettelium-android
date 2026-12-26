@@ -218,7 +218,7 @@ fun PluginSettingsDialogs(
                 options = list,
                 saved = settings.options[plugin.fileName].orEmpty(),
                 onSave = { values ->
-                    holder.save(settings.copy(options = settings.options + (plugin.fileName to values)))
+                    holder.save(settings.withOptions(plugin.fileName, values))
                     onCloseOptions()
                 },
                 onDismiss = onCloseOptions,

@@ -2983,4 +2983,6 @@ Non essayé sur appareil : réparation des backlinks, lecture du `.ini`/état à
 - Taille de l'interface : `densityDpi` multiplié dans `MainActivity.attachBaseContext`, puis `recreate()`. Choisi
   plutôt que `LocalDensity` : l'éditeur est un `EditText` natif, qui ne suivrait pas la densité de Compose. Le
   curseur est ramené à l'écran après la recréation (`BringIntoViewRequester`, `rememberSaveable`).
+- Niveau 7 : le balisage de l'éditeur est passé aux greffons (`markup`) ; les options enregistrées que le greffon
+  ne déclare plus sont conservées (`PluginSettings.withOptions`).
 - Compilé et testé en JVM (`PluginApiTest`), pas essayé sur téléphone.

@@ -88,13 +88,13 @@ private const val OPTIONS_SCRIPT = """
 """
 
 /**
- * Enveloppe appelée avec (text, cursor, selection, choice, lang, noteName, optionsJson) : normalise le retour de
+ * Enveloppe appelée avec (text, cursor, selection, choice, lang, noteName, optionsJson, markup) : normalise le retour de
  * `Plugin.action` en lignes lisibles par [parsePluginOutput]. Dupliquée côté desktop/web.
  */
 private const val RUN_SCRIPT = """
-(function (text, cursor, selection, choice, lang, noteName, optionsJson) {
+(function (text, cursor, selection, choice, lang, noteName, optionsJson, markup) {
   var options = __resolveOptions(__normOptions(Plugin.options, lang), JSON.parse(optionsJson || '{}'));
-  var r = Plugin.action(text, cursor, selection, choice, lang, noteName, options);
+  var r = Plugin.action(text, cursor, selection, choice, lang, noteName, options, markup);
   var flat = function (s) { return String(s == null ? '' : s).replace(/[\r\n]+/g, ' '); };
   if (typeof r === 'string') return 'T\n' + r;
   if (r && typeof r === 'object') {
@@ -145,7 +145,7 @@ private val DESCRIPTION_SCRIPT = NAME_SCRIPT.replace("Plugin.name", "Plugin.desc
 
 /** Point d'entrée JS (`__zHost.run`, voir [RUN_SCRIPT]) vu comme une interface Kotlin. */
 private interface PluginRunner {
-    fun run(text: String, cursor: Int, selection: String, choice: String, lang: String, noteName: String, optionsJson: String): String?
+    fun run(text: String, cursor: Int, selection: String, choice: String, lang: String, noteName: String, optionsJson: String, markup: String): String?
 }
 
 /**
@@ -168,9 +168,10 @@ object PluginHost {
      * `null` si le greffon a levé une exception JS, si `Plugin`/`Plugin.action` est absent, si son
      * résultat est inexploitable ou si le moteur QuickJS n'a pas pu être créé - jamais d'exception
      * propagée à l'appelant. [selection] = texte sélectionné (`""` si aucun), [choice] = id choisi
-     * parmi `Plugin.choices` (`""` si le greffon n'en déclare pas).
+     * parmi `Plugin.choices` (`""` si le greffon n'en déclare pas), [markup] =
+     * balisage de l'éditeur (`txt2tags`, `markdown` ou `custom`), 8e paramètre d'`action`.
      */
-    fun runAction(source: String, text: String, cursor: Int, selection: String = "", choice: String = "", lang: String = "en", noteName: String = "", options: Map<String, Any?> = emptyMap()): PluginOutcome? {
+    fun runAction(source: String, text: String, cursor: Int, selection: String = "", choice: String = "", lang: String = "en", noteName: String = "", options: Map<String, Any?> = emptyMap(), markup: String = "txt2tags"): PluginOutcome? {
         if (PluginApi.needsNewerApp(source)) return PluginOutcome.NeedsNewerApp
         return try {
             QuickJs.create().use { engine ->
@@ -179,7 +180,7 @@ object PluginHost {
                 engine.evaluate("var __zHost = { run: $RUN_SCRIPT };")
                 val runner = engine.get("__zHost", PluginRunner::class.java)
                 val optionsJson = org.json.JSONObject().also { o -> options.forEach { (k, v) -> o.put(k, v) } }.toString()
-                parsePluginOutput(runner.run(text, cursor, selection, choice, lang, noteName, optionsJson))
+                parsePluginOutput(runner.run(text, cursor, selection, choice, lang, noteName, optionsJson, markup))
             }
         } catch (e: Exception) {
             null
