@@ -47,12 +47,35 @@ fun OnlinePlugins(
     // Nom de fichier -> source locale, relue avec la liste.
     var local by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var pendingUpdate by remember { mutableStateOf<RemotePlugin?>(null) }
+    var pendingAll by remember { mutableStateOf<List<RemotePlugin>>(emptyList()) }
     LaunchedEffect(Unit) {
         val lang = java.util.Locale.getDefault().language
         result = withContext(Dispatchers.IO) {
             local = installed.associate { it.fileName to PluginFiles.readSource(context, it) }
             runCatching { PluginCatalog.fetch(lang) }
         }
+    }
+    if (pendingAll.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { pendingAll = emptyList() },
+            title = { Text(stringResource(R.string.plugins_update_all, pendingAll.size)) },
+            text = { Text(stringResource(R.string.plugins_update_all_confirm) + "\n\n" + pendingAll.joinToString("\n") { it.fileName }) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val targets = pendingAll
+                    pendingAll = emptyList()
+                    failed = false
+                    scope.launch {
+                        for (plugin in targets) {
+                            val entry = installed.firstOrNull { it.fileName == plugin.fileName }
+                            val ok = entry != null && withContext(Dispatchers.IO) { PluginFiles.update(context, entry, plugin.source) }
+                            if (ok) local = local + (plugin.fileName to plugin.source) else failed = true
+                        }
+                    }
+                }) { Text(stringResource(R.string.plugins_online_update)) }
+            },
+            dismissButton = { TextButton(onClick = { pendingAll = emptyList() }) { Text(stringResource(android.R.string.cancel)) } },
+        )
     }
     pendingUpdate?.let { plugin ->
         AlertDialog(
@@ -90,6 +113,14 @@ fun OnlinePlugins(
         }
         if (status != null) Text(stringResource(status), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         if (plugins != null) {
+            val updatable = plugins.filter { p ->
+                local[p.fileName]?.let { PluginVersion.updateAvailable(it, p.source) } == true && !PluginApi.needsNewerApp(p.source)
+            }
+            if (updatable.isNotEmpty()) {
+                TextButton(onClick = { pendingAll = updatable }, modifier = Modifier.padding(horizontal = 4.dp)) {
+                    Text(stringResource(R.string.plugins_update_all, updatable.size))
+                }
+            }
             LazyColumn {
                 items(plugins, key = { it.fileName }) { plugin ->
                     ListItem(
