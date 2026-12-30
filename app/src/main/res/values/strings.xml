@@ -432,4 +432,18 @@
     <string name="plugins_needs_newer_app_short">Mise à jour de Zettelium nécessaire</string>
     <string name="settings_ui_scale">Taille de l\'interface : × %1$s</string>
     <string name="settings_ui_scale_reset">Taille normale</string>
+    <string name="editor_replace_desc">Rechercher et remplacer</string>
+    <string name="editor_replace_placeholder">Remplacer par…</string>
+    <string name="editor_replace_one">Remplacer</string>
+    <string name="editor_replace_all">Tout remplacer</string>
+    <string name="editor_replaced">%1$d remplacement(s)</string>
+    <string name="editor_distraction_free">Mode sans distraction</string>
+    <string name="editor_distraction_free_exit">Quitter le mode sans distraction</string>
+    <string name="settings_distraction_margin">Marges en mode sans distraction (x)</string>
+    <string name="help_version">Version %1$s du %2$s</string>
+    <string name="plugins_needs_note">"Nécessite une note ouverte"</string>
+    <string name="plugins_needs_selection">"Nécessite du texte sélectionné"</string>
+    <string name="plugins_needs_repo">"Nécessite un dépôt ouvert"</string>
+    <string name="plugins_no_repository">"Aucun dépôt : ajoutez-en un pour avoir des greffons."</string>
+    <string name="plugins_failed">"Échec du greffon."</string>
 </resources>

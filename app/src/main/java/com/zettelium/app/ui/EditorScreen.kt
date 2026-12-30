@@ -1,5 +1,13 @@
 package com.zettelium.app.ui
 
+import android.app.Activity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.ViewCompat
 import androidx.compose.ui.platform.LocalConfiguration
@@ -268,6 +276,10 @@ fun EditorScreen(
     var searchMatches by remember { mutableStateOf<List<Int>>(emptyList()) }
     var searchMatchIndex by remember { mutableStateOf(-1) }
     val searchFocusRequester = remember { FocusRequester() }
+    var showReplace by remember { mutableStateOf(false) }
+    var replaceQuery by remember { mutableStateOf("") }
+    var distractionFree by rememberSaveable { mutableStateOf(false) }
+    val distractionMargin by appSettings.distractionMarginFactor
     // Focus automatique du champ de recherche seulement à une ouverture "à vide"
     // (menu "Rechercher", requête encore non tapée) — une ouverture avec une
     // requête déjà présente vient forcément de `initialSearchQuery` (clic sur un
@@ -290,7 +302,7 @@ fun EditorScreen(
     // TOC épinglée : [tocCursor] suit le curseur pour surligner la section en cours.
     val tocPinned by appSettings.tocPinned
     var tocHidden by appSettings.tocHidden
-    val tocPanelShown = tocPinned && !tocHidden
+    val tocPanelShown = tocPinned && !tocHidden && !distractionFree
     // `screenWidthDp` ignore le grossissement de l'interface (voir `MainActivity.attachBaseContext`).
     val tocPanelWidth = (LocalConfiguration.current.screenWidthDp / appSettings.uiScale.value * 0.4f).coerceIn(140f, 220f).dp
     var tocCursor by remember { mutableIntStateOf(0) }
@@ -423,6 +435,19 @@ fun EditorScreen(
     }
     fun handleBack() = requestLeave(onBack)
     BackHandler(onBack = ::handleBack)
+    // Retour quitte d'abord le mode sans distraction.
+    BackHandler(enabled = distractionFree) { distractionFree = false }
+    val zenView = LocalView.current
+    DisposableEffect(distractionFree) {
+        val controller = (zenView.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, zenView) }
+        // Valeur à l'entrée de l'effet : à la sortie du mode, l'état vaut déjà false.
+        val hidden = distractionFree
+        if (hidden) {
+            controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose { if (hidden) controller?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
     fun openZkLink(zkId: String, newTab: Boolean) {
         viewModel.resolveZkLink(zkId) { note ->
             if (note != null) {
@@ -500,8 +525,9 @@ fun EditorScreen(
     val selectionColor = customColorScheme?.let { android.graphics.Color.parseColor(if (useDarkEditorTheme) it.selection else it.selectionAlt) }
         ?: MaterialTheme.colorScheme.primary.copy(alpha = 0.4f).toArgb()
     val density = LocalDensity.current
-    val marginHorizontalPx = with(density) { editorMarginHorizontalDp.dp.roundToPx() }
-    val marginVerticalPx = with(density) { editorMarginVerticalDp.dp.roundToPx() }
+    val marginFactor = if (distractionFree) distractionMargin else 1
+    val marginHorizontalPx = with(density) { (editorMarginHorizontalDp * marginFactor).dp.roundToPx() }
+    val marginVerticalPx = with(density) { (editorMarginVerticalDp * marginFactor).dp.roundToPx() }
 
     // Rebâtis dans le bloc `update` (pas `factory`, qui ne s'exécute qu'une fois) pour
     // fermer sur l'état courant (sélection, `spellCheckEnabled`) à chaque recomposition —
@@ -697,6 +723,8 @@ fun EditorScreen(
     // de ce commentaire jusqu'ici — bug réel rapporté) ; un
     // `bringPointIntoView` explicite est nécessaire.
 
+    val replacedTemplate = stringResource(R.string.editor_replaced)
+
     fun currentEditorText(): String =
         editorRef[0]?.text?.toString() ?: (viewModel.state as? EditorState.Loaded)?.content ?: ""
 
@@ -745,12 +773,45 @@ fun EditorScreen(
         if (searchQuery.isNotEmpty()) runSearch(searchQuery)
     }
 
+    fun openReplace() {
+        if (previewMode) appSettings.setPreviewModeEnabled(false)
+        showReplace = true
+        openSearch()
+    }
+
+    fun replaceOne() {
+        val editor = editorRef[0] ?: return
+        val start = minOf(editor.selectionStart, editor.selectionEnd)
+        val end = maxOf(editor.selectionStart, editor.selectionEnd)
+        val step = EditorSearch.replaceNext(currentEditorText(), start, end, searchQuery, replaceQuery)
+        if (step.replaced) applyFormatting(Triple(step.text, start + replaceQuery.length, start + replaceQuery.length))
+        searchMatches = EditorSearch.findMatches(step.text, searchQuery)
+        searchMatchIndex = -1
+        if (step.start >= 0) jumpToMatch(searchMatches.indexOf(step.start))
+    }
+
+    fun replaceEvery() {
+        val editor = editorRef[0] ?: return
+        val cursor = editor.selectionStart.coerceAtLeast(0)
+        val (newText, count) = EditorSearch.replaceAll(currentEditorText(), searchQuery, replaceQuery)
+        if (count > 0) {
+            applyFormatting(Triple(newText, cursor.coerceAtMost(newText.length), cursor.coerceAtMost(newText.length)))
+            searchMatches = EditorSearch.findMatches(newText, searchQuery)
+            searchMatchIndex = -1
+        }
+        coroutineScope.launch { snackbarHostState.showSnackbar(String.format(replacedTemplate, count)) }
+    }
+
     fun closeSearch() {
+        showReplace = false
         showSearch = false
         searchQuery = ""
         searchMatches = emptyList()
         searchMatchIndex = -1
     }
+
+    val openReplaceNow = remember { arrayOf<() -> Unit>({}) }
+    openReplaceNow[0] = ::openReplace
 
     // Teinte la barre d'appli avec le thème de couleurs actif de l'éditeur (retour
     // utilisateur : "il faut que ça reste cohérent avec la bande du haut") — même
@@ -774,7 +835,7 @@ fun EditorScreen(
     Scaffold(
         topBar = {
             Column {
-            CenterAlignedTopAppBar(
+            if (!distractionFree) CenterAlignedTopAppBar(
                 title = { Text(documentName) },
                 colors = editorTopBarColors,
                 navigationIcon = {
@@ -895,6 +956,8 @@ fun EditorScreen(
                                     if (previewMode) appSettings.setPreviewModeEnabled(false)
                                     openSearch()
                                 },
+                                openReplace = { openReplace() },
+                                enterDistractionFree = { distractionFree = true },
                                 openGraph = { onOpenGraph() },
                                 pickImage = { imagePickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                                 openPlugins = { viewModel.loadPlugins { plugins -> availablePlugins = plugins; showPluginRun = true } },
@@ -906,6 +969,7 @@ fun EditorScreen(
                     }
                 },
             )
+            Column(if (distractionFree) Modifier.displayCutoutPadding() else Modifier) {
             PluginTimerBar(onInsert = { if (!previewMode) insertAtCursor(it) })
             if (showSearch) {
                 EditorSearchBar(
@@ -917,13 +981,18 @@ fun EditorScreen(
                     onNext = ::searchNext,
                     onPrev = ::searchPrev,
                     onClose = ::closeSearch,
+                    replacement = replaceQuery.takeIf { showReplace },
+                    onReplacementChange = { replaceQuery = it },
+                    onReplace = ::replaceOne,
+                    onReplaceAll = ::replaceEvery,
                 )
+            }
             }
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            if (tabsEnabled && tabsStore.tabs.isNotEmpty() && !imeVisible) {
+            if (tabsEnabled && tabsStore.tabs.isNotEmpty() && !imeVisible && !distractionFree) {
                 EditorTabBar(
                     tabs = tabsStore.tabs,
                     activeUri = documentUri.toString(),
@@ -1174,6 +1243,7 @@ fun EditorScreen(
                             imageTapListener = { span ->
                                 zoomedEditorImage = editorImageUris[span.path]?.let { it to Attachments.decode(span.path).substringAfterLast('/') }
                             }
+                            replaceShortcutListener = { openReplaceNow[0]() }
                             pluginShortcutListener = {
                                 viewModel.loadPlugins { plugins ->
                                     availablePlugins = plugins
@@ -1479,7 +1549,7 @@ fun EditorScreen(
                     // haut ("en mode aperçu, `editorRef[0]` est nul").
                     onRelease = { editorRef[0] = null },
                 )
-                if (toolbarOn) {
+                if (toolbarOn && !distractionFree) {
                     val md = appSettings.markdownPreferred
                     EditorToolbar(
                         listOf(
@@ -1511,6 +1581,18 @@ fun EditorScreen(
                     )
                 }
                 }
+            }
+        }
+    }
+
+    if (distractionFree) {
+        Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopEnd) {
+            IconButton(onClick = { distractionFree = false }) {
+                Icon(
+                    Icons.Filled.FullscreenExit,
+                    contentDescription = stringResource(R.string.editor_distraction_free_exit),
+                    tint = (if (customColorScheme != null) Color(textColor) else MaterialTheme.colorScheme.onSurface).copy(alpha = 0.4f),
+                )
             }
         }
     }
@@ -1664,6 +1746,7 @@ fun EditorScreen(
         ModalBottomSheet(onDismissRequest = { showPluginRun = false }) {
             PluginRunSheet(
                 settingsHolder = pluginSettingsHolder,
+                hasSelection = editorRef[0]?.let { it.selectionStart != it.selectionEnd } == true,
                 plugins = availablePlugins,
                 disabled = appSettings.disabledPlugins.value,
                 onToggleDisabled = { plugin, disabled -> appSettings.setPluginDisabled(plugin.fileName, disabled) },
@@ -1692,7 +1775,7 @@ fun EditorScreen(
                     val plugin = availablePlugins.first { it.uri == pluginUri }
                     // Un greffon qui déclare Plugin.choices demande d'abord le choix.
                     viewModel.readPluginChoices(pluginUri) { choices ->
-                        if (choices.isEmpty()) runPlugin(plugin, "") else pluginChoicePending = plugin to choices
+                        if (choices.size <= 1) runPlugin(plugin, choices.firstOrNull()?.id.orEmpty()) else pluginChoicePending = plugin to choices
                     }
                 },
             )

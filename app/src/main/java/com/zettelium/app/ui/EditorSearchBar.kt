@@ -1,6 +1,10 @@
 package com.zettelium.app.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -47,7 +51,12 @@ fun EditorSearchBar(
     onPrev: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    replacement: String? = null,
+    onReplacementChange: (String) -> Unit = {},
+    onReplace: () -> Unit = {},
+    onReplaceAll: () -> Unit = {},
 ) {
+    Column {
     Row(
         modifier = modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -80,5 +89,24 @@ fun EditorSearchBar(
         IconButton(onClick = onClose) {
             Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close))
         }
+    }
+    // Ligne de remplacement, seulement pour "Rechercher et remplacer".
+    if (replacement != null) {
+        Column(Modifier.padding(horizontal = 8.dp)) {
+            OutlinedTextField(
+                value = replacement,
+                onValueChange = onReplacementChange,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.editor_replace_placeholder)) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onReplace() }),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onReplace, enabled = matchCount > 0) { Text(stringResource(R.string.editor_replace_one)) }
+                TextButton(onClick = onReplaceAll, enabled = matchCount > 0) { Text(stringResource(R.string.editor_replace_all)) }
+            }
+        }
+    }
     }
 }

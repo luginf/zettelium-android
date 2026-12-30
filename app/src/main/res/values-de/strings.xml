@@ -432,4 +432,18 @@
     <string name="plugins_needs_newer_app_short">Zettelium-Aktualisierung erforderlich</string>
     <string name="settings_ui_scale">Größe der Oberfläche: × %1$s</string>
     <string name="settings_ui_scale_reset">Normale Größe</string>
+    <string name="editor_replace_desc">Suchen und ersetzen</string>
+    <string name="editor_replace_placeholder">Ersetzen durch…</string>
+    <string name="editor_replace_one">Ersetzen</string>
+    <string name="editor_replace_all">Alle ersetzen</string>
+    <string name="editor_replaced">%1$d Ersetzung(en)</string>
+    <string name="editor_distraction_free">Ablenkungsfreier Modus</string>
+    <string name="editor_distraction_free_exit">Ablenkungsfreien Modus verlassen</string>
+    <string name="settings_distraction_margin">Ränder im ablenkungsfreien Modus (x)</string>
+    <string name="help_version">Version %1$s vom %2$s</string>
+    <string name="plugins_needs_note">"Braucht eine geöffnete Notiz"</string>
+    <string name="plugins_needs_selection">"Braucht markierten Text"</string>
+    <string name="plugins_needs_repo">"Braucht ein geöffnetes Repository"</string>
+    <string name="plugins_no_repository">"Kein Repository: Füge eines hinzu, um Plugins zu haben."</string>
+    <string name="plugins_failed">"Plugin fehlgeschlagen."</string>
 </resources>

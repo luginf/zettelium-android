@@ -517,6 +517,16 @@ class AppSettings private constructor(context: Context) {
         scheduleDurableExport()
     }
 
+    /** Multiplicateur des marges en mode sans distraction (1 à 5). */
+    var distractionMarginFactor = mutableStateOf(prefs.getInt("distraction_margin_factor", 1).coerceIn(1, 5))
+        private set
+
+    fun setDistractionMarginFactor(value: Int) {
+        distractionMarginFactor.value = value.coerceIn(1, 5)
+        prefs.edit().putInt("distraction_margin_factor", distractionMarginFactor.value).apply()
+        scheduleDurableExport()
+    }
+
     /** Table des matières épinglée à droite de la note. */
     var tocPinned = mutableStateOf(prefs.getBoolean(KEY_TOC_PINNED, false))
         private set

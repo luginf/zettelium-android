@@ -543,6 +543,12 @@ fun SettingsScreen(application: Application, onBack: () -> Unit, onNavigateToEdi
                 Text(stringResource(R.string.settings_editor_toolbar), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 Switch(checked = editorToolbar, onCheckedChange = { settings.setEditorToolbar(it) })
             }
+            val distractionMargin by settings.distractionMarginFactor
+            IntStepperRow(
+                label = stringResource(R.string.settings_distraction_margin),
+                value = distractionMargin, min = 1, max = 5,
+                onChange = { settings.setDistractionMarginFactor(it) },
+            )
 
             // --- Aperçu : rendu de la prévisualisation, indépendant de l'éditeur.
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))

@@ -846,6 +846,11 @@ fun BrowserScreen(
                                 )
                                 HorizontalDivider()
                                 DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.editor_plugins)) },
+                                    leadingIcon = { Icon(Icons.Filled.Build, contentDescription = null) },
+                                    onClick = entry { GlobalPluginsRequest.pending = true },
+                                )
+                                DropdownMenuItem(
                                     text = { Text(stringResource(R.string.settings_title)) },
                                     leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
                                     onClick = entry(onOpenSettings),

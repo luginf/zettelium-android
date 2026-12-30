@@ -1,5 +1,13 @@
 package com.zettelium.app
 
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import com.zettelium.app.ui.HelpScreen
 import android.app.Application
 import android.net.Uri
@@ -161,6 +169,7 @@ fun AppNavigation(
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     NavHost(navController = navController, startDestination = Routes.REPOSITORIES) {
         composable(Routes.REPOSITORIES) {
             RepositoryPickerScreen(
@@ -341,5 +350,21 @@ fun AppNavigation(
                 },
             )
         }
+    }
+
+    // Greffons et minuteur hors de l'éditeur (qui a les siens).
+    val entry by navController.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+    if (route != null && route != Routes.EDITOR) {
+        val here = if (route == Routes.BROWSER || route == Routes.SEARCH) entry?.arguments?.getString("repositoryId")?.toLongOrNull() else null
+        com.zettelium.app.ui.GlobalPlugins(application, here)
+        // La liste de fichiers porte la barre d'onglets en bas : le minuteur passe au-dessus.
+        val aboveTabs = if (route == Routes.BROWSER && tabsStore.tabs.isNotEmpty()) 52.dp else 0.dp
+        Box(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(12.dp).padding(bottom = aboveTabs)) {
+            com.zettelium.app.ui.PluginTimerBar(onInsert = {})
+        }
+    } else {
+        LaunchedEffect(com.zettelium.app.ui.GlobalPluginsRequest.pending) { com.zettelium.app.ui.GlobalPluginsRequest.pending = false }
+    }
     }
 }

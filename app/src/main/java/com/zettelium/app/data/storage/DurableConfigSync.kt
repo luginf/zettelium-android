@@ -91,6 +91,7 @@ object DurableConfigSync {
             "startup_mode" to settings.startupMode.value,
             "tabs_enabled" to IniConfigStore.yesNo(settings.tabsEnabled.value),
             "editor_toolbar" to IniConfigStore.yesNo(settings.editorToolbar.value),
+            "distraction_margin_factor" to settings.distractionMarginFactor.value.toString(),
             "toc_pinned" to IniConfigStore.yesNo(settings.tocPinned.value),
             "markup_preference" to settings.markupPreference.value,
             "custom_syntax" to settings.customSyntax.value,
@@ -213,6 +214,7 @@ object DurableConfigSync {
         values["startup_mode"]?.let(settings::setStartupMode)
         IniConfigStore.bool(values["tabs_enabled"])?.let(settings::setTabsEnabled)
         IniConfigStore.bool(values["editor_toolbar"])?.let(settings::setEditorToolbar)
+        values["distraction_margin_factor"]?.toIntOrNull()?.let(settings::setDistractionMarginFactor)
         IniConfigStore.bool(values["toc_pinned"])?.let(settings::setTocPinned)
         values["custom_syntax"]?.let(settings::setCustomSyntax)
         values["markup_preference"]?.let(settings::setMarkupPreference)

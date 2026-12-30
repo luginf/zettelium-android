@@ -13,7 +13,7 @@ object PluginFiles {
     fun list(context: Context, repository: Repository): List<PluginEntry> =
         SafRepositoryAccess(context, Uri.parse(repository.treeUri)).listPluginFiles().map { file ->
             val source = runCatching { SafRepositoryAccess.readDocument(context, file.uri) }.getOrNull()
-            PluginEntry(file.uri, file.name, source?.let { PluginHost.readName(it, Locale.getDefault().language) } ?: file.name, declaresPluginOptions(source), source != null && PluginApi.needsNewerApp(source))
+            pluginEntry(file.uri, file.name, source, Locale.getDefault().language)
         }
 
     fun install(context: Context, repository: Repository, fileName: String, source: String): Boolean =

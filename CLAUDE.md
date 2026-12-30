@@ -108,3 +108,14 @@ Interface en FR, EN, ES, DE (traductions ES/DE non relues par un natif). Chaîne
   mettre Zettelium à jour. Voir `../zettelium-plugins/CLAUDE.md`.
 - `AppSettings.uiScale` (0,8 à 2, clé `ui_scale`, non exportée) : curseur dans Réglages > Thème, appliqué dans
   `MainActivity.attachBaseContext`. Détail dans `HISTORY.md`.
+
+## Remplacer, sans distraction, version (2026-12-30)
+
+- Menu ⋮ "Rechercher et remplacer" et Ctrl+H (clavier physique, `FlingEditText.replaceShortcutListener`).
+- Mode sans distraction : menu ⋮, barres de l'appli et du système masquées, sortie par Retour ou le bouton ; réglage `distraction_margin_factor`.
+- L'aide affiche `versionName` (qui commence par la date de construction).
+- Compile et tests JVM verts ; éditeur pas encore vérifié à l'écran.
+
+## Greffons hors note (2026-12-30)
+
+Liste ouverte depuis tous les écrans, champ `Plugin.scope` : voir `../zettelium-plugins/CLAUDE.md`. Hors éditeur : `ui/GlobalPlugins.kt` ; compile, jamais vu sur un appareil.

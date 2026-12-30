@@ -87,6 +87,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Ctrl+G hors du champ de texte de l'éditeur (qui le prend avant) : liste des greffons.
+    override fun onKeyShortcut(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_G && event.isCtrlPressed) {
+            com.zettelium.app.ui.GlobalPluginsRequest.pending = true
+            return true
+        }
+        return super.onKeyShortcut(keyCode, event)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

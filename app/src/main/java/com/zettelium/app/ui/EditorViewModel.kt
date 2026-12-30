@@ -564,8 +564,7 @@ class EditorViewModel(
                 }
                 files.map { file ->
                     val source = runCatching { SafRepositoryAccess.readDocument(app, file.uri) }.getOrNull()
-                    val displayName = source?.let { com.zettelium.app.plugin.PluginHost.readName(it, java.util.Locale.getDefault().language) } ?: file.name
-                    com.zettelium.app.plugin.PluginEntry(file.uri, file.name, displayName, com.zettelium.app.plugin.declaresPluginOptions(source), source != null && com.zettelium.app.plugin.PluginApi.needsNewerApp(source))
+                    com.zettelium.app.plugin.pluginEntry(file.uri, file.name, source, java.util.Locale.getDefault().language)
                 }
             }
             onResult(entries)
@@ -581,12 +580,20 @@ class EditorViewModel(
         viewModelScope.launch {
             val choices = withContext(Dispatchers.IO) {
                 val source = runCatching { SafRepositoryAccess.readDocument(app, pluginUri) }.getOrNull()
-                // Greffon trop récent : pas de question, [runPlugin] renvoie tout de suite la demande de mise à jour.
-                source?.takeIf { !com.zettelium.app.plugin.PluginApi.needsNewerApp(it) }?.let { com.zettelium.app.plugin.PluginHost.readChoices(it, java.util.Locale.getDefault().language) }.orEmpty()
+                source?.takeIf { !com.zettelium.app.plugin.PluginApi.needsNewerApp(it) }?.let { com.zettelium.app.plugin.PluginHost.readChoices(it, java.util.Locale.getDefault().language, savedPluginOptions(pluginUri)) }.orEmpty()
             }
             onResult(choices)
         }
     }
+
+    /** Options enregistrées du greffon (zettelium.json), vides si illisibles. */
+    private suspend fun savedPluginOptions(pluginUri: Uri): Map<String, Any?> = runCatching {
+        val app = getApplication<Application>()
+        val repository = AppDatabase.getInstance(app).repositoryDao().getById(repositoryId) ?: return@runCatching emptyMap<String, Any?>()
+        val home = com.zettelium.app.plugin.PluginSettings.homeTreeUri(app, repository.treeUri)
+        val name = androidx.documentfile.provider.DocumentFile.fromSingleUri(app, pluginUri)?.name.orEmpty()
+        com.zettelium.app.plugin.PluginSettings.read(app, home).options[name].orEmpty()
+    }.getOrDefault(emptyMap())
 
     /**
      * Exécute un greffon (voir [com.zettelium.app.plugin.PluginHost]) sur le contenu actuel
@@ -616,14 +623,7 @@ class EditorViewModel(
             val source = withContext(Dispatchers.IO) {
                 runCatching { SafRepositoryAccess.readDocument(app, pluginUri) }.getOrNull()
             } ?: return@launch onResult(null)
-            val options = withContext(Dispatchers.IO) {
-                runCatching {
-                    val repository = AppDatabase.getInstance(app).repositoryDao().getById(repositoryId) ?: return@runCatching emptyMap()
-                    val home = com.zettelium.app.plugin.PluginSettings.homeTreeUri(app, repository.treeUri)
-                    val name = androidx.documentfile.provider.DocumentFile.fromSingleUri(app, pluginUri)?.name.orEmpty()
-                    com.zettelium.app.plugin.PluginSettings.read(app, home).options[name].orEmpty()
-                }.getOrDefault(emptyMap())
-            }
+            val options = withContext(Dispatchers.IO) { savedPluginOptions(pluginUri) }
             val result = withContext(Dispatchers.Default) {
                 var effectiveSelection = selection
                 if (effectiveSelection.isEmpty() && com.zettelium.app.plugin.PluginHost.usesClipboard(source)) {

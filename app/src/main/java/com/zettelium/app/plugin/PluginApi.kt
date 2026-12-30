@@ -6,7 +6,7 @@ package com.zettelium.app.plugin
  * trois ports à chaque ajout au contrat.
  */
 object PluginApi {
-    const val CURRENT = 7
+    const val CURRENT = 8
 
     private val pattern = Regex("""(?:^|[{,])\s*api\s*:\s*(\d{1,6})\b""", RegexOption.MULTILINE)
 

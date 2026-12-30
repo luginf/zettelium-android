@@ -79,10 +79,18 @@ class FlingEditText(context: Context) : EditText(context) {
     /** Ctrl+G (clavier physique) : ouvre le menu Greffons. */
     var pluginShortcutListener: (() -> Unit)? = null
 
+    /** Ctrl+H : rechercher et remplacer. */
+    var replaceShortcutListener: (() -> Unit)? = null
+
     override fun onKeyShortcut(keyCode: Int, event: android.view.KeyEvent): Boolean {
         val listener = pluginShortcutListener
         if (keyCode == android.view.KeyEvent.KEYCODE_G && event.isCtrlPressed && listener != null) {
             listener()
+            return true
+        }
+        val replace = replaceShortcutListener
+        if (keyCode == android.view.KeyEvent.KEYCODE_H && event.isCtrlPressed && replace != null) {
+            replace()
             return true
         }
         return super.onKeyShortcut(keyCode, event)

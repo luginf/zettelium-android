@@ -1,5 +1,6 @@
 package com.zettelium.app.ui
 
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import android.app.Application
 import android.net.Uri
@@ -203,6 +204,9 @@ fun RepositoryPickerScreen(
                 actions = {
                     IconButton(onClick = onSearch) {
                         Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.repo_picker_search_desc))
+                    }
+                    IconButton(onClick = { GlobalPluginsRequest.pending = true }) {
+                        Icon(Icons.Filled.Build, contentDescription = stringResource(R.string.editor_plugins_title))
                     }
                     IconButton(onClick = onOpenHelp) {
                         Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = stringResource(R.string.help_title))

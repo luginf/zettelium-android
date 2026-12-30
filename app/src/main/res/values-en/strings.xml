@@ -432,4 +432,18 @@
     <string name="plugins_needs_newer_app_short">Zettelium update required</string>
     <string name="settings_ui_scale">Interface size: × %1$s</string>
     <string name="settings_ui_scale_reset">Normal size</string>
+    <string name="editor_replace_desc">Search and replace</string>
+    <string name="editor_replace_placeholder">Replace with…</string>
+    <string name="editor_replace_one">Replace</string>
+    <string name="editor_replace_all">Replace all</string>
+    <string name="editor_replaced">%1$d replacement(s)</string>
+    <string name="editor_distraction_free">Distraction-free mode</string>
+    <string name="editor_distraction_free_exit">Exit distraction-free mode</string>
+    <string name="settings_distraction_margin">Distraction-free margins (x)</string>
+    <string name="help_version">Version %1$s, released %2$s</string>
+    <string name="plugins_needs_note">"Needs an open note"</string>
+    <string name="plugins_needs_selection">"Needs selected text"</string>
+    <string name="plugins_needs_repo">"Needs an open repository"</string>
+    <string name="plugins_no_repository">"No repository: add one to have plugins."</string>
+    <string name="plugins_failed">"Plugin failed."</string>
 </resources>

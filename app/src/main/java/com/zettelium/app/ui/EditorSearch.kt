@@ -25,4 +25,31 @@ object EditorSearch {
         }
         return matches
     }
+
+    /** Tout remplacer (texte littéral) : nouveau texte et nombre de remplacements. */
+    fun replaceAll(text: String, query: String, replacement: String): Pair<String, Int> {
+        val matches = findMatches(text, query)
+        if (matches.isEmpty()) return text to 0
+        val out = StringBuilder()
+        var from = 0
+        for (start in matches) {
+            out.append(text, from, start).append(replacement)
+            from = start + query.length
+        }
+        out.append(text, from, text.length)
+        return out.toString() to matches.size
+    }
+
+    /** [start] : correspondance à sélectionner ensuite, -1 s'il n'en reste aucune. */
+    data class Step(val text: String, val start: Int, val replaced: Boolean)
+
+    /** Remplace la sélection si elle est une correspondance, sinon va seulement à la suivante. */
+    fun replaceNext(text: String, selStart: Int, selEnd: Int, query: String, replacement: String): Step {
+        if (query.isEmpty()) return Step(text, -1, false)
+        val hit = selEnd - selStart == query.length && text.regionMatches(selStart, query, 0, query.length, ignoreCase = true)
+        val newText = if (hit) text.replaceRange(selStart, selEnd, replacement) else text
+        val from = if (hit) selStart + replacement.length else selStart
+        val matches = findMatches(newText, query)
+        return Step(newText, matches.firstOrNull { it >= from } ?: matches.firstOrNull() ?: -1, hit)
+    }
 }

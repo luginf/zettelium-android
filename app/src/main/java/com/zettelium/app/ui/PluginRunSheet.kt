@@ -39,6 +39,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.zettelium.app.R
 import com.zettelium.app.plugin.PluginEntry
+import com.zettelium.app.plugin.SCOPE_NOTE
+import com.zettelium.app.plugin.SCOPE_REPOSITORY
+import com.zettelium.app.plugin.SCOPE_SELECTION
+import com.zettelium.app.plugin.pluginScopeAllows
+import androidx.compose.ui.graphics.Color
 import com.zettelium.app.plugin.RemotePlugin
 
 /**
@@ -72,6 +77,9 @@ fun PluginRunSheet(
     subtitle: String? = null,
     // Listes "au démarrage" / "à la création" et options, dans zettelium.json (mode gérer).
     settingsHolder: PluginSettingsHolder? = null,
+    // Où l'on se trouve : les greffons non applicables sont grisés.
+    context: String = SCOPE_NOTE,
+    hasSelection: Boolean = false,
 ) {
     var manage by remember { mutableStateOf(manageOnly) }
     var listKind by remember { mutableStateOf<String?>(null) }
@@ -139,8 +147,18 @@ fun PluginRunSheet(
             LazyColumn(Modifier.weight(1f, fill = false)) {
                 items(visible, key = { it.uri }) { plugin ->
                     val enabled = plugin.fileName !in disabled
+                    val allowed = manage || pluginScopeAllows(plugin.scope, context, hasSelection)
+                    val reason = if (allowed) null else stringResource(
+                        when (plugin.scope) {
+                            SCOPE_REPOSITORY -> R.string.plugins_needs_repo
+                            SCOPE_SELECTION -> R.string.plugins_needs_selection
+                            else -> R.string.plugins_needs_note
+                        }
+                    )
                     ListItem(
-                        headlineContent = { Text(plugin.displayName) },
+                        headlineContent = {
+                            Text(plugin.displayName, color = if (allowed) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f))
+                        },
                         supportingContent = if (manage || plugin.needsNewerApp) ({
                             Column {
                                 if (manage) Text(plugin.fileName)
@@ -151,7 +169,7 @@ fun PluginRunSheet(
                                     TextButton(onClick = { optionsFor = plugin }) { Text(stringResource(R.string.plugins_options)) }
                                 }
                             }
-                        }) else null,
+                        }) else reason?.let { { Text(it) } },
                         leadingContent = colors[plugin.fileName]?.let { hex ->
                             { PluginDot(hex, if (manage) ({ onColorChange(plugin, nextSwatch(hex)) }) else null) }
                         } ?: if (manage) ({ PluginDot(null) { onColorChange(plugin, nextSwatch(null)) } }) else null,
@@ -177,7 +195,7 @@ fun PluginRunSheet(
                             }
                         }) else null,
                         modifier = Modifier.clickable {
-                            if (manage) onToggleDisabled(plugin, enabled) else onSelect(plugin.uri)
+                            if (manage) onToggleDisabled(plugin, enabled) else if (allowed) onSelect(plugin.uri)
                         },
                     )
                 }

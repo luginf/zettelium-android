@@ -27,6 +27,8 @@ internal class EditorMenuActions(
     val encrypt: () -> Unit,
     val decryptConfirm: () -> Unit,
     val openSearch: () -> Unit,
+    val openReplace: () -> Unit,
+    val enterDistractionFree: () -> Unit,
     val openGraph: () -> Unit,
     val pickImage: () -> Unit,
     val openPlugins: () -> Unit,
@@ -207,6 +209,22 @@ internal fun EditorOverflowMenu(
             onClick = {
                 a.dismiss()
                 a.openSearch()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.editor_replace_desc)) },
+            leadingIcon = { Icon(Icons.Filled.FindReplace, contentDescription = null) },
+            onClick = {
+                a.dismiss()
+                a.openReplace()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.editor_distraction_free)) },
+            leadingIcon = { Icon(Icons.Filled.Fullscreen, contentDescription = null) },
+            onClick = {
+                a.dismiss()
+                a.enterDistractionFree()
             },
         )
         DropdownMenuItem(

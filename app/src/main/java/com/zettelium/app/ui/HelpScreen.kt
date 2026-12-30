@@ -74,5 +74,9 @@ private fun HelpLogo() {
             modifier = Modifier.size(112.dp),
         )
         Text("Zettelium", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 8.dp))
+        // Le nom de version commence par la date de construction (voir app/build.gradle.kts).
+        val context = LocalContext.current
+        val version = remember(context) { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+        Text(stringResource(R.string.help_version, version, version.take(10)), style = MaterialTheme.typography.bodyMedium)
     }
 }
